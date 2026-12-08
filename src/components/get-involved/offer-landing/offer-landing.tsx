@@ -44,7 +44,13 @@ export function OfferLanding({ signup, page, business, more, preview = false }: 
   const t = page.theme ?? DEFAULT_OFFER_THEME
   // The page's colours, as CSS variables; the embedded sign-up form picks them up too (offer-landing.module.css).
   const Main = preview ? 'div' : 'main'
-  const themeVars = { '--lp-accent': t.accent, '--lp-accent-dark': t.accentDark, '--lp-tint': t.tint, '--lp-deep': t.deep, '--lp-deep-text': t.deepText } as React.CSSProperties
+  // A page with its own colours uses them for the sponsorship box and handwritten notes too; pages on the
+  // standard colours keep the warm amber for those.
+  const own = !!page.theme
+  const themeVars = { '--lp-accent': t.accent, '--lp-accent-dark': t.accentDark, '--lp-tint': t.tint, '--lp-deep': t.deep, '--lp-deep-text': t.deepText, ...(own ? { '--lp-hand': t.accentDark } : {}) } as React.CSSProperties
+  const spon = own
+    ? { box: 'border-[var(--lp-accent)] bg-[var(--lp-tint)]', label: 'text-[var(--lp-accent-dark)]', text: 'text-slate-800', badge: 'bg-[var(--lp-accent)] text-white' }
+    : { box: 'border-amber-300 bg-[#fff7e6]', label: 'text-amber-800', text: 'text-amber-950', badge: 'bg-amber-400 text-amber-950' }
 
   return (
     <div className={`${s.root} ${t.font ? FONT_CLASS[t.font] ?? '' : ''} ${t.buttons === 'pill' ? s.pill : ''} ${preview ? '' : 'min-h-screen'} bg-white text-slate-900`} style={themeVars}>
@@ -182,15 +188,15 @@ export function OfferLanding({ signup, page, business, more, preview = false }: 
             worth booking even when this month's sponsorships are all offered. */}
         {page.sponsorship && (
           <section aria-labelledby="spon-h" className="mx-auto max-w-[1120px] px-5 pb-14">
-            <div className="rounded-[24px] border-2 border-amber-300 bg-[#fff7e6] p-6 sm:p-9">
-              <p className="mb-1.5 text-sm font-bold uppercase tracking-[.08em] text-amber-800">From NowTRANSFORMED</p>
+            <div className={`rounded-[24px] border-2 ${spon.box} p-6 sm:p-9`}>
+              <p className={`mb-1.5 text-sm font-bold uppercase tracking-[.08em] ${spon.label}`}>From NowTRANSFORMED</p>
               <h2 id="spon-h" className="mb-3 text-[28px] leading-tight font-extrabold text-slate-900 sm:text-[32px]">{page.sponsorship.title}</h2>
-              <p className="mb-0 max-w-[760px] text-lg leading-relaxed text-amber-950">{page.sponsorship.text}</p>
+              <p className={`mb-0 max-w-[760px] text-lg leading-relaxed ${spon.text}`}>{page.sponsorship.text}</p>
               {page.sponsorship.points.length > 0 && (
                 <ol className="m-0 mt-6 flex list-none flex-wrap gap-4 p-0">
                   {page.sponsorship.points.map((pt, i) => (
                     <li key={pt.lead} className="flex min-w-0 flex-[1_1_240px] gap-3 rounded-2xl bg-white/80 p-4">
-                      <span aria-hidden className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-amber-400 font-extrabold text-amber-950">{i + 1}</span>
+                      <span aria-hidden className={`flex h-8 w-8 flex-none items-center justify-center rounded-full font-extrabold ${spon.badge}`}>{i + 1}</span>
                       <span className="min-w-0 pt-0.5">
                         <strong className="block text-[17px] font-bold leading-snug text-slate-900">{pt.lead}</strong>
                         <span className="mt-1.5 block text-base leading-relaxed text-slate-700">{pt.text}</span>
@@ -226,7 +232,7 @@ export function OfferLanding({ signup, page, business, more, preview = false }: 
               </div>
               {page.options.soon && (
                 <div className="mx-auto mt-10 max-w-[760px] rounded-2xl border-2 border-dashed border-slate-300 bg-white p-5 sm:p-6">
-                  <p className="mb-1.5 text-sm font-bold uppercase tracking-[.06em] text-amber-700">{page.options.soon.label}</p>
+                  <p className={`mb-1.5 text-sm font-bold uppercase tracking-[.06em] ${own ? 'text-[var(--lp-accent-dark)]' : 'text-amber-700'}`}>{page.options.soon.label}</p>
                   <p className="m-0 text-base leading-relaxed text-slate-700">{page.options.soon.text}</p>
                   {page.options.soon.images.length > 0 && (
                     <div className={s.spread}>
