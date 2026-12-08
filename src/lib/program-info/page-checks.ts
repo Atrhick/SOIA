@@ -40,6 +40,7 @@ export const PART_LABELS: Record<string, string> = {
   bullets: 'Top of the page',
   hostNote: 'Line under the host’s name',
   heroImage: 'Main photo',
+  about: 'About the business',
   showcase: 'Showcase',
   why: 'Why it matters',
   options: '"Is this you?" cards',
@@ -96,6 +97,8 @@ const FIELD_LABELS: Record<string, string> = {
   tint: 'Top background',
   deep: 'Dark band',
   deepText: 'Text on the dark band',
+  font: 'Font',
+  buttons: 'Button shape',
 }
 
 const IMAGE_KEYS = new Set(['heroImage', 'image', 'desktop', 'phone'])

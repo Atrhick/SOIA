@@ -76,6 +76,23 @@ describe('offer pages', () => {
     expect(parseOfferPage(minimal)?.theme).toBeUndefined()
   })
 
+  it('a theme may choose the Outfit font and pill buttons; anything else fails', () => {
+    const theme = { accent: '#0067ff', accentDark: '#0052cc', tint: '#f0f6ff', deep: '#0a1f44', deepText: '#dbe8ff' }
+    expect(parseOfferPage({ ...minimal, theme: { ...theme, font: 'outfit', buttons: 'pill' } })?.theme).toEqual({ ...theme, font: 'outfit', buttons: 'pill' })
+    expect(parseOfferPage({ ...minimal, theme })?.theme?.font).toBeUndefined()
+    expect(parseOfferPage({ ...minimal, theme: { ...theme, font: 'Comic Sans' } })).toBeNull()
+    expect(parseOfferPage({ ...minimal, theme: { ...theme, buttons: 'square' } })).toBeNull()
+  })
+
+  it('about: an optional section after the hero, 1 or 2 paragraphs and up to 4 points', () => {
+    const a = { title: 'About Launch Point Studio', paragraphs: ['We get businesses ready.'] }
+    expect(parseOfferPage({ ...minimal, about: a })?.about?.points).toEqual([])
+    expect(parseOfferPage({ ...minimal, about: { ...a, paragraphs: [] } })).toBeNull()
+    expect(parseOfferPage({ ...minimal, about: { ...a, paragraphs: ['a', 'b', 'c'] } })).toBeNull()
+    expect(parseOfferPage({ ...minimal, about: { ...a, points: [1, 2, 3, 4, 5].map((n) => ({ lead: `L${n}`, text: 't' })) } })).toBeNull()
+    expect(parseOfferPage(minimal)?.about).toBeUndefined()
+  })
+
   it('callout: a short second-audience section with title, text and an optional photo and points', () => {
     const c = { title: 'Own a small business?', text: 'Ask how your team could get it too.', image: { src: '/offers/x/team.webp', alt: 'A team' }, cta: 'Ask about my team' }
     expect(parseOfferPage({ ...minimal, callout: c })?.callout?.points).toEqual([])

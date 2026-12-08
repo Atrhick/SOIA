@@ -8,7 +8,7 @@
  */
 /* eslint-disable @next/next/no-img-element -- static screenshots; plain <img> keeps them lazy and simple */
 import Image from 'next/image'
-import { Caveat } from 'next/font/google'
+import { Caveat, Outfit } from 'next/font/google'
 import { ArrowRight, Check } from 'lucide-react'
 import { BackToAppBar } from '@/components/back-to-app-bar'
 import { SignupPage, type SignupPageProps } from '@/components/get-involved/signup/signup-page'
@@ -16,6 +16,9 @@ import { DEFAULT_OFFER_THEME, type OfferPage } from '@/lib/get-involved/offer-pa
 import s from './offer-landing.module.css'
 
 const caveat = Caveat({ subsets: ['latin'], weight: '700', display: 'swap' })
+/** Fonts a page can choose (theme.font); headings, text, buttons and the sign-up form all inherit it. */
+const outfit = Outfit({ subsets: ['latin'], display: 'swap' })
+const FONT_CLASS: Record<string, string> = { outfit: outfit.className }
 
 export interface OfferLandingProps {
   signup: SignupPageProps
@@ -44,7 +47,7 @@ export function OfferLanding({ signup, page, business, more, preview = false }: 
   const themeVars = { '--lp-accent': t.accent, '--lp-accent-dark': t.accentDark, '--lp-tint': t.tint, '--lp-deep': t.deep, '--lp-deep-text': t.deepText } as React.CSSProperties
 
   return (
-    <div className={`${s.root} ${preview ? '' : 'min-h-screen'} bg-white text-slate-900`} style={themeVars}>
+    <div className={`${s.root} ${t.font ? FONT_CLASS[t.font] ?? '' : ''} ${t.buttons === 'pill' ? s.pill : ''} ${preview ? '' : 'min-h-screen'} bg-white text-slate-900`} style={themeVars}>
       {!preview && <BackToAppBar />}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-4 px-5 py-3">
@@ -100,6 +103,33 @@ export function OfferLanding({ signup, page, business, more, preview = false }: 
             </div>
           </div>
         </section>
+
+        {/* About the business: the detail that would crowd the hero */}
+        {page.about && (
+          <section aria-labelledby="about-h" className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-10 px-5 py-14">
+            <div className={`min-w-0 flex-[1_1_440px] ${page.about.image ? '' : 'max-w-[760px]'}`}>
+              {page.about.eyebrow && <p className={`mb-1.5 ${eyebrowCls}`}>{page.about.eyebrow}</p>}
+              <h2 id="about-h" className={`mb-3.5 ${h2}`}>{page.about.title}</h2>
+              {page.about.paragraphs.map((p) => <p key={p} className={`mb-3 ${body}`}>{p}</p>)}
+              {page.about.points.length > 0 && (
+                <ul className="m-0 mt-5 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2">
+                  {page.about.points.map((pt) => (
+                    <li key={pt.lead} className="flex min-w-0 gap-3">
+                      <Check className="mt-0.5 h-[22px] w-[22px] flex-none text-[var(--lp-accent)]" strokeWidth={2.5} aria-hidden />
+                      <span className="min-w-0 text-base leading-relaxed text-slate-700"><strong className="block text-[17px] text-slate-900">{pt.lead}</strong>{pt.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {page.about.image && (
+              <div className={`${s.polaroid} ${s.tiltB} min-w-0 flex-[1_1_300px] !m-0 max-w-[420px]`}>
+                <img src={page.about.image.src} alt={page.about.image.alt} loading="lazy" style={{ height: 280, ...(page.about.image.focus ? { objectPosition: page.about.image.focus } : {}) }} />
+                {page.about.image.note && <span className={hand}>{page.about.image.note}</span>}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Where it shows up: a desktop screenshot with numbered pins, and the same on a phone */}
         {page.showcase && (

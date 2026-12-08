@@ -2,7 +2,7 @@
  * The page editor's data helpers. PURE (no React, no server): the page is kept as a plain object shaped
  * like OfferPage, but fields may be empty while someone is writing. cleanPage() turns it into what is saved.
  */
-import { OfferPageSchema, type OfferPage } from '@/lib/get-involved/offer-page'
+import { OFFER_COLOUR_KEYS, OfferPageSchema, type OfferPage } from '@/lib/get-involved/offer-page'
 import { SPONSORSHIP_LINE } from '@/lib/program-info/page-checks'
 import type { VersionItem } from '@/lib/program-info/server'
 
@@ -71,6 +71,7 @@ export const NEW_PART: Record<string, () => unknown> = {
   callout: () => ({ title: '', text: '', points: [] }),
   showcase: () => ({ title: '', desktop: emptyImage(), pins: [], points: [] }),
   story: () => ({ title: '', paragraphs: [''] }),
+  about: () => ({ title: '', paragraphs: [''], points: [] }),
   gallery: () => ({ title: '', images: [emptyImage()] }),
   heroImage: () => emptyImage(),
   theme: () => ({ accent: '#0369a1', accentDark: '#075985', tint: '#f0f7fb', deep: '#0c4a6e', deepText: '#e0f2fe' }),
@@ -86,12 +87,13 @@ const OPTIONAL_TEXT = new Set([
   'options.footnote', 'options.cta', 'options.items.*.image.note', 'options.items.*.image.focus',
   'options.soon.images.*.note', 'options.soon.images.*.focus',
   'callout.eyebrow', 'callout.cta', 'callout.image.note', 'callout.image.focus',
+  'about.eyebrow', 'about.image.note', 'about.image.focus',
   'gallery.text', 'gallery.caption',
   'testimonials.*.role', 'testimonials.*.photo',
   'closing.text',
 ])
 /** Optional photos: left out when both the photo and its description are empty. */
-const OPTIONAL_IMAGES = new Set(['heroImage', 'showcase.phone', 'options.items.*.image', 'callout.image', 'story.image'])
+const OPTIONAL_IMAGES = new Set(['heroImage', 'showcase.phone', 'options.items.*.image', 'callout.image', 'story.image', 'about.image'])
 
 const pattern = (p: Path) => p.map((k) => (typeof k === 'number' ? '*' : k)).join('.')
 
@@ -163,6 +165,8 @@ export function previewPage(page: Obj): OfferPage {
   if (why) out.why = { ...why, paragraphs: arr(why.paragraphs) }
   const story = objOr(p.story)
   if (story) out.story = { ...story, paragraphs: arr(story.paragraphs) }
+  const about = objOr(p.about)
+  if (about) out.about = { ...about, paragraphs: arr(about.paragraphs), points: arr(about.points) }
   const spon = objOr(p.sponsorship)
   if (spon) out.sponsorship = { ...spon, points: arr(spon.points) }
   const options = objOr(p.options)
@@ -180,6 +184,6 @@ export function previewPage(page: Obj): OfferPage {
     else delete out.showcase
   }
   const theme = objOr(p.theme)
-  if (theme && !Object.values(theme).every((x) => typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x))) delete out.theme
+  if (theme && !OFFER_COLOUR_KEYS.every((k) => typeof theme[k] === 'string' && /^#[0-9a-fA-F]{6}$/.test(theme[k] as string))) delete out.theme
   return out as unknown as OfferPage
 }

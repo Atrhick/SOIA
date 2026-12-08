@@ -22,6 +22,9 @@ const shot = image.extend({
 
 const hex = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #0f766e')
 
+/** Typefaces a page can choose (each is loaded in offer-landing.tsx). */
+export const OFFER_FONTS = ['outfit'] as const
+
 /** The page's own colours. Left out = the standard NowTRANSFORMED blue. Pick an accent that passes AA on white. */
 export const OfferThemeSchema = z.object({
   /** Buttons, links, labels, numbers. */
@@ -34,8 +37,15 @@ export const OfferThemeSchema = z.object({
   deep: hex,
   /** Light text on the deep colour. */
   deepText: hex,
+  /** The page's typeface. Left out = the app's standard font. */
+  font: z.enum(OFFER_FONTS).optional(),
+  /** Button shape. Left out = slightly rounded corners. */
+  buttons: z.enum(['pill']).optional(),
 })
 export type OfferTheme = z.infer<typeof OfferThemeSchema>
+/** The five colours (the theme's hex fields). */
+export type OfferColourKey = 'accent' | 'accentDark' | 'tint' | 'deep' | 'deepText'
+export const OFFER_COLOUR_KEYS: OfferColourKey[] = ['accent', 'accentDark', 'tint', 'deep', 'deepText']
 
 export const DEFAULT_OFFER_THEME: OfferTheme = { accent: '#0369a1', accentDark: '#075985', tint: '#f0f7fb', deep: '#0c4a6e', deepText: '#e0f2fe' }
 
@@ -48,6 +58,14 @@ export const OfferPageSchema = z.object({
   /** One line under the host's name, e.g. "runs ExploreNation's weekly intro sessions". */
   hostNote: z.string().trim().max(120).optional(),
   heroImage: shot.extend({ handNote: z.string().trim().max(60).optional() }).optional(),
+  /** "About the business": a short section straight after the hero, so the hero itself can stay short. */
+  about: z.object({
+    eyebrow: z.string().trim().max(60).optional(),
+    title: text(120),
+    paragraphs: z.array(text(600)).min(1).max(2),
+    points: z.array(z.object({ lead: text(60), text: text(200) })).max(4).default([]),
+    image: shot.optional(),
+  }).optional(),
   showcase: z.object({
     eyebrow: z.string().trim().max(60).optional(),
     title: text(120),

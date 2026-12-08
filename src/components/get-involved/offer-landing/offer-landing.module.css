@@ -73,3 +73,5 @@
   .spread { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; gap: 14px; padding: 8px 4px 16px; }
   .spread .printPage { width: 240px; margin: 0 !important; scroll-snap-align: center; transform: none !important; }
 }
+/* theme.buttons = 'pill': every rounded-xl button and button link on the page, the sign-up form's too. */
+.pill :global(a.rounded-xl), .pill :global(button.rounded-xl) { border-radius: 9999px; }

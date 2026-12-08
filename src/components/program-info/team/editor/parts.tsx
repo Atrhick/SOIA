@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react'
 import { SPONSORSHIP_LINE } from '@/lib/program-info/page-checks'
-import { DEFAULT_OFFER_THEME } from '@/lib/get-involved/offer-page'
+import type { OfferColourKey } from '@/lib/get-involved/offer-page'
 import { kit } from '@/components/ui/kit/styles'
 import { CheckField, GroupProblems, ImageField, IncludeSwitch, ListField, NumberField, TextField, fieldId, smallBtn, useEditor } from './fields'
 import { NEW_PART, emptyImage, getAt, type Path } from './model'
@@ -22,6 +22,7 @@ export interface PartDef {
 
 export const PARTS: PartDef[] = [
   { id: 'top', label: 'Top of the page', keys: ['eyebrow', 'hook', 'intro', 'hostNote', 'heroImage', 'bullets'], answers: ['summary', 'offerings', 'audience'] },
+  { id: 'about', label: 'About the business', keys: ['about'], answers: ['summary', 'offerings', 'aboutYou'] },
   { id: 'why', label: 'Why it matters', keys: ['why'], answers: ['problem', 'moments'] },
   { id: 'sponsorship', label: 'Sponsorship box', keys: ['sponsorship'], answers: ['cost', 'audience'] },
   { id: 'options', label: '"Is this you?" cards', keys: ['options'], answers: ['audience', 'moments', 'offerings'] },
@@ -43,7 +44,7 @@ export function partOfPath(path: string): string {
 }
 
 /** Optional parts: "off" in the parts list when left out. */
-export const OPTIONAL_PARTS = new Set(['why', 'options', 'callout', 'showcase', 'story', 'gallery', 'theme'])
+export const OPTIONAL_PARTS = new Set(['about', 'why', 'options', 'callout', 'showcase', 'story', 'gallery', 'theme'])
 
 const Stack = ({ children }: { children: ReactNode }) => <div className="flex min-w-0 flex-col gap-4">{children}</div>
 
@@ -97,7 +98,7 @@ function SponsorshipText() {
   )
 }
 
-function ColourField({ k, label }: { k: keyof typeof DEFAULT_OFFER_THEME; label: string }) {
+function ColourField({ k, label }: { k: OfferColourKey; label: string }) {
   const { page, set } = useEditor()
   const path: Path = ['theme', k]
   const v = getAt(page, path)
@@ -112,6 +113,22 @@ function ColourField({ k, label }: { k: keyof typeof DEFAULT_OFFER_THEME; label:
         <input id={id} value={value} onChange={(e) => set(path, e.target.value)} aria-describedby={`${id}-problems`} className={`${kit.input} min-w-0`} />
       </div>
       <GroupProblems path={path} />
+    </div>
+  )
+}
+
+/** A theme option that is either set to one value or left out. */
+function ThemeChoice({ k, value, label, hint }: { k: 'font' | 'buttons'; value: string; label: string; hint?: string }) {
+  const { page, set } = useEditor()
+  const path: Path = ['theme', k]
+  const id = fieldId(path)
+  return (
+    <div>
+      <label htmlFor={id} className="flex min-h-[44px] cursor-pointer items-center gap-3 text-base font-semibold text-gray-900">
+        <input id={id} type="checkbox" checked={getAt(page, path) === value} onChange={(e) => set(path, e.target.checked ? value : undefined)} className="h-5 w-5 flex-none rounded border-gray-400" />
+        {label}
+      </label>
+      {hint && <p className="m-0 text-sm text-gray-600">{hint}</p>}
     </div>
   )
 }
@@ -136,6 +153,8 @@ function ThemeFields() {
             <ColourField k="deep" label="Dark band (closing)" />
             <ColourField k="deepText" label="Text on the dark band" />
           </div>
+          <ThemeChoice k="font" value="outfit" label="Use the Outfit font" hint="For headings, text and buttons on this page." />
+          <ThemeChoice k="buttons" value="pill" label="Fully rounded buttons" />
         </>
       )}
     </Stack>
@@ -248,6 +267,19 @@ export function PartFields({ id }: { id: string }) {
                 <TextField path={['showcase', 'caption']} label="Caption" max={200} required={false} />
               </div>
             </details>
+          </WhenOn>
+        </Stack>
+      )
+    case 'about':
+      return (
+        <Stack>
+          <IncludeSwitch path={['about']} label="Include this part" make={NEW_PART.about} hint="Shows straight after the top of the page. Use it for the detail, so the top stays short." />
+          <WhenOn path={['about']}>
+            <TextField path={['about', 'eyebrow']} label="Small line above the title" max={60} required={false} />
+            <TextField path={['about', 'title']} label="Title" max={120} />
+            <ListField path={['about', 'paragraphs']} title="Paragraphs" noun="paragraph" min={1} max={2} make={() => ''} render={(p, i) => <TextField path={p} label={`Paragraph ${i + 1}`} max={600} multiline rows={5} />} />
+            <ListField path={['about', 'points']} title="Points" noun="point" max={4} make={() => ({ lead: '', text: '' })} render={(p) => <PointFields p={p} />} />
+            <OptionalImage path={['about', 'image']} label="A photo" withNote />
           </WhenOn>
         </Stack>
       )
