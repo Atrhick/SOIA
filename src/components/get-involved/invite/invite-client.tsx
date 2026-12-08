@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Mail, MessageSquareText, ThumbsUp, Link2, UserRound } from 'lucide-react'
+import { Mail, MessageSquareText, ThumbsUp, Link2, UserRound, ExternalLink } from 'lucide-react'
 import { kit } from '@/components/ui/kit/styles'
 import { useToast } from '@/components/ui/kit/toast'
 import { shareLinkFor } from '@/lib/get-involved/outreach-templates'
@@ -94,6 +94,11 @@ export function InviteClient({ data, profileHref }: { data: InvitePageData; prof
               {HOW.map((h) => <button key={h.key} type="button" onClick={() => copyLink(h)} className={kit.secondary}>{h.label}</button>)}
             </div>
           </div>
+        )}
+        {program && (
+          <a href={program.url} target="_blank" rel="noopener noreferrer" className={kit.quiet}>
+            <ExternalLink className="h-5 w-5" aria-hidden />View my page<span className="sr-only"> (opens in a new tab)</span>
+          </a>
         )}
         <Link href={profileHref} className={kit.quiet}><UserRound className="h-5 w-5" aria-hidden />Your photo and why you do this</Link>
       </div>

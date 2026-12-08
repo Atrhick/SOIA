@@ -28,6 +28,7 @@ import { runOutreachEmails } from '@/lib/get-involved/nudges'
 import { runNoCallNotices } from '@/lib/get-involved/no-call-notices'
 import { runAdminDigest } from '@/lib/get-involved/admin-digest'
 import { runUnreadMessageEmails } from '@/lib/messaging/notify-message'
+import { runDraftNotices } from '@/lib/program-info/draft-notices'
 import { runProgramPageReminders } from '@/lib/program-info/reminders'
 import { primeEmailFooter } from '@/lib/get-involved/emails/footer-settings'
 import { dayBeforeReminderEmail } from '@/lib/get-involved/emails/reminders'
@@ -103,10 +104,11 @@ export async function POST(req: Request) {
     const journey = await runJourneyReminders()
     const outreach = await runOutreachEmails()
     const programPages = await runProgramPageReminders().catch((e) => { console.error('[CRON] program page reminders failed', e); return null })
+    const draftNotices = await runDraftNotices().catch((e) => { console.error('[CRON] draft notices failed', e); return null })
     const adminDigest = await runAdminDigest().catch((e) => { console.error('[CRON] admin digest failed', e); return 0 })
     const noCallNotices = await runNoCallNotices().catch((e) => { console.error('[CRON] no-call notices failed', e); return 0 })
     const messageEmails = await runUnreadMessageEmails().catch((e) => { console.error('[CRON] unread message emails failed', e); return 0 })
-    return NextResponse.json({ ok: true, sent, deleted, journey, outreach, programPages, adminDigest, noCallNotices, messageEmails })
+    return NextResponse.json({ ok: true, sent, deleted, journey, outreach, programPages, draftNotices, adminDigest, noCallNotices, messageEmails })
   } catch (e) {
     console.error('[CRON] discovery reminders failed', e)
     return NextResponse.json({ ok: false }, { status: 500 })

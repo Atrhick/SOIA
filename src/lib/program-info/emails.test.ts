@@ -111,6 +111,13 @@ describe('program page notification templates', () => {
     expect(programPageEmail(ctx('C2_READY_FIRST'), 'J').html).toContain('With gratitude,<br>The NowTransformed team')
   })
 
+  it('T9/T10: tell admins a page is written and not sent, naming the owner', () => {
+    expect(programPageText(ctx('T9_DRAFT_READY')).title).toBe("Justin Moyo's Financial Empowerment · Families page is written")
+    expect(programPageText(ctx('T9_DRAFT_READY')).message).toBe(`Check it, then press "Send to Justin to check". Justin hasn't been told yet.`)
+    expect(programPageText(ctx('T10_DRAFT_WAITING', { extra: { daysWaiting: 3 } })).message).toBe('Written 3 days ago and not sent to Justin yet. Check it and send it.')
+    expect(programPageText(ctx('T10_DRAFT_WAITING')).title).toBe("Still not sent: Justin Moyo's Financial Empowerment · Families page")
+  })
+
   it('T8 links to the queue list', () => {
     expect(programPageEmail(ctx('T8_ANOTHER_PROGRAM'), 'Ana').html).toContain(`href="${BASE}/admin/program-pages"`)
   })

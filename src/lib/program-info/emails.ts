@@ -298,6 +298,20 @@ const T: Record<ProgramPageNotifyEvent, Template> = {
     body: (c) => para(`${esc(stalledSentence(c))} ${STALLED_ASK}`),
     button: openTeamPage,
   },
+  T9_DRAFT_READY: {
+    subject: (c) => `${c.ownerName}'s ${teamTag(c)} page is written`,
+    message: (c) => `Check it, then press "Send to ${firstWord(c.ownerName)} to check". ${firstWord(c.ownerName)} hasn't been told yet.`,
+    body: (c) => para(`The <strong>${esc(teamTagLong(c))}</strong> page for <strong>${esc(c.ownerName)}</strong> is written. ${esc(firstWord(c.ownerName))} hasn't been told yet.`)
+      + para(`Check it, then press "Send to ${esc(firstWord(c.ownerName))} to check".`),
+    button: openTeamPage,
+  },
+  T10_DRAFT_WAITING: {
+    subject: (c) => `Still not sent: ${c.ownerName}'s ${teamTag(c)} page`,
+    message: (c) => `Written ${c.extra.daysWaiting ?? 2} days ago and not sent to ${firstWord(c.ownerName)} yet. Check it and send it.`,
+    body: (c) => para(`The <strong>${esc(teamTagLong(c))}</strong> page for <strong>${esc(c.ownerName)}</strong> was written ${c.extra.daysWaiting ?? 2} days ago and hasn't been sent to ${esc(firstWord(c.ownerName))} yet.`)
+      + para(`Check it, then press "Send to ${esc(firstWord(c.ownerName))} to check".`),
+    button: openTeamPage,
+  },
   T8_ANOTHER_PROGRAM: {
     subject: (c) => `${c.ownerName} asked for another program`,
     message: (c) => clip(trimmed(c.extra.requestText) ? curly(trimmed(c.extra.requestText)) : 'No details given.', MESSAGE_MAX),

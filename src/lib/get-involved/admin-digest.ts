@@ -12,7 +12,7 @@ import { BUSINESS_TZ, ageRangeLabel } from './core'
 import { P, SMALL, appUrl, esc, layout } from './emails'
 import { userDisplayName } from './server'
 import { teamQueue } from '@/lib/program-info/server'
-import { TEAM_QUEUE_PATH } from '@/lib/program-info/paths'
+import { TEAM_QUEUE_PATH, teamPagePath } from '@/lib/program-info/paths'
 
 export const DIGEST_HOUR = 8
 const WAITING_AFTER_DAYS = 2
@@ -38,6 +38,8 @@ export interface ProgramPagesDigest {
   stalled: number
   /** Days the longest-waiting "Our move" page has waited (0 when none). */
   oldestWaitingDays: number
+  /** Pages written but not sent to the owner yet, oldest first. Optional for older callers. */
+  readyToSend?: { id: string; ownerName: string; pageName: string; days: number }[]
 }
 
 const hasProgramPages = (pp?: ProgramPagesDigest) => !!pp && (pp.ourMove > 0 || pp.stalled > 0)
@@ -51,8 +53,13 @@ export function programPagesBlock(pp: ProgramPagesDigest | undefined): string {
     row('Stalled (10+ days waiting on the owner)', String(pp.stalled)),
     pp.ourMove > 0 ? row('Oldest one waiting on us', plural(pp.oldestWaitingDays, 'day', 'days')) : '',
   ].join('')
+  const ready = pp.readyToSend ?? []
+  const readyBlock = ready.length
+    ? `<p style="${P};margin-bottom:6px"><strong>Written, not sent to the owner yet (${ready.length})</strong>. Check each one and press "Send to check":</p>
+    <ul style="${P};padding-left:20px">${ready.map((r) => `<li style="margin:0 0 6px"><a href="${esc(appUrl(teamPagePath(r.id)))}" style="color:#0369a1;font-weight:600">${esc(r.ownerName)}: ${esc(r.pageName)}</a> <span style="color:#6b7280">· written ${r.days === 0 ? 'today' : `${plural(r.days, 'day', 'days')} ago`}</span></li>`).join('')}</ul>`
+    : ''
   return `<p style="color:#111827;font-size:16px;font-weight:700;margin:18px 0 8px">Program pages</p>
-    <ul style="${P};padding-left:20px">${items}</ul>
+    <ul style="${P};padding-left:20px">${items}</ul>${readyBlock}
     <p style="${P}"><a href="${esc(appUrl(TEAM_QUEUE_PATH))}" style="color:#0369a1;font-weight:600">Open program pages</a></p>`
 }
 
@@ -139,7 +146,16 @@ export async function loadProgramPagesDigest(now: Date): Promise<ProgramPagesDig
   try {
     const q = await teamQueue(now)
     const ours = q.items.filter((i) => i.bucket === 'OUR_MOVE')
-    return { ourMove: q.counts.OUR_MOVE, stalled: q.counts.STALLED, oldestWaitingDays: ours.reduce((m, i) => Math.max(m, i.waitingDays), 0) }
+    const withDraft = ours.filter((i) => i.hasDraft && i.hasOwner)
+    const drafts = withDraft.length
+      ? await prisma.programPageVersion.findMany({ where: { programId: { in: withDraft.map((i) => i.id) }, status: 'DRAFT' }, select: { programId: true, updatedAt: true } })
+      : []
+    const writtenAt = new Map(drafts.map((d) => [d.programId, d.updatedAt]))
+    const readyToSend = withDraft
+      .map((i) => ({ id: i.id, ownerName: i.ownerName ?? 'No owner', pageName: i.pageName, at: writtenAt.get(i.id) ?? now }))
+      .sort((a, b) => a.at.getTime() - b.at.getTime())
+      .map(({ at, ...r }) => ({ ...r, days: Math.max(0, Math.floor((now.getTime() - at.getTime()) / 86400_000)) }))
+    return { ourMove: q.counts.OUR_MOVE, stalled: q.counts.STALLED, oldestWaitingDays: ours.reduce((m, i) => Math.max(m, i.waitingDays), 0), readyToSend }
   } catch (e) {
     console.error('[CRON] program pages digest failed', e)
     return undefined

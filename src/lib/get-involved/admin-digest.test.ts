@@ -49,4 +49,18 @@ describe('admin daily summary', () => {
     expect(both.html).not.toContain('Program pages')
     expect(both.subject).toBe('NowTransformed daily summary: 0 new, 2 waiting for a call')
   })
+
+  it('lists pages written but not sent, each with a direct link', () => {
+    const pages = { ourMove: 2, stalled: 0, oldestWaitingDays: 3, readyToSend: [
+      { id: 'pg1', ownerName: 'Joshua Lee', pageName: 'Urban Frame Real Estate Agents page', days: 3 },
+      { id: 'pg2', ownerName: 'Wanjala <b>', pageName: 'One-A-Day page', days: 0 },
+    ] }
+    const html = adminDigestEmail({ ...empty, programPages: pages }, 'Ana')!.html
+    expect(html).toContain('Written, not sent to the owner yet (2)')
+    expect(html).toContain('/admin/program-pages/pg1')
+    expect(html).toContain('written 3 days ago')
+    expect(html).toContain('written today')
+    expect(html).toContain('Wanjala &lt;b&gt;')
+    expect(adminDigestEmail({ ...empty, programPages: { ourMove: 1, stalled: 0, oldestWaitingDays: 1 } }, 'Ana')!.html).not.toContain('Written, not sent')
+  })
 })

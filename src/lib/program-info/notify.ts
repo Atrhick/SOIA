@@ -41,6 +41,8 @@ export const PROGRAM_PAGE_EVENTS = [
   'T6_NAMES_CHANGED', // owner changed names or groups (in-app only)
   'T7_STALLED', // day 10 without the owner acting (in-app only, once; cron)
   'T8_ANOTHER_PROGRAM', // A15: an owner asked for another program (in-app + email; no programId)
+  'T9_DRAFT_READY', // a draft is written but not sent to the owner yet (in-app only; cron, draft-notices.ts)
+  'T10_DRAFT_WAITING', // that draft is still not sent 2 days later (in-app only, once; cron)
 ] as const
 export type ProgramPageNotifyEvent = (typeof PROGRAM_PAGE_EVENTS)[number]
 
@@ -69,6 +71,10 @@ export interface NotifyExtra {
   note?: string | null
   /** C9 while ANSWERING: how many sections are still missing ("2 sections to go"). */
   sectionsLeft?: number | null
+  /** T9: the admin who saved the draft (already knows; not notified). */
+  excludeUserId?: string | null
+  /** T10: whole days the draft has been ready. */
+  daysWaiting?: number
 }
 
 export interface NotifyInput {
@@ -150,6 +156,8 @@ export const NOTIFY_CATALOG: Record<ProgramPageNotifyEvent, CatalogEntry> = {
   T6_NAMES_CHANGED: entry('TEAM', false),
   T7_STALLED: entry('TEAM', false),
   T8_ANOTHER_PROGRAM: entry('TEAM', true, { noProgram: true }),
+  T9_DRAFT_READY: entry('TEAM', false),
+  T10_DRAFT_WAITING: entry('TEAM', false),
 }
 
 /** The owner (and their email) of a program-less event: the actor. */
@@ -287,6 +295,7 @@ export async function notifyProgramPage(event: ProgramPageNotifyEvent, input: No
       people = await teamRecipients()
     }
     if (!entry.toActor) people = people.filter((p) => p.id !== input.actorId)
+    if (input.extra?.excludeUserId) people = people.filter((p) => p.id !== input.extra?.excludeUserId)
     if (people.length === 0) return 0
 
     const title = entry.title(c)

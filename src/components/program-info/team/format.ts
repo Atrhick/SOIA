@@ -99,6 +99,8 @@ export function eventSentence(e: Ev, ownerFirst: string): string {
       return `${who} changed the names or groups${Array.isArray(d.summary) && d.summary.length ? ` (${d.summary.join('; ')})` : ''}`
     case 'REMINDER_SENT':
       return `Reminder sent to ${ownerFirst}`
+    case 'DRAFT_NOTICE':
+      return d.notice === 'waiting' ? 'Admins reminded: the draft is still not sent' : 'Admins told the draft is written and ready to send'
     case 'STALLED':
       return 'Marked as stalled'
     case 'MIGRATED':
