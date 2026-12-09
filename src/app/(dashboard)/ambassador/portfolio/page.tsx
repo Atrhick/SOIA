@@ -38,7 +38,7 @@ export default async function AmbassadorPortfolioPage() {
   return (
     <div className="space-y-6">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold text-gray-900">My portfolio</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Portfolio</h1>
         <p className="text-gray-600">
           Each week ends with a piece of work for your portfolio. Hand it in here and your coach will reply.
         </p>

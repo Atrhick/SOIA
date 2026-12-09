@@ -132,7 +132,7 @@ export function AdminSponsorshipClient({
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Sponsorship Requests</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Sponsorship requests</h1>
         <p className="text-gray-600">Review and manage all sponsorship requests</p>
       </div>
 

@@ -48,7 +48,7 @@ export default async function AdminTasksPage({ searchParams }: { searchParams: S
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] font-semibold text-gray-600">System</p>
-          <h1 className="mt-1 text-2xl font-semibold text-gray-900">Tasks</h1>
+          <h1 className="mt-1 text-2xl font-semibold text-gray-900">All tasks</h1>
           <p className="mt-1.5 hidden text-[15px] text-gray-600 sm:block">
             Every task given to coaches and ambassadors, and the ones they added themselves.
           </p>

@@ -15,7 +15,7 @@ export default async function CoachTeamLearningPage() {
         <ArrowLeft className="h-4 w-4" /> Learning
       </Link>
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">My ambassadors&apos; learning</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Course progress</h1>
         <p className="text-gray-700">Progress in each course, and their exercise answers. Open a course to read answers and leave a comment.</p>
       </div>
 

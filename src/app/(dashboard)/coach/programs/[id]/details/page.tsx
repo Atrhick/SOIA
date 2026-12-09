@@ -28,7 +28,7 @@ export default async function CoachProgramEditorPage({
 
   const featureEnabled = await isFeatureEnabled('PROGRAM_PAGES', 'COACH', session.user.id)
   if (!featureEnabled) {
-    return <FeatureDisabled title="Program Pages" icon={Megaphone} />
+    return <FeatureDisabled title="Program pages" icon={Megaphone} />
   }
 
   const [result, welcome, offer, messageInfo] = await Promise.all([getMyProgram(params.id), getWelcomePanel(params.id), getMyProgramOffer(params.id), getProgramMessageInfo(params.id)])

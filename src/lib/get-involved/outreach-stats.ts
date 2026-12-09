@@ -12,12 +12,14 @@
  *
  * Pure helpers at the top are tested in outreach-stats.test.ts. Server only, not 'use server':
  * callers check the session. Members only ever get their own group (first name + last initial,
- * streak, calls booked).
+ * invitations this week against their target, calls booked).
+ * "This week" = weekly-outreach.ts (Sunday to Saturday, Central; coach 7, ambassador 1).
  */
 import prisma from '@/lib/prisma'
-import { INVITER_ROLES } from './core'
+import { INVITER_ROLES, inviterRoleOf } from './core'
 import { Period, monthKey, monthLabel, parsePeriod } from './leaderboard-period'
-import { OutreachStreak, getOutreachStreak, getOutreachStreaks } from './outreach-streak'
+import type { OutreachRole, WeeklyOutreach } from './weekly-outreach'
+import { getWeeklyOutreach, getWeeklyOutreachFor } from './weekly-outreach-server'
 import { ensureMonthGroups, monthHasGroups } from './outreach-groups'
 
 // ---------- pure ----------
@@ -81,11 +83,11 @@ export function channelTakeaway(rows: ChannelRow[], minSent = 5): string | null 
     : `${channelPlural(best.channel)} are bringing you calls this month.`
 }
 
-export interface GroupRow { name: string; streak: number; callsBooked: number; me: boolean }
+export interface GroupRow { name: string; /** Invitations this week. */ thisWeek: number; /** Their weekly target (coach 7, ambassador 1). */ target: number; callsBooked: number; me: boolean }
 
-/** Group table order: calls booked, then streak, then name. */
+/** Group table order: calls booked, then this week's invitations, then name. */
 export function sortGroup<T extends GroupRow>(rows: T[]): T[] {
-  return [...rows].sort((a, b) => b.callsBooked - a.callsBooked || b.streak - a.streak || a.name.localeCompare(b.name))
+  return [...rows].sort((a, b) => b.callsBooked - a.callsBooked || b.thisWeek - a.thisWeek || a.name.localeCompare(b.name))
 }
 
 /** One encouraging line from the group's numbers. */
@@ -163,15 +165,21 @@ function funnelOf(shares: Share[], people: CohortPerson[]) {
 }
 export type Funnel = ReturnType<typeof funnelOf>
 
-async function names(userIds: string[]): Promise<Map<string, { first: string; last: string }>> {
+async function names(userIds: string[]): Promise<Map<string, { first: string; last: string; role: OutreachRole }>> {
   const users = await prisma.user.findMany({
     where: { id: { in: userIds } },
-    select: { id: true, email: true, coachProfile: { select: { firstName: true, lastName: true } }, ambassadorProfile: { select: { firstName: true, lastName: true } } },
+    select: { id: true, email: true, role: true, extraRoles: true, coachProfile: { select: { firstName: true, lastName: true } }, ambassadorProfile: { select: { firstName: true, lastName: true } } },
   })
   return new Map(users.map((u) => {
     const p = u.coachProfile ?? u.ambassadorProfile
-    return [u.id, { first: p?.firstName ?? u.email.split('@')[0], last: p?.lastName ?? '' }]
+    // Weekly target: coach if they coach at all (someone who is both is measured as a coach here).
+    return [u.id, { first: p?.firstName ?? u.email.split('@')[0], last: p?.lastName ?? '', role: inviterRoleOf(u) ?? 'AMBASSADOR' }]
   }))
+}
+
+/** This week's numbers for people whose names (and so roles) were loaded. */
+export async function weeksFor(ids: string[], nm: Map<string, { role: OutreachRole }>, now: Date, overrides: Map<string, OutreachRole> = new Map()): Promise<Map<string, WeeklyOutreach>> {
+  return getWeeklyOutreachFor(ids.map((id) => ({ userId: id, role: overrides.get(id) ?? nm.get(id)?.role ?? 'AMBASSADOR' })), now)
 }
 
 /** Calls booked in the period's cohort, per inviter. */
@@ -184,7 +192,7 @@ function bookedBy(people: CohortPerson[]): Map<string, number> {
 export interface MyGroup { groupNo: number; rows: GroupRow[]; encouragement: string }
 
 /** The member's own group this month (lazily created), or null if they aren't in one. */
-async function myGroup(userId: string, p: Period, now: Date): Promise<MyGroup | null> {
+async function myGroup(userId: string, role: OutreachRole, p: Period, now: Date): Promise<MyGroup | null> {
   await ensureMonthGroups(p.key, now)
   const mine = await prisma.outreachGroupMember.findUnique({ where: { month_userId: { month: p.key, userId } }, select: { groupNo: true } })
   if (!mine) return null
@@ -193,11 +201,13 @@ async function myGroup(userId: string, p: Period, now: Date): Promise<MyGroup | 
     select: { userId: true },
   })
   const ids = members.map((m) => m.userId)
-  const [nm, streaks, people] = await Promise.all([names(ids), getOutreachStreaks(ids, now), cohort(p, ids)])
+  const [nm, people] = await Promise.all([names(ids), cohort(p, ids)])
+  const weeks = await weeksFor(ids, nm, now, new Map([[userId, role]]))
   const booked = bookedBy(people)
   const rows = sortGroup(ids.map((id) => ({
     name: id === userId ? 'You' : shortName(nm.get(id)?.first, nm.get(id)?.last),
-    streak: streaks.get(id)?.streak ?? 0,
+    thisWeek: weeks.get(id)?.count ?? 0,
+    target: weeks.get(id)?.target ?? 1,
     callsBooked: booked.get(id) ?? 0,
     me: id === userId,
   })))
@@ -206,26 +216,27 @@ async function myGroup(userId: string, p: Period, now: Date): Promise<MyGroup | 
 
 export interface MemberResults {
   monthLabel: string
-  streak: OutreachStreak
+  /** This week's invitations against the target of the role being viewed. */
+  week: WeeklyOutreach
   funnel: Funnel
   channels: (ChannelRow & { per10: number | null })[]
   takeaway: string | null
   group: MyGroup | null
 }
 
-/** Everything on "My results" for one member, this month (Central Time). */
-export async function memberResults(userId: string, now = new Date()): Promise<MemberResults> {
+/** Everything on "My results" for one member, this month (Central Time). `role` = the view they are on. */
+export async function memberResults(userId: string, role: OutreachRole, now = new Date()): Promise<MemberResults> {
   const p = parsePeriod(null, now)
-  const [streak, shares, people, group] = await Promise.all([
-    getOutreachStreak(userId, now),
+  const [week, shares, people, group] = await Promise.all([
+    getWeeklyOutreach(userId, role, now),
     sharesIn(p, [userId]),
     cohort(p, [userId]),
-    myGroup(userId, p, now),
+    myGroup(userId, role, p, now),
   ])
   const rows = channelRows(shares, people)
   return {
     monthLabel: p.label,
-    streak,
+    week,
     funnel: funnelOf(shares, people),
     channels: rows.map((r) => ({ ...r, per10: callsPer10(r) })),
     takeaway: channelTakeaway(rows),
@@ -280,7 +291,11 @@ export async function shareCountsByUser(p: Period): Promise<Map<string, { sent: 
 
 export const NEEDS_HELP_DAYS = 7
 
-export interface AdminGroupMember { userId: string; name: string; active: boolean; callsBooked: number; daysQuiet: number | null; needsHelp: boolean }
+export interface AdminGroupMember {
+  userId: string; name: string; active: boolean; callsBooked: number; daysQuiet: number | null; needsHelp: boolean
+  /** Invitations this week (always the current week) and their weekly target. */
+  thisWeek: number; target: number
+}
 export interface AdminGroup { groupNo: number; members: AdminGroupMember[]; active: number; callsBooked: number }
 
 export interface AdminGroupsData {
@@ -314,6 +329,7 @@ export async function adminGroups(p: Period, now = new Date()): Promise<AdminGro
     ids.length ? prisma.prospect.groupBy({ by: ['invitedById'], where: { invitedById: { in: ids } }, _max: { createdAt: true } }) : Promise.resolve([]),
     monthHasGroups(next.key),
   ])
+  const weeks = await weeksFor(ids, nm, now)
   const activeIds = new Set<string>([...shares.map((s) => s.userId), ...people.map((x) => x.invitedById)])
   const booked = bookedBy(people)
   const last = new Map<string, number>()
@@ -333,6 +349,8 @@ export async function adminGroups(p: Period, now = new Date()): Promise<AdminGro
       callsBooked: booked.get(r.userId) ?? 0,
       daysQuiet,
       needsHelp: current.current && (daysQuiet === null || daysQuiet >= NEEDS_HELP_DAYS),
+      thisWeek: weeks.get(r.userId)?.count ?? 0,
+      target: weeks.get(r.userId)?.target ?? 1,
     })
     byGroup.set(r.groupNo, list)
   }

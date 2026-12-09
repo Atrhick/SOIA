@@ -8,9 +8,10 @@ import crypto from 'crypto'
 import { headers } from 'next/headers'
 import { Prisma, ProspectStatus } from '@prisma/client'
 import prisma from '@/lib/prisma'
+import { getWeeklyOutreach } from './weekly-outreach-server'
 import { sendEmail } from '@/lib/email'
 import {
-  AgeRangeValue, BusyBlock, HostForSlots, Slot, ageRangeLabel, canMoveStatus, inviterRoleOf, computeStreak, generateSlots,
+  AgeRangeValue, BusyBlock, HostForSlots, Slot, ageRangeLabel, canMoveStatus, inviterRoleOf, generateSlots,
   linkStillValid, slugifyName,
 } from './core'
 import * as mail from './emails'
@@ -231,15 +232,15 @@ export async function emailInviter(inviterId: string | null, prospectName: strin
   }
 }
 
-/** Send the "new form" email to the inviter, with their current streak. */
+/** Send the "new form" email to the inviter, with their invitations this week against their weekly goal. */
 export async function emailInviterNewLead(inviterId: string, p: { name: string; ageRange: AgeRangeValue | null; city: string | null }) {
   try {
-    const u = await prisma.user.findUnique({ where: { id: inviterId }, select: { role: true, status: true } })
+    const u = await prisma.user.findUnique({ where: { id: inviterId }, select: { role: true, extraRoles: true, status: true } })
     const name = await userDisplayName(inviterId)
     if (!u || u.status !== 'ACTIVE' || !name) return
-    const recent = await prisma.prospect.findMany({ where: { invitedById: inviterId, createdAt: { gte: new Date(Date.now() - 400 * 86400_000) } }, select: { createdAt: true } })
-    const { streak } = computeStreak(recent.map((r) => r.createdAt), new Date())
-    const m = mail.inviterNewLeadEmail({ inviterFirst: name.first, prospectName: p.name, ageLabel: ageRangeLabel(p.ageRange), city: p.city, minor: p.ageRange === 'UNDER_18', streak, dashUrl: mail.appUrl(dashboardPathFor(u.role)) })
+    // The email links to their main view, so the goal is that view's role (coach first).
+    const week = await getWeeklyOutreach(inviterId, inviterRoleOf(u) ?? 'AMBASSADOR')
+    const m = mail.inviterNewLeadEmail({ inviterFirst: name.first, prospectName: p.name, ageLabel: ageRangeLabel(p.ageRange), city: p.city, minor: p.ageRange === 'UNDER_18', week, dashUrl: mail.appUrl(dashboardPathFor(u.role)) })
     await Promise.all([sendEmail({ to: name.email, ...m }), sendPushToUser(inviterId, { title: `${p.name} filled out your form`, body: p.ageRange === 'UNDER_18' ? 'Under 18: a parent says yes first.' : "Open Today's invite to see them.", url: dashboardPathFor(u.role), tag: 'inviter-lead' })])
   } catch (e) {
     console.error('[GET-INVOLVED] inviter email failed', e)

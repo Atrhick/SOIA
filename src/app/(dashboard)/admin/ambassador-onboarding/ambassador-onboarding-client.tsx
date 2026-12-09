@@ -195,7 +195,7 @@ export function AmbassadorOnboardingClient({ ambassadors, tasks }: AmbassadorOnb
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Ambassador Onboarding</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Ambassador onboarding</h1>
         <p className="text-gray-600 mt-1">
           Review and manage ambassador onboarding progress
         </p>

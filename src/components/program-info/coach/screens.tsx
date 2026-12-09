@@ -23,7 +23,7 @@ import { UpdateScreenClient } from './update-client'
 import { LocalDate } from './local-date'
 import { BackLink, CheckIcon, Crumbs, Pill, ViewingAsBanner, pageCrumbItems, ui } from './ui'
 
-const disabled = () => <FeatureDisabled title="Program Pages" icon={Megaphone} />
+const disabled = () => <FeatureDisabled title="Program pages" icon={Megaphone} />
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const oneADay = (role: OwnerRole) => (role === 'AMBASSADOR' ? '/ambassador/one-a-day' : '/coach/one-a-day')
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? null
@@ -31,7 +31,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 function TopRow({ role, detail, back, backLabel }: { role: OwnerRole; detail: PageDetail; back?: string; backLabel?: string }) {
   return (
     <div className="flex min-h-[44px] items-center">
-      <div className="lg:hidden"><BackLink href={back ?? programsHome(role)}>{backLabel ?? 'My programs'}</BackLink></div>
+      <div className="lg:hidden"><BackLink href={back ?? programsHome(role)}>{backLabel ?? 'Program pages'}</BackLink></div>
       <div className="hidden lg:block">
         <Crumbs items={pageCrumbItems(role, detail)} />
       </div>
@@ -39,7 +39,7 @@ function TopRow({ role, detail, back, backLabel }: { role: OwnerRole; detail: Pa
   )
 }
 
-// ---------------------------------------------------------------- My programs
+// ---------------------------------------------------------------- Program pages
 
 export async function MyProgramsRoute({ role, searchParams }: { role: OwnerRole; searchParams?: { ask?: string | string[] } }) {
   const gate = await ownerGate(role, programsHome(role))
@@ -142,7 +142,7 @@ export async function SentRoute({ role, id }: { role: OwnerRole; id: string }) {
   const q = detail.openQuestions[0]
   return (
     <div className="mx-auto flex max-w-[640px] min-w-0 flex-col gap-4">
-      <div className="flex min-h-[44px] items-center"><BackLink href={programsHome(role)}>My programs</BackLink></div>
+      <div className="flex min-h-[44px] items-center"><BackLink href={programsHome(role)}>Program pages</BackLink></div>
       <section className={`${ui.card} flex flex-col gap-2.5 p-5`}>
         <div aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-green-100 text-green-700"><CheckIcon className="h-[22px] w-[22px]" /></div>
         <h1 className="m-0 text-[22px] font-extrabold leading-tight">{detail.isLive ? `Thanks, we have your ${group} changes` : `Thanks, we have your ${group} answers`}</h1>
@@ -177,7 +177,7 @@ export async function QuestionRoute({ role, id, qid }: { role: OwnerRole; id: st
   const open = detail.openQuestions
   return (
     <div className="mx-auto flex max-w-[640px] min-w-0 flex-col gap-4">
-      <div className="flex min-h-[44px] items-center"><BackLink href={programsHome(role)}>My programs</BackLink></div>
+      <div className="flex min-h-[44px] items-center"><BackLink href={programsHome(role)}>Program pages</BackLink></div>
       {readOnly && <ViewingAsBanner />}
       <div className="flex flex-col gap-2">
         <span className="self-start rounded-full bg-blue-100 px-2.5 py-1 text-[13px] font-bold text-blue-800">{cap(`question${open.length > 1 ? 's' : ''} about ${yourPageName(detail)}`)}</span>
@@ -188,7 +188,7 @@ export async function QuestionRoute({ role, id, qid }: { role: OwnerRole; id: st
       {open.length === 0 ? (
         <div className={`${ui.card} flex flex-col gap-2 p-5`}>
           <p className="m-0 text-base leading-relaxed">You&apos;ve answered everything the team asked. Thanks. Nothing to do for now.</p>
-          <Link href={programsHome(role)} className={ui.link}>Back to My programs ›</Link>
+          <Link href={programsHome(role)} className={ui.link}>Back to Program pages ›</Link>
         </div>
       ) : (
         <QuestionForm role={role} programId={detail.id} questions={open} currentAnswers={detail.answers} focusId={qid} readOnly={readOnly} />
@@ -242,7 +242,7 @@ export async function CheckRoute({ role, id, version }: { role: OwnerRole; id: s
         <TopRow role={role} detail={detail} />
         <h1 className="m-0 text-2xl font-extrabold">Nothing to check yet</h1>
         <p className="m-0 text-base text-gray-700">The team is still writing {yourPageName(detail)}. We&apos;ll email you when it&apos;s ready to check.</p>
-        <Link href={programsHome(role)} className={ui.link}>Back to My programs ›</Link>
+        <Link href={programsHome(role)} className={ui.link}>Back to Program pages ›</Link>
       </div>
     )
   }
@@ -251,7 +251,7 @@ export async function CheckRoute({ role, id, version }: { role: OwnerRole; id: s
   const pageTitle = cap(yourPageName(detail))
   const fullHref = coachPagePath(role, detail.id, `/check/preview?version=${v.number}`)
   const back = mode === 'check' ? programsHome(role) : coachPagePath(role, detail.id, '/live')
-  const backLabel = mode === 'check' ? 'My programs' : detail.pageName
+  const backLabel = mode === 'check' ? 'Program pages' : detail.pageName
 
   return (
     <div className="mx-auto flex max-w-[1180px] min-w-0 flex-col gap-4 lg:gap-5">

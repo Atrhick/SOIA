@@ -20,7 +20,7 @@ export default async function CoachKnowledgeBasePage() {
       <div className="flex items-center justify-center h-[60vh]">
         <div className="text-center">
           <BookOpen className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-          <h1 className="text-xl font-semibold text-gray-900">Knowledge Base</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Knowledge base</h1>
           <p className="text-gray-600 mt-2">This feature is not currently enabled.</p>
         </div>
       </div>
@@ -54,7 +54,7 @@ export default async function CoachKnowledgeBasePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Knowledge Base</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Knowledge base</h1>
         <p className="text-gray-600">
           Browse articles and documentation to help you succeed
         </p>

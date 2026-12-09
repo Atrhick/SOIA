@@ -474,6 +474,7 @@ export function ChannelsAmbassadorClient({
               {channels.map((channel) => (
                 <button
                   key={channel.id}
+                  data-channel-item
                   onClick={() => handleSelectChannel(channel)}
                   className="w-full flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-amber-50 transition-colors text-left"
                 >

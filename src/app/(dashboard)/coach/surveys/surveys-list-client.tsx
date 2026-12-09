@@ -45,7 +45,7 @@ export function SurveysListClient({ surveys, userRole }: SurveysListClientProps)
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Surveys & Quizzes</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Surveys & quizzes</h1>
         <p className="text-gray-600">Complete quizzes and surveys to share your feedback</p>
       </div>
 

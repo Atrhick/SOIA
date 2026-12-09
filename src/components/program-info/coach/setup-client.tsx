@@ -78,7 +78,7 @@ export function SetupScreen({
   return (
     <form onSubmit={save} className="mx-auto flex max-w-[640px] min-w-0 flex-col gap-4">
       <div className="flex min-h-[44px] items-center">
-        <BackLink href={programsHome(role)}>My programs</BackLink>
+        <BackLink href={programsHome(role)}>Program pages</BackLink>
       </div>
       {readOnly && <ViewingAsBanner />}
       <div>

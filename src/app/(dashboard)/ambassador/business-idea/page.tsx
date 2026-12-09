@@ -130,7 +130,7 @@ export default function BusinessIdeaPage() {
       <div className="space-y-6">
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Business Idea</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Business idea</h1>
           <p className="text-gray-600 mt-1">
             Share your business idea as part of your ambassador journey
           </p>
@@ -197,7 +197,7 @@ export default function BusinessIdeaPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Business Idea</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Business idea</h1>
           <p className="text-gray-600 mt-1">
             Track the status of your business idea submission
           </p>

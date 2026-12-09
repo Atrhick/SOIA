@@ -9,7 +9,8 @@
  */
 import prisma from '@/lib/prisma'
 import { appUrl } from '@/lib/get-involved/emails'
-import { getOutreachStreak } from '@/lib/get-involved/outreach-streak'
+import { getWeeklyOutreach } from '@/lib/get-involved/weekly-outreach-server'
+import type { WeeklyOutreach } from '@/lib/get-involved/weekly-outreach'
 import { ensureInviteSlug, userDisplayName } from '@/lib/get-involved/server'
 import { getInviteProfile, getOutreachSettings, getRegularPrices, getSignupOffer } from '@/lib/get-involved/offer'
 import { invitePrograms, programDisplay } from '@/lib/get-involved/program-welcome-server'
@@ -58,9 +59,8 @@ export interface InvitePageData {
   mailingAddress: string
   photoUrl: string | null
   followUpsDue: number
-  /** Days in a row with at least one invitation (free misses keep it going). */
-  daysInARow: number
-  doneToday: boolean
+  /** Invitations this week against the weekly goal of this view's role (coach 7, ambassador 1). */
+  week: WeeklyOutreach
   /** "Email them for me" people used / allowed in the last 24 hours. */
   emailUsedToday: number
   emailLimit: number
@@ -97,12 +97,12 @@ function ageOn(dob: Date, now: Date): number {
 }
 
 export async function loadInvitePage(userId: string, role: 'COACH' | 'AMBASSADOR', now = new Date()): Promise<InvitePageData> {
-  const [slug, name, programs, me, streakInfo, dueCount, settings, profile, used, amb] = await Promise.all([
+  const [slug, name, programs, me, week, dueCount, settings, profile, used, amb] = await Promise.all([
     ensureInviteSlug(userId),
     userDisplayName(userId),
     invitePrograms(userId),
     prisma.user.findUnique({ where: { id: userId }, select: { inviteProgramId: true } }),
-    getOutreachStreak(userId, now),
+    getWeeklyOutreach(userId, role, now),
     followUpsDueCount(userId, now),
     getOutreachSettings(),
     getInviteProfile(userId),
@@ -154,8 +154,7 @@ export async function loadInvitePage(userId: string, role: 'COACH' | 'AMBASSADOR
     mailingAddress: settings.mailingAddress,
     photoUrl: profile?.photoUrl ?? null,
     followUpsDue: dueCount,
-    daysInARow: streakInfo.streak,
-    doneToday: streakInfo.doneToday,
+    week,
     emailUsedToday: used,
     emailLimit: INVITES_PER_DAY,
   }
@@ -183,20 +182,18 @@ export interface ShareKitData {
   programs: ShareKitProgram[]
   defaultProgram: number
   templates: Record<TemplateKey, TemplateText>
-  streak: number
-  doneToday: boolean
-  freeMissesLeft: number
+  week: WeeklyOutreach
   followUpsDue: number
 }
 
 export async function loadShareKit(userId: string, role: 'COACH' | 'AMBASSADOR', now = new Date()): Promise<ShareKitData> {
-  const [slug, name, programs, templates, me, streakInfo, dueCount] = await Promise.all([
+  const [slug, name, programs, templates, me, week, dueCount] = await Promise.all([
     ensureInviteSlug(userId),
     userDisplayName(userId),
     invitePrograms(userId),
     getOutreachTemplates(role),
     prisma.user.findUnique({ where: { id: userId }, select: { inviteProgramId: true } }),
-    getOutreachStreak(userId, now),
+    getWeeklyOutreach(userId, role, now),
     followUpsDueCount(userId, now),
   ])
   const list: ShareKitProgram[] = await Promise.all(programs.map(async (p) => {
@@ -213,16 +210,13 @@ export async function loadShareKit(userId: string, role: 'COACH' | 'AMBASSADOR',
   }))
   list.push({ id: null, label: 'Any program (main link)', ...MAIN_LINK_PROGRAM, name: MAIN_LINK_PROGRAM.program, url: appUrl(`/join/${slug}`), owns: false, seats: null })
   const chosen = list.findIndex((p) => p.id && p.id === me?.inviteProgramId)
-  const { streak, doneToday, freeMissesLeft } = streakInfo
   return {
     role,
     sharerFirstName: name?.first ?? '',
     programs: list,
     defaultProgram: chosen >= 0 ? chosen : 0,
     templates: Object.fromEntries(Object.entries(templates).map(([k, t]) => [k, { subject: t.subject, body: t.body }])) as Record<TemplateKey, TemplateText>,
-    streak,
-    doneToday,
-    freeMissesLeft,
+    week,
     followUpsDue: dueCount,
   }
 }

@@ -7,7 +7,7 @@ import prisma from '@/lib/prisma'
 import { rolesOf } from '@/lib/roles'
 import { onboardingSummary } from '@/lib/onboarding/ambassador-core'
 import { BUSINESS_TZ } from '@/lib/get-involved/core'
-import { getOutreachStreaks } from '@/lib/get-involved/outreach-streak'
+import { getWeeklyOutreach } from '@/lib/get-involved/weekly-outreach-server'
 import { currentWeek } from '@/lib/groups/current-week'
 import { loadWeekStatuses } from '@/lib/groups/week-status-server'
 import { PAGE_INCLUDE, namesForUsers, ownerOfRow, rootIdOf, stageFactsFrom, summarize, type PageRow } from '@/lib/program-info/server'
@@ -102,7 +102,7 @@ export async function loadPersonHub(userId: string, now = new Date()): Promise<P
   const [
     programs, groupsRun, memberships, coached, recruited, enrollments, enrollmentCount,
     monthEntries, lastEntry, entryCount,
-    invitesMonth, sharesMonth, prospectsAll, prospectsMonth, prospectsJoined, streaks,
+    invitesMonth, sharesMonth, prospectsAll, prospectsMonth, prospectsJoined, week,
     callsUpcoming, nextCall, callsKept,
     supportByStatus, supportLatest,
     coachOnb, coachTasks, ambOnb, ambTasks,
@@ -159,7 +159,8 @@ export async function loadPersonHub(userId: string, now = new Date()): Promise<P
     isInviter ? prisma.prospect.count({ where: { invitedById: user.id } }) : 0,
     isInviter ? prisma.prospect.count({ where: { invitedById: user.id, createdAt: { gte: monthStart } } }) : 0,
     isInviter ? prisma.prospect.count({ where: { invitedById: user.id, userId: { not: null } } }) : 0,
-    isInviter ? getOutreachStreaks([user.id], now) : new Map(),
+    // Weekly goal: coach if they coach at all (7), else ambassador (1).
+    isInviter ? getWeeklyOutreach(user.id, isCoach ? 'COACH' : 'AMBASSADOR', now) : null,
     prisma.discoveryCall.count({ where: { hostId: user.id, status: 'BOOKED', startsAt: { gte: now } } }),
     prisma.discoveryCall.findFirst({ where: { hostId: user.id, status: 'BOOKED', startsAt: { gte: now } }, orderBy: { startsAt: 'asc' }, select: { startsAt: true } }),
     prisma.discoveryCall.count({ where: { hostId: user.id, status: 'KEPT' } }),
@@ -368,13 +369,13 @@ export async function loadPersonHub(userId: string, now = new Date()): Promise<P
 
   // One-A-Day
   if (isInviter) {
-    const streak = (streaks as Map<string, { streak: number }>).get(user.id)?.streak ?? 0
+    const thisWeek = week?.count ?? 0
     const sent = invitesMonth + sharesMonth
     areas.push({
       key: 'one-a-day',
       title: 'One-A-Day invites',
-      status: `${plural(sent, 'invite')} this month · ${plural(prospectsMonth, 'sign-up')} this month · streak ${plural(streak, 'day')}`,
-      empty: sent === 0 && prospectsAll === 0 && streak === 0,
+      status: `${plural(sent, 'invite')} this month · ${plural(prospectsMonth, 'sign-up')} this month · this week ${thisWeek} of ${week?.target ?? 1}`,
+      empty: sent === 0 && prospectsAll === 0 && thisWeek === 0,
       items: [
         { label: 'People who signed up from their link', sub: `${prospectsAll} in total · ${prospectsJoined} now have a login`, href: prospectsAll ? `/admin/prospects?inviter=${encodeURIComponent(user.id)}` : null },
       ],

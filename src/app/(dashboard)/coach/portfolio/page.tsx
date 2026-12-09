@@ -64,7 +64,7 @@ export default async function CoachPortfolioPage({
   return (
     <div className="space-y-6">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold text-gray-900">Portfolio work</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Portfolio reviews</h1>
         <p className="text-gray-600">
           {isAdmin ? 'Every ambassador' : 'Your ambassadors'}&apos; weekly pieces. New ones are at the top. Read each one and send a reply.
         </p>

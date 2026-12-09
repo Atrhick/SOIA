@@ -23,7 +23,7 @@ export default async function CoachCallRecordPage({ params }: { params: { id: st
     <div className="space-y-5 max-w-6xl">
       <nav aria-label="Breadcrumb" className="text-sm">
         <ol className="flex flex-wrap items-center gap-1.5 text-gray-600">
-          <li><Link href="/coach/discovery-calls" className="font-semibold text-primary-700 hover:underline">Discovery Calls</Link></li>
+          <li><Link href="/coach/discovery-calls" className="font-semibold text-primary-700 hover:underline">Discovery calls</Link></li>
           <li aria-hidden>/</li>
           <li aria-current="page" className="font-semibold text-gray-900">{record.prospect.name}</li>
         </ol>

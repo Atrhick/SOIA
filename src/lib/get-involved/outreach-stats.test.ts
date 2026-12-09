@@ -54,8 +54,15 @@ describe('channelTakeaway', () => {
   })
 })
 
+describe('sortGroup', () => {
+  const r = (name: string, callsBooked: number, thisWeek: number) => ({ name, callsBooked, me: false, thisWeek, target: 7 })
+  it('calls booked first, then invitations this week, then name', () => {
+    expect(sortGroup([r('Cy', 1, 2), r('Ann', 1, 5), r('Bo', 2, 0), r('Al', 1, 5)]).map((x) => x.name)).toEqual(['Bo', 'Al', 'Ann', 'Cy'])
+  })
+})
+
 describe('groupEncouragement', () => {
-  const r = (name: string, callsBooked: number, me = false, streak = 0) => ({ name, callsBooked, me, streak })
+  const r = (name: string, callsBooked: number, me = false, thisWeek = 0) => ({ name, callsBooked, me, thisWeek, target: 7 })
   it('behind the leader', () => {
     expect(groupEncouragement(sortGroup([r('Andre P.', 5), r('You', 4, true), r('Grace O.', 3)]))).toBe('1 more booked call puts you level with Andre for first in your group.')
     expect(groupEncouragement([r('Andre P.', 5), r('You', 2, true)])).toBe('3 more booked calls puts you level with Andre for first in your group.')

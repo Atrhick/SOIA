@@ -4,9 +4,14 @@
  * 'use server', so nothing here is a public endpoint; callers check the session first.
  */
 import prisma from '@/lib/prisma'
-import { computeStreak, inviterRoleOf, rankLeaderboard } from './core'
+import { inviterRoleOf, rankLeaderboard } from './core'
 import { INVITER_WHERE, userDisplayName } from './server'
-import { AdminBoard, AdminBoardRow, Period, businessDayStart, memberKind, onBoard, streakAsOf } from './leaderboard-period'
+import { AdminBoard, AdminBoardRow, BoardMemberKind, Period, businessDayStart, memberKind, onBoard, weekAsOf } from './leaderboard-period'
+import { getWeeklyOutreachFor } from './weekly-outreach-server'
+import { computeWeeklyOutreach, type OutreachRole, type WeeklyOutreach } from './weekly-outreach'
+
+/** Weekly goal by board kind: coaches 7, ambassadors and youth ambassadors 1. */
+const roleOfKind = (k: BoardMemberKind): OutreachRole => (k === 'COACH' ? 'COACH' : 'AMBASSADOR')
 import { InviterPersonFacts, inviterPersonStage, PersonStage } from './inviter-people'
 
 const range = (p: Period) => (p.from || p.to ? { ...(p.from ? { gte: p.from } : {}), ...(p.to ? { lt: p.to } : {}) } : undefined)
@@ -23,7 +28,7 @@ async function joinedInPeriod(p: Period): Promise<Map<string, number>> {
   return m
 }
 
-/** The admin board for a period: rank, joined, forms, calls kept, streak (as of the period's end) and team size (all time). */
+/** The admin board for a period: rank, joined, forms, calls kept, invitations this week (the week holding the period's end) and team size (all time). */
 export async function adminLeaderboard(opts: { period: Period; board: AdminBoard; now?: Date }): Promise<AdminBoardRow[]> {
   const now = opts.now ?? new Date()
   const p = opts.period
@@ -43,13 +48,10 @@ export async function adminLeaderboard(opts: { period: Period; board: AdminBoard
     .filter((m) => onBoard(opts.board, m.kind))
   if (members.length === 0) return []
   const memberIds = members.map((m) => m.id)
-  const asOf = streakAsOf(p, now)
+  const asOf = weekAsOf(p, now)
 
-  const [recent, kept, team, names] = await Promise.all([
-    prisma.prospect.findMany({
-      where: { invitedById: { in: memberIds }, createdAt: { gte: new Date(asOf.getTime() - 120 * 86400_000), lte: asOf } },
-      select: { invitedById: true, createdAt: true },
-    }),
+  const [weeks, kept, team, names] = await Promise.all([
+    getWeeklyOutreachFor(members.map((m) => ({ userId: m.id, role: roleOfKind(m.kind) })), asOf, 0),
     prisma.discoveryCall.findMany({
       where: { status: 'KEPT', outcomeAt: created, prospect: { invitedById: { in: memberIds } } },
       distinct: ['prospectId'],
@@ -62,8 +64,6 @@ export async function adminLeaderboard(opts: { period: Period; board: AdminBoard
   const nameOf = new Map(names)
   const keptBy = new Map<string, number>()
   for (const k of kept) { const id = k.prospect.invitedById!; keptBy.set(id, (keptBy.get(id) ?? 0) + 1) }
-  const datesBy = new Map<string, Date[]>()
-  for (const r of recent) { const l = datesBy.get(r.invitedById!) ?? []; l.push(r.createdAt); datesBy.set(r.invitedById!, l) }
 
   return rankLeaderboard(members.map((m) => ({
     userId: m.id,
@@ -73,9 +73,53 @@ export async function adminLeaderboard(opts: { period: Period; board: AdminBoard
     forms: forms.find((f) => f.invitedById === m.id)?._count ?? 0,
     joined: joined.get(m.id) ?? 0,
     callsKept: keptBy.get(m.id) ?? 0,
-    streak: computeStreak(datesBy.get(m.id) ?? [], asOf).streak,
+    thisWeek: weeks.get(m.id)?.count ?? 0,
+    weekTarget: weeks.get(m.id)?.target ?? 1,
     teamSize: team.find((t) => t.invitedById === m.id)?._count ?? 0,
   }))).map(({ role: _role, ...r }) => r)
+}
+
+export interface WeeklyBoardRow { userId: string; name: string; kind: BoardMemberKind; count: number; target: number; met: boolean }
+export interface WeeklyBoard {
+  weekStart: string
+  weekEnd: string
+  rows: WeeklyBoardRow[]
+  /** Reached their goal / everyone, per weekly goal (coaches vs ambassadors, youth included). */
+  coaches: { met: number; total: number }
+  ambassadors: { met: number; total: number }
+}
+
+/**
+ * "This week" for the admin page: EVERY active coach and ambassador on the board (not only those with
+ * sign-ups), with this week's invitations against their goal. Order: most invitations first, then name.
+ */
+export async function weeklyBoard(opts: { board: AdminBoard; now?: Date }): Promise<WeeklyBoard> {
+  const now = opts.now ?? new Date()
+  const users = await prisma.user.findMany({
+    where: { status: 'ACTIVE', ...INVITER_WHERE },
+    select: { id: true, role: true, extraRoles: true, journeyProspect: { select: { journeyRole: true } }, ambassadorProfile: { select: { dateOfBirth: true } } },
+  })
+  const members = users
+    .map((u) => ({ id: u.id, kind: memberKind({ role: inviterRoleOf(u) ?? u.role, journeyRole: u.journeyProspect?.journeyRole ?? null, dateOfBirth: u.ambassadorProfile?.dateOfBirth ?? null }, now) }))
+    .filter((m) => onBoard(opts.board, m.kind))
+  const [weeks, names] = await Promise.all([
+    getWeeklyOutreachFor(members.map((m) => ({ userId: m.id, role: roleOfKind(m.kind) })), now, 0),
+    Promise.all(members.map(async (m) => [m.id, (await userDisplayName(m.id))?.full ?? 'Member'] as const)),
+  ])
+  const nameOf = new Map(names)
+  const rows: WeeklyBoardRow[] = members.map((m) => {
+    const w = weeks.get(m.id) as WeeklyOutreach
+    return { userId: m.id, name: nameOf.get(m.id) ?? 'Member', kind: m.kind, count: w.count, target: w.target, met: w.met }
+  }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+  const tally = (pred: (r: WeeklyBoardRow) => boolean) => ({ met: rows.filter((r) => pred(r) && r.met).length, total: rows.filter(pred).length })
+  const week = computeWeeklyOutreach([], 'COACH', now, { weeks: 0 })
+  return {
+    weekStart: week.weekStart,
+    weekEnd: week.weekEnd,
+    rows,
+    coaches: tally((r) => r.kind === 'COACH'),
+    ambassadors: tally((r) => r.kind !== 'COACH'),
+  }
 }
 
 /** Headline numbers for the admin board's tiles (every inviter, whatever the tab). */

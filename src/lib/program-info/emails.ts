@@ -238,7 +238,7 @@ const T: Record<ProgramPageNotifyEvent, Template> = {
     subject: () => 'We have your request for another program',
     message: () => "The team will be in touch about it. You don't need to do anything else.",
     body: () => para("Thank you. We have your request for another program. The team will be in touch about it, and you don't need to do anything else."),
-    button: () => 'Open My programs',
+    button: () => 'Open Program pages',
   },
 
   // ----- to the team -----
@@ -392,7 +392,7 @@ export function reminderMessage(pages: ReminderPage[], recipientFirst: string): 
       + `<ul style="${P};padding-left:20px">${items}</ul>`
       + para(`Each one takes a few minutes.${anyAnswering ? " Everything you've typed is saved." : ''} Nothing goes live until you say so.`)
       + (anyLast ? para(LAST_REMINDER) : ''),
-    { label: 'Open My programs', url: appUrl(programsHome(role)) },
+    { label: 'Open Program pages', url: appUrl(programsHome(role)) },
     '',
     false,
   )

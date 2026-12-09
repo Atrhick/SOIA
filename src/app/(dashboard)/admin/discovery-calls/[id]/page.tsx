@@ -21,7 +21,7 @@ export default async function CallRecordPage({ params }: { params: { id: string 
     <div className="space-y-5 max-w-6xl">
       <nav aria-label="Breadcrumb" className="text-sm">
         <ol className="flex flex-wrap items-center gap-1.5 text-gray-600">
-          <li><Link href="/admin/discovery-calls" className="font-semibold text-primary-700 hover:underline">Discovery Calls</Link></li>
+          <li><Link href="/admin/discovery-calls" className="font-semibold text-primary-700 hover:underline">Discovery calls</Link></li>
           <li aria-hidden>/</li>
           <li aria-current="page" className="font-semibold text-gray-900">{data.prospect.name}</li>
         </ol>

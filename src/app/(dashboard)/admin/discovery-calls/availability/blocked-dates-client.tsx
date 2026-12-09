@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { blockDiscoveryDate, unblockDiscoveryDate } from '@/lib/actions/discovery-admin'
-import { confirmWaitingEmails } from '@/components/get-involved/confirm-waiting-emails'
+import { useConfirmWaitingEmails } from '@/components/get-involved/confirm-waiting-emails'
 import { MoveCall, smallBtn } from '../move-call'
 
 export interface BlockedDay {
@@ -23,6 +23,7 @@ const dayLabel = (day: string) => {
 const timeIn = (iso: string, tz: string) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz, timeZoneName: 'short' }).format(new Date(iso))
 
 export function BlockedDatesClient({ hostUserId, hostName, timezone, today, blocked, base = '/admin/discovery-calls', canMove = true }: { hostUserId: string; hostName: string; timezone: string; today: string; blocked: BlockedDay[]; base?: string; canMove?: boolean }) {
+  const { confirmWaitingEmails, dialog: waitingDialog } = useConfirmWaitingEmails()
   const router = useRouter()
   const [day, setDay] = useState('')
   const [note, setNote] = useState('')
@@ -52,6 +53,7 @@ export function BlockedDatesClient({ hostUserId, hostName, timezone, today, bloc
 
   return (
     <section aria-labelledby="blocked-h" className="bg-white border border-gray-200 rounded-xl p-5 space-y-4">
+      {waitingDialog}
       <div>
         <h2 id="blocked-h" className="font-bold text-gray-900">Days off</h2>
         <p className="text-sm text-gray-600">Whole days {hostName} is away. No one can book them on these dates. Calls already booked stay on the calendar and are listed here so you can move them.</p>

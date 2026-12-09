@@ -64,7 +64,7 @@ function Answers({ detail, role, readOnly, sectionId }: Props) {
         <div className="min-w-0 lg:hidden">
           {onSection
             ? <BackLink href={backToSections}>{isLiveEdit ? 'Change your answers' : 'All sections'}</BackLink>
-            : <BackLink href={isLiveEdit ? coachPagePath(role, detail.id, '/live') : programsHome(role)}>{isLiveEdit ? detail.pageName : 'My programs'}</BackLink>}
+            : <BackLink href={isLiveEdit ? coachPagePath(role, detail.id, '/live') : programsHome(role)}>{isLiveEdit ? detail.pageName : 'Program pages'}</BackLink>}
         </div>
         <div className="hidden min-w-0 lg:block">
           <Crumbs items={pageCrumbItems(role, detail)} />

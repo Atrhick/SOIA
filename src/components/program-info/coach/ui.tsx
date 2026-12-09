@@ -51,13 +51,13 @@ export function BackLink({ href, children, className = '' }: { href: string; chi
   )
 }
 
-/** "My programs › Financial Empowerment › Families page" (computer layout). */
+/** "Program pages › Financial Empowerment › Families page" (computer layout). */
 /**
- * Breadcrumb for one page: My programs › <Program> › <Group> page. A one-group program skips the program
- * step, which would only repeat the page name ("My programs › Start your business page").
+ * Breadcrumb for one page: Program pages › <Program> › <Group> page. A one-group program skips the program
+ * step, which would only repeat the page name ("Program pages › Start your business page").
  */
 export function pageCrumbItems(role: OwnerRole, p: { audienceLabel: string | null; programName: string; pageName: string }): { label: string; href?: string }[] {
-  const home = { label: 'My programs', href: programsHome(role) }
+  const home = { label: 'Program pages', href: programsHome(role) }
   return p.audienceLabel ? [home, { label: p.programName, href: programsHome(role) }, { label: p.pageName }] : [home, { label: p.pageName }]
 }
 

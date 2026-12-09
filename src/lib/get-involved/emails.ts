@@ -258,14 +258,14 @@ export function continueLinkEmail(p: { firstName: string; url: string; prospectI
 
 // ---- to the inviter and host ----
 
-export function inviterNewLeadEmail(p: { inviterFirst: string; prospectName: string; ageLabel: string; city: string | null; minor: boolean; streak: number; dashUrl: string }): Mail {
+export function inviterNewLeadEmail(p: { inviterFirst: string; prospectName: string; ageLabel: string; city: string | null; minor: boolean; week: { count: number; target: number }; dashUrl: string }): Mail {
   return {
     subject: `${p.prospectName} just filled out your Get Involved form`,
     html: layout(
-      `<p style="${P}">Nice work, ${esc(p.inviterFirst)}. That's your <strong>One-A-Day</strong> for today.</p>
+      `<p style="${P}">Nice work, ${esc(p.inviterFirst)}. Someone you invited has signed up.</p>
        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;margin:0 0 14px"><div style="font-weight:700;color:#111827">${esc(p.prospectName)}</div><div style="${SMALL};margin:4px 0 0">Age range ${esc(p.ageLabel)}${p.city ? ` · ${esc(p.city)}` : ''}</div></div>
        <p style="${P}">${p.minor ? "They're 17 or under, so we've emailed their parent for consent first." : "We've sent them the welcome email and a link to book a discovery call."} A quick personal message from you helps a lot.</p>
-       <p style="${SMALL}">Your streak: ${p.streak} day${p.streak === 1 ? '' : 's'}.</p>`,
+       <p style="${SMALL}">Your One-A-Day this week: ${p.week.count} of ${p.week.target} invitations${p.week.count >= p.week.target ? '. You reached your goal' : ''}.</p>`,
       { label: 'See them on my dashboard', url: p.dashUrl },
       '',
       { audience: 'team' },

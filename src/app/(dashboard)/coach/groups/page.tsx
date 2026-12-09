@@ -31,7 +31,7 @@ export default async function CoachGroupsPage() {
   return (
     <div className="space-y-6">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold text-gray-900">My groups</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Weekly groups</h1>
         <p className="text-gray-600">Your ambassadors meet with you once a week. Here you set up each group and take the register.</p>
       </div>
 

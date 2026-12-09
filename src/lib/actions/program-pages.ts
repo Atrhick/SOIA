@@ -4,6 +4,7 @@ import crypto from 'crypto'
 import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { viewerHidesEmails } from '@/lib/messaging/email-privacy-server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import {
@@ -412,11 +413,12 @@ export async function getMyProgramLeads(programId: string) {
     where: { programId },
     orderBy: { registeredAt: 'desc' },
   })
-  return {
-    leads: flattenProgramLeads([
-      { name: ctx.program.name, slug: ctx.program.slug, leads },
-    ]),
-  }
+  const rows = flattenProgramLeads([
+    { name: ctx.program.name, slug: ctx.program.slug, leads },
+  ])
+  // Safeguarding: an ambassador under 18 never gets another person's email or phone (display-name.ts).
+  const hide = await viewerHidesEmails(ctx.session.user)
+  return { leads: hide ? rows.map((r) => ({ ...r, email: '', phone: null })) : rows }
 }
 
 const ASSOCIATION_VALUES = [

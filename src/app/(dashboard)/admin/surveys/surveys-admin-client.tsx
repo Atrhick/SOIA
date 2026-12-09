@@ -109,7 +109,7 @@ export function SurveysAdminClient({ surveys, stats }: SurveysAdminClientProps) 
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Surveys & Quizzes</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Surveys & quizzes</h1>
           <p className="text-gray-600">Create and manage quizzes and surveys for coaches and ambassadors</p>
         </div>
         <button

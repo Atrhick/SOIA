@@ -35,8 +35,9 @@ export function groupLabels(people: GroupPerson[]): Map<string, string> {
 }
 
 export interface NextStepFacts {
-  daysInARow: number
-  doneToday: boolean
+  /** Invitations this week (Sunday to Saturday, Central) and the weekly target (coach 7, ambassador 1). */
+  thisWeek: number
+  target: number
   /** Follow-ups due today (all kinds). */
   followUpsDue: number
   /** Of those: signed up but no call booked. */
@@ -55,18 +56,15 @@ export function nextStep(f: NextStepFacts): NextStep {
   if (f.followUpsDue > 0) {
     return { sentence: `${people(f.followUpsDue)} ${f.followUpsDue === 1 ? 'is' : 'are'} ready for a short check-in today.`, button: 'Follow up now', to: 'follow-ups' }
   }
-  if (f.doneToday) {
-    return {
-      sentence: f.daysInARow > 1 ? `You've invited someone ${f.daysInARow} days in a row, including today. Nice work.` : "You've invited someone today. Nice work.",
-      button: 'Get ideas for tomorrow',
-      to: 'playbook',
-    }
+  if (f.thisWeek >= f.target) {
+    return { sentence: `You reached your goal of ${f.target} this week. Nice work.`, button: 'Get ideas for your next invite', to: 'playbook' }
   }
-  if (f.daysInARow > 0) {
-    return { sentence: `You've invited someone ${f.daysInARow} day${f.daysInARow === 1 ? '' : 's'} in a row. Keep it going.`, button: 'Invite someone today', to: 'invite' }
+  if (f.thisWeek > 0) {
+    const left = f.target - f.thisWeek
+    return { sentence: `You've invited ${people(f.thisWeek)} this week. ${left} more ${left === 1 ? 'reaches' : 'reach'} your goal of ${f.target}.`, button: 'Invite someone today', to: 'invite' }
   }
   if (f.invitedThisMonth === 0) {
     return { sentence: "You haven't invited anyone this month yet. Start with one person you know.", button: 'Invite someone today', to: 'invite' }
   }
-  return { sentence: 'Invite one person today to start a new run of days.', button: 'Invite someone today', to: 'invite' }
+  return { sentence: 'No invitations yet this week. Start with one person you know.', button: 'Invite someone today', to: 'invite' }
 }

@@ -18,7 +18,7 @@ export default async function AmbassadorMessagesPage() {
       <div className="flex items-center justify-center h-[60vh]">
         <div className="text-center">
           <Mail className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-          <h1 className="text-xl font-semibold text-gray-900">Messages</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Direct messages</h1>
           <p className="text-gray-600 mt-2">This feature is not currently enabled.</p>
         </div>
       </div>

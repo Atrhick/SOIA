@@ -118,7 +118,7 @@ export function BusinessExcellenceAdminClient({ coaches }: BusinessExcellenceAdm
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Business Excellence Overview</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Business progress</h1>
         <p className="text-gray-600 mt-1">
           Monitor coaches&apos; CRM activation, website readiness, and outreach activities
         </p>

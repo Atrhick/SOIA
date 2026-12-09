@@ -87,12 +87,15 @@ export function MessagesAmbassadorClient({
   availableUsers: initialUsers,
   userId,
   intro,
+  title = 'Direct messages',
 }: {
   directMessages: DirectMessage[]
   availableUsers: AvailableUser[]
   userId: string
   /** Shown under the page title in place of the default line (the parent page explains what they see). */
   intro?: string
+  /** Page title; parents have one inbox, so their page says "Messages" to match their menu. */
+  title?: string
 }) {
   const [directMessages, setDirectMessages] = useState(initialDMs)
   const [availableUsers] = useState(initialUsers)
@@ -283,7 +286,7 @@ export function MessagesAmbassadorClient({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Messages</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
           <p className="text-gray-600">
             {intro ?? 'Private conversations with team members'}
           </p>
@@ -330,6 +333,7 @@ export function MessagesAmbassadorClient({
                 return (
                   <button
                     key={dm.id}
+                    data-dm-thread
                     onClick={() => handleSelectDM(dm.id)}
                     className="w-full flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-amber-50 transition-colors text-left"
                   >

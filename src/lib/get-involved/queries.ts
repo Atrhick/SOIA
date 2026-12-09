@@ -4,6 +4,7 @@ import { TZDate } from '@date-fns/tz'
 import prisma from '@/lib/prisma'
 import { BUSINESS_TZ, computeStreak, inviterRoleOf, isGetInvolvedRole, rankLeaderboard, roleConfigFromRow, roleLabel } from './core'
 import { INVITER_WHERE, ensureInviteSlug, userDisplayName } from './server'
+import { getWeeklyOutreachFor } from './weekly-outreach-server'
 import { appUrl } from './emails'
 
 export type BoardRole = 'ALL' | 'COACH' | 'AMBASSADOR'
@@ -108,7 +109,8 @@ export type TeamGroup = 'COACH' | 'AMBASSADOR' | 'OTHER'
 
 /**
  * My Team: people who finished the journey through this inviter (ACCOUNT_CREATED with a login),
- * with their own invites this month, streak and team size, plus the inviter's headline numbers.
+ * with their own invites this month, invitations this week against their weekly goal (coaches 7,
+ * ambassadors 1; others none) and team size, plus the inviter's headline numbers.
  */
 export async function myTeam(userId: string, role: 'COACH' | 'AMBASSADOR') {
   const now = new Date()
@@ -123,13 +125,15 @@ export async function myTeam(userId: string, role: 'COACH' | 'AMBASSADOR') {
     },
   })
   const memberIds = rows.map((r) => r.userId!)
-  const [invites, board, joined, teamOf] = await Promise.all([
+  const weekly = rows.filter((r) => r.user?.role === 'COACH' || r.user?.role === 'AMBASSADOR').map((r) => ({ userId: r.userId!, role: r.user!.role as 'COACH' | 'AMBASSADOR' }))
+  const [invites, board, joined, teamOf, weeks] = await Promise.all([
     memberIds.length
-      ? prisma.prospect.findMany({ where: { invitedById: { in: memberIds }, createdAt: { gte: new Date(now.getTime() - 400 * 86400_000) } }, select: { invitedById: true, createdAt: true } })
+      ? prisma.prospect.findMany({ where: { invitedById: { in: memberIds }, createdAt: { gte: since } }, select: { invitedById: true, createdAt: true } })
       : Promise.resolve([] as { invitedById: string | null; createdAt: Date }[]),
     leaderboard({ since, role }),
     joinedByInviter(since),
     memberIds.length ? joinedByInviter(null) : Promise.resolve(new Map<string, number>()),
+    getWeeklyOutreachFor(weekly, now, 0),
   ])
   const byMember = new Map<string, Date[]>()
   for (const i of invites) { const list = byMember.get(i.invitedById!) ?? []; list.push(i.createdAt); byMember.set(i.invitedById!, list) }
@@ -148,7 +152,9 @@ export async function myTeam(userId: string, role: 'COACH' | 'AMBASSADOR') {
       group,
       joinedAt: (r.joinedAt ?? r.updatedAt).toISOString(),
       invitesThisMonth: dates.filter((d) => d >= since).length,
-      streak: computeStreak(dates, now).streak,
+      thisWeek: weeks.get(r.userId!)?.count ?? 0,
+      /** null = not a coach or ambassador, so no weekly goal. */
+      weekTarget: weeks.get(r.userId!)?.target ?? null,
       theirTeam: teamOf.get(r.userId!) ?? 0,
     }
   })

@@ -8,7 +8,8 @@ import { STAFF_ROLES } from '@/lib/roles'
 import { checkGuardians } from '@/lib/messaging/guardians-server'
 import { markDirectMessageNoticesRead, notifyDirectMessage } from '@/lib/messaging/notify-message'
 import { parentMayMessage, PARENT_MESSAGE_REFUSED } from '@/lib/messaging/parent-contacts'
-import { dmDisplayName, dmEmail } from '@/lib/messaging/display-name'
+import { dmDisplayName, dmEmail, hidesEmails, profileName } from '@/lib/messaging/display-name'
+import { emailViewer } from '@/lib/messaging/email-privacy-server'
 import { parentChildLinks, parentContacts } from '@/lib/messaging/parent-contacts-server'
 import { MINOR_DM_OFF, MINOR_DM_REFUSED } from '@/lib/messaging/minor-dm'
 import { activeAdminIds, directThreadOpen, minorLinks, minorThreadAllowed } from '@/lib/messaging/minor-dm-server'
@@ -152,9 +153,26 @@ export async function getChannel(channelId: string) {
 
     const users = await prisma.user.findMany({
       where: { id: { in: Array.from(authorIds) } },
-      select: { id: true, email: true },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        coachProfile: { select: { firstName: true, lastName: true } },
+        ambassadorProfile: { select: { firstName: true, lastName: true } },
+        associateProfile: { select: { firstName: true, lastName: true } },
+        discoveryHost: { select: { displayName: true } },
+      },
     })
-    const userMap = new Map(users.map(u => [u.id, u.email.split('@')[0]]))
+    // Safeguarding: an under-18 ambassador or a parent never gets any part of someone else's email.
+    const viewer = await emailViewer(session.user.id, session.user.role)
+    const userMap = new Map(
+      users.map(u => [
+        u.id,
+        hidesEmails(viewer) && u.id !== session.user.id
+          ? dmDisplayName(u, viewer)
+          : profileName(u) || u.email.split('@')[0],
+      ])
+    )
 
     return {
       channel: {
@@ -699,6 +717,8 @@ export async function getDirectMessages() {
     })
 
     const userMap = new Map(users.map(u => [u.id, u]))
+    // A parent or an under-18 ambassador never sees another person's email (display-name.ts).
+    const viewer = await emailViewer(session.user.id, session.user.role)
 
     return {
       directMessages: dms.map(dm => {
@@ -708,11 +728,10 @@ export async function getDirectMessages() {
           .map(m => {
             const user = userMap.get(m.userId)
             if (!user) return null
-            // A parent never sees a staff email (dmDisplayName / dmEmail).
             return {
               userId: m.userId,
-              name: dmDisplayName(user, session.user.role),
-              email: dmEmail(user, session.user.role, false),
+              name: dmDisplayName(user, viewer),
+              email: dmEmail(user, viewer, false),
               role: user.role,
             }
           })
@@ -926,11 +945,13 @@ export async function getDirectMessageHistory(channelId: string) {
     })
 
     const userMap = new Map(users.map(u => [u.id, u]))
+    // A parent or an under-18 ambassador never sees another person's email (display-name.ts).
+    const viewer = await emailViewer(session.user.id, session.user.role)
 
     const getUserName = (userId: string) => {
       const user = userMap.get(userId)
       if (!user) return 'Unknown'
-      return dmDisplayName(user, session.user.role)
+      return dmDisplayName(user, viewer)
     }
 
     const canSend = await minorThreadAllowed(dm.members.map((m) => m.userId))
@@ -942,7 +963,7 @@ export async function getDirectMessageHistory(channelId: string) {
         participants: dm.members.map(m => ({
           userId: m.userId,
           name: getUserName(m.userId),
-          email: dmEmail({ email: userMap.get(m.userId)?.email || '' }, session.user.role, m.userId === session.user.id),
+          email: dmEmail({ email: userMap.get(m.userId)?.email || '' }, viewer, m.userId === session.user.id),
           role: userMap.get(m.userId)?.role || '',
           isCurrentUser: m.userId === session.user.id,
         })),
@@ -1032,9 +1053,14 @@ export async function getUsersForDM() {
         role: true,
         coachProfile: { select: { firstName: true, lastName: true } },
         ambassadorProfile: { select: { firstName: true, lastName: true } },
+        associateProfile: { select: { firstName: true, lastName: true } },
+        discoveryHost: { select: { displayName: true } },
       },
       orderBy: { email: 'asc' }
     })
+    // A parent or an under-18 ambassador never sees another person's email; other non-admins see a
+    // nameless admin as "Admin team" (display-name.ts).
+    const viewer = await emailViewer(session.user.id, session.user.role)
 
     // Safeguarding: nobody's list shows an under-18 ambassador unless they are that minor's coach or an active admin.
     const minors = await minorLinks(users.map((u) => u.id))
@@ -1046,13 +1072,9 @@ export async function getUsersForDM() {
     return {
       users: users.filter((u) => !hidden.has(u.id)).map(u => ({
         id: u.id,
-        email: u.email,
+        email: dmEmail(u, viewer, false),
         role: u.role,
-        name: u.coachProfile
-          ? `${u.coachProfile.firstName} ${u.coachProfile.lastName}`
-          : u.ambassadorProfile
-            ? `${u.ambassadorProfile.firstName} ${u.ambassadorProfile.lastName}`
-            : u.email,
+        name: dmDisplayName(u, viewer),
       }))
     }
   } catch (error) {
@@ -1271,19 +1293,19 @@ export async function getMentionableUsers(channelId: string) {
         role: true,
         coachProfile: { select: { firstName: true, lastName: true } },
         ambassadorProfile: { select: { firstName: true, lastName: true } },
+        associateProfile: { select: { firstName: true, lastName: true } },
+        discoveryHost: { select: { displayName: true } },
       }
     })
+    // A parent or an under-18 ambassador never sees another person's email (display-name.ts).
+    const viewer = await emailViewer(session.user.id, session.user.role)
 
     return {
       users: users.map(u => ({
         id: u.id,
-        email: u.email,
+        email: dmEmail(u, viewer, u.id === session.user.id),
         role: u.role,
-        name: u.coachProfile
-          ? `${u.coachProfile.firstName} ${u.coachProfile.lastName}`
-          : u.ambassadorProfile
-            ? `${u.ambassadorProfile.firstName} ${u.ambassadorProfile.lastName}`
-            : u.email,
+        name: dmDisplayName(u, viewer),
       }))
     }
   } catch (error) {

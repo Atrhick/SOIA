@@ -95,7 +95,7 @@ export function AuditLogsClient({ data }: AuditLogsClientProps) {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Audit Logs</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Audit log</h1>
           <p className="text-gray-500 mt-1">
             View system activity and user actions ({data.totalCount} total entries)
           </p>

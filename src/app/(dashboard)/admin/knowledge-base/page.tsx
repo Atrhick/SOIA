@@ -46,7 +46,7 @@ export default async function AdminKnowledgeBasePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Knowledge Base</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Knowledge base</h1>
         <p className="text-gray-600">
           Manage articles and documentation for coaches and ambassadors
         </p>

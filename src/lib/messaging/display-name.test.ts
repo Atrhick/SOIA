@@ -1,8 +1,18 @@
 import { describe, it, expect } from 'vitest'
-import { dmDisplayName, dmEmail, profileName } from './display-name'
+import {
+  ADMIN_TEAM_LABEL,
+  dmDisplayName,
+  dmEmail,
+  foreignEmails,
+  hidesEmails,
+  profileName,
+} from './display-name'
 
 const admin = { email: 'boss@example.com', role: 'ADMIN' }
 const coach = { email: 'casey@example.com', role: 'COACH', coachProfile: { firstName: 'Casey', lastName: 'Coach' } }
+const avery = { email: 'avery@example.com', role: 'AMBASSADOR', ambassadorProfile: { firstName: 'Avery', lastName: 'Adult' } }
+const minor = { role: 'AMBASSADOR', isMinor: true }
+const adultAmb = { role: 'AMBASSADOR', isMinor: false }
 
 describe('direct message names', () => {
   it('uses a profile name, then the discovery-host name', () => {
@@ -20,8 +30,42 @@ describe('direct message names', () => {
     expect(dmEmail({ email: 'me@example.com' }, 'PARENT', true)).toBe('me@example.com')
   })
 
-  it('other viewers keep the email fallback', () => {
-    expect(dmDisplayName(admin, 'COACH')).toBe('boss@example.com')
+  it('an ambassador under 18 never sees an email either', () => {
+    expect(hidesEmails(minor)).toBe(true)
+    expect(dmDisplayName(admin, minor)).toBe(ADMIN_TEAM_LABEL)
+    expect(dmDisplayName(avery, minor)).toBe('Avery Adult')
+    expect(dmDisplayName({ email: 'x@example.com', role: 'AMBASSADOR' }, minor)).toBe('Team member')
+    expect(dmEmail(avery, minor, false)).toBe('')
+    expect(dmEmail(admin, minor, false)).toBe('')
+    expect(dmEmail({ email: 'mia@example.com' }, minor, true)).toBe('mia@example.com')
+  })
+
+  it('adult ambassadors and coaches see a nameless admin as "Admin team", other emails stay', () => {
+    expect(hidesEmails(adultAmb)).toBe(false)
+    expect(hidesEmails('AMBASSADOR')).toBe(false)
+    expect(dmDisplayName(admin, 'COACH')).toBe(ADMIN_TEAM_LABEL)
+    expect(dmDisplayName(admin, adultAmb)).toBe(ADMIN_TEAM_LABEL)
+    expect(dmDisplayName({ email: 'x@example.com', role: 'COACH' }, 'COACH')).toBe('x@example.com')
+    expect(dmEmail(avery, adultAmb, false)).toBe('avery@example.com')
+  })
+
+  it('admins keep the email fallback', () => {
+    expect(dmDisplayName(admin, 'ADMIN')).toBe('boss@example.com')
+    expect(dmDisplayName(admin, 'SUB_ADMIN')).toBe('boss@example.com')
     expect(dmEmail(admin, 'ADMIN', false)).toBe('boss@example.com')
+  })
+})
+
+describe('finding emails in text', () => {
+  const page = 'Mia Minor mia@nowtransformed.test · Admin team · qa-admin@nowtransformed.test (ADMIN) · Avery <AVERY@Example.org>'
+
+  it('lists every address except the viewer’s own, once, lowercased', () => {
+    expect(foreignEmails(page, 'MIA@nowtransformed.test')).toEqual(['qa-admin@nowtransformed.test', 'avery@example.org'])
+    expect(foreignEmails(`${page} again qa-admin@nowtransformed.test`, 'mia@nowtransformed.test')).toHaveLength(2)
+    expect(foreignEmails('no addresses here, just @mentions and a@b', 'x@y.com')).toEqual([])
+  })
+
+  it('skips allowed addresses (e.g. the support inbox)', () => {
+    expect(foreignEmails('Write to help@nowtransformed.org or bob@x.com', 'me@x.com', [/@nowtransformed\.org$/])).toEqual(['bob@x.com'])
   })
 })

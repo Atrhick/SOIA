@@ -145,13 +145,13 @@ export function NudgeList({ data, canAct, needsHelpDays }: { data: AdminGroupsDa
                 <li key={m.userId} className="flex items-center justify-between gap-3 px-3 py-2">
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium text-gray-900">{m.name}</span>
-                    <span className="block text-xs text-gray-500">{m.daysQuiet === null ? 'Hasn’t sent an invite yet' : `Last invite ${m.daysQuiet} days ago`}</span>
+                    <span className="block text-xs text-gray-600">{m.daysQuiet === null ? 'Hasn’t sent an invite yet' : `Last invite ${m.daysQuiet} days ago`} · This week: {m.thisWeek} of {m.target}</span>
                   </span>
                   {canAct && (sent.has(m.userId)
                     ? <span className="flex-none text-sm font-semibold text-green-700">Check-in sent</span>
                     : (
                       <button type="button" onClick={() => checkIn(m)} disabled={busy !== null}
-                        className={`flex-none inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-semibold text-primary-700 hover:bg-primary-50 disabled:opacity-60 ${focus}`}>
+                        className={`flex-none inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-semibold text-primary-700 hover:bg-primary-50 disabled:opacity-60 ${focus}`}>
                         {busy === m.userId ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Mail className="h-4 w-4" aria-hidden />}
                         Check in<span className="sr-only"> on {m.name}</span>
                       </button>
@@ -228,6 +228,7 @@ export function GroupsClient({ data, canAct }: { data: AdminGroupsData; canAct: 
                       <span key={m.userId} className="inline-flex items-center gap-1.5">
                         <span className={`h-2 w-2 rounded-full ${m.active ? 'bg-green-500' : 'bg-gray-300'}`} aria-hidden="true" />
                         {m.name}<span className="sr-only">{m.active ? ' (started)' : ' (not started)'}</span>
+                        <span className={m.thisWeek >= m.target ? 'font-semibold text-green-700' : 'text-gray-600'}>{m.thisWeek} of {m.target}<span className="sr-only"> invitations this week</span></span>
                       </span>
                     ))}
                   </p>
@@ -236,9 +237,10 @@ export function GroupsClient({ data, canAct }: { data: AdminGroupsData; canAct: 
             </ul>
           )}
           <ClientPager paged={paged} noun="groups" />
-          <p className="mt-2 flex items-center gap-3 text-xs text-gray-500">
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
             <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-green-500" aria-hidden="true" />invited someone this month</span>
             <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-gray-300" aria-hidden="true" />not yet</span>
+            <span>&ldquo;3 of 7&rdquo; = invitations this week of their weekly goal</span>
           </p>
         </>
       )}

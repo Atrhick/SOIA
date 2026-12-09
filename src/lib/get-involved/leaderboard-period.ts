@@ -67,7 +67,7 @@ export interface Period {
   /** Exclusive end, null = up to now. */
   to: Date | null
   label: string
-  /** The current month (or all time): streaks run to today. A past month: streaks as of its last day. */
+  /** The current month (or all time): "This week" is this week. A past month: the week holding its last day. */
   current: boolean
 }
 
@@ -109,8 +109,8 @@ export function parsePeriod(param: string | null | undefined, now: Date): Period
   return { key: monthKey(y, m), from: businessMonthStart(y, m), to: current ? null : businessMonthStart(y, m + 1), label: monthLabel(y, m), current }
 }
 
-/** The "now" streaks are measured at: now, or the last moment of a past month. */
-export function streakAsOf(p: Period, now: Date): Date {
+/** The "now" the weekly count is measured at: now, or the last moment of a past month. */
+export function weekAsOf(p: Period, now: Date): Date {
   return p.to && p.to.getTime() <= now.getTime() ? new Date(p.to.getTime() - 1) : now
 }
 
@@ -162,7 +162,10 @@ export interface AdminBoardRow {
   joined: number
   forms: number
   callsKept: number
-  streak: number
+  /** Invitations in the week measured at weekAsOf (this week for the current month). */
+  thisWeek: number
+  /** Their weekly goal: coach 7, ambassador (and youth ambassador) 1. */
+  weekTarget: number
   teamSize: number
   /** Outreach round 2 (share kit): FIRST shares in the period. Optional; the CSV adds the columns when set. */
   messagesSent?: number
@@ -170,7 +173,7 @@ export interface AdminBoardRow {
   saidYes?: number
 }
 
-export const BOARD_CSV_HEADERS = ['Rank', 'Name', 'Role', 'Joined', 'Forms', 'Calls kept', 'Streak (days)', 'Team size']
+export const BOARD_CSV_HEADERS = ['Rank', 'Name', 'Role', 'Joined', 'Forms', 'Calls kept', 'Invitations this week', 'Weekly goal', 'Reached weekly goal', 'Team size']
 export const BOARD_CSV_SHARE_HEADERS = ['Messages sent', 'Said yes']
 
 /** CSV with every cell quoted and formula-looking cells defused (csvCell), CRLF and a BOM for Excel. */
@@ -181,7 +184,7 @@ export function boardToCsv(rows: AdminBoardRow[], periodLabel: string, boardLabe
     [...BOARD_CSV_HEADERS, ...(shares ? BOARD_CSV_SHARE_HEADERS : [])].map(csvCell).join(','),
   ]
   for (const r of rows) {
-    const cells: (string | number)[] = [r.rank, r.name, memberKindLabel(r.kind), r.joined, r.forms, r.callsKept, r.streak, r.teamSize]
+    const cells: (string | number)[] = [r.rank, r.name, memberKindLabel(r.kind), r.joined, r.forms, r.callsKept, r.thisWeek, r.weekTarget, r.thisWeek >= r.weekTarget ? 'Yes' : 'No', r.teamSize]
     if (shares) cells.push(r.messagesSent ?? 0, r.saidYes ?? 0)
     lines.push(cells.map(csvCell).join(','))
   }

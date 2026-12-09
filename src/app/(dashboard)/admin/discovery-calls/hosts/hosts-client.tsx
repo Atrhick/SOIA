@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, CalendarClock, Check, CheckCircle2, ChevronDown, Loader2, Plus, UserPlus, Video, X } from 'lucide-react'
 import { removeDiscoveryHost, saveDiscoveryHost } from '@/lib/actions/discovery-admin'
-import { confirmWaitingEmails } from '@/components/get-involved/confirm-waiting-emails'
+import { useConfirmWaitingEmails } from '@/components/get-involved/confirm-waiting-emails'
 import { AGE_RANGES, AgeRangeValue } from '@/lib/get-involved/core'
 import { zoneLabel } from '@/lib/get-involved/time-zones'
 import { HOST_STATUS_LABEL, hostStatus, meetingLinkWarning, type HostStatus } from '@/lib/get-involved/host-status'
@@ -187,6 +187,7 @@ function AddHost({ others, onClose }: { others: Person[]; onClose: () => void })
 }
 
 function HostForm({ person, isNew, onDone }: { person: Person; isNew?: boolean; onDone: () => void }) {
+  const { confirmWaitingEmails, dialog: waitingDialog } = useConfirmWaitingEmails()
   const router = useRouter()
   const h = person.host
   const initial = { name: h?.displayName ?? person.name, ranges: h?.ageRanges ?? [], url: h?.meetingUrl ?? '', tz: h?.timezone ?? 'America/Chicago', active: h?.active ?? true }
@@ -224,6 +225,7 @@ function HostForm({ person, isNew, onDone }: { person: Person; isNew?: boolean; 
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-5" noValidate>
+      {waitingDialog}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-1" htmlFor={`dn-${id}`}>Name prospects see</label>

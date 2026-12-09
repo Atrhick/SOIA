@@ -1,5 +1,5 @@
 /**
- * "My programs": every page with where it stands and one next step. Phone: a card per program with a
+ * "Program pages": every page with where it stands and one next step. Phone: a card per program with a
  * row per page (Main mockup). Computer: a table per program with "How a page gets made" beside it
  * (Desk-Main). Server component.
  */
@@ -44,7 +44,7 @@ export function MyPrograms({ role, groups, readOnly, askPrefill }: { role: Owner
   return (
     <div className="mx-auto flex max-w-[1180px] min-w-0 flex-col gap-4 lg:gap-5">
       <div>
-        <h1 className="m-0 text-[26px] font-extrabold text-gray-900 lg:text-[28px]">My programs</h1>
+        <h1 className="m-0 text-[26px] font-extrabold text-gray-900 lg:text-[28px]">Program pages</h1>
         <p className="m-0 mt-1.5 text-[15px] leading-relaxed text-gray-700">
           <span className="lg:hidden">Each page shows what&apos;s happening and what to do next.</span>
           <span className="hidden lg:inline">Each group you serve has its own page and link. Here is where each one stands, and what to do next.</span>

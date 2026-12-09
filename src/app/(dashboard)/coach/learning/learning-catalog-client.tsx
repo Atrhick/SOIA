@@ -101,7 +101,7 @@ export function LearningCatalogClient({ courses, enrollments, basePath = '/coach
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Learning</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Courses</h1>
         <p className="text-gray-700">Your courses, in your own time. Pick up exactly where you left off.</p>
       </div>
 

@@ -50,7 +50,7 @@ export function MyTeamClient({ data, rankLabel, firstName, oneADayPath }: { data
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <h1 className="text-2xl font-bold text-gray-900">My Team</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Referrals</h1>
           <p className="text-gray-600 mt-1">People who joined through you, and how they&apos;re building their own teams. Encourage them: community grows one person at a time.</p>
         </div>
         <button type="button" onClick={() => { setMsg(null); setAdding(true) }} className={`h-11 px-4 rounded-lg bg-primary-700 hover:bg-primary-800 text-white font-semibold text-sm inline-flex items-center gap-2 ${focus}`}>
@@ -103,7 +103,7 @@ export function MyTeamClient({ data, rankLabel, firstName, oneADayPath }: { data
                     <th scope="col" className="py-2 pr-3 font-semibold">Role</th>
                     <th scope="col" className="py-2 pr-3 font-semibold">Joined</th>
                     <th scope="col" className="py-2 pr-3 font-semibold">Their invites (month)</th>
-                    <th scope="col" className="py-2 pr-3 font-semibold">Their days in a row</th>
+                    <th scope="col" className="py-2 pr-3 font-semibold">Their week so far</th>
                     <th scope="col" className="py-2 pr-3 font-semibold">Their team</th>
                     <th scope="col" className="py-2 font-semibold"><span className="sr-only">Contact</span></th>
                   </tr>
@@ -117,10 +117,11 @@ export function MyTeamClient({ data, rankLabel, firstName, oneADayPath }: { data
                         <td className="py-3 pr-3"><span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${BADGE[m.group]}`}>{m.roleLabel}</span></td>
                         <td className="py-3 pr-3 whitespace-nowrap">{dateLabel(m.joinedAt)}</td>
                         <td className="py-3 pr-3">{m.invitesThisMonth}</td>
-                        <td className="py-3 pr-3 whitespace-nowrap">{m.streak > 0 ? `${m.streak} day${m.streak === 1 ? '' : 's'}` : '–'}</td>
+                        <td className="py-3 pr-3 whitespace-nowrap">{m.weekTarget === null ? '–' : <>{m.thisWeek} of {m.weekTarget}{m.thisWeek >= m.weekTarget && <span className="ml-1.5 font-semibold text-green-700">Reached</span>}</>}</td>
                         <td className="py-3 pr-3">{m.theirTeam}</td>
                         <td className="py-3 text-right whitespace-nowrap">
-                          <a href={contact(m, isNew, firstName)} className={`font-semibold text-primary-700 underline hover:text-primary-800 rounded ${focus}`}>{isNew ? 'Say welcome' : 'Message'}<span className="sr-only"> to {m.name}</span></a>
+                          {/* No email for an under-18 viewer (safeguarding), so no email link either. */}
+                          {m.email && <a href={contact(m, isNew, firstName)} className={`font-semibold text-primary-700 underline hover:text-primary-800 rounded ${focus}`}>{isNew ? 'Say welcome' : 'Message'}<span className="sr-only"> to {m.name}</span></a>}
                         </td>
                       </tr>
                     )
@@ -138,8 +139,9 @@ export function MyTeamClient({ data, rankLabel, firstName, oneADayPath }: { data
                       <p className="font-semibold text-gray-900 min-w-0 truncate">{m.name}</p>
                       <span className={`flex-none text-xs font-semibold rounded-full px-2.5 py-1 ${BADGE[m.group]}`}>{m.roleLabel}</span>
                     </div>
-                    <p className="text-xs text-gray-600">Joined {dateLabel(m.joinedAt)} · {m.invitesThisMonth} invite{m.invitesThisMonth === 1 ? '' : 's'} this month · {m.streak > 0 ? `${m.streak} ${m.streak === 1 ? 'day' : 'days'} in a row` : '0 days in a row'} · team of {m.theirTeam}</p>
-                    <a href={contact(m, isNew, firstName)} className={`inline-flex items-center gap-1.5 min-h-10 text-sm font-semibold text-primary-700 ${focus} rounded`}><Mail className="h-4 w-4" aria-hidden />{isNew ? 'Say welcome' : 'Message'}<span className="sr-only"> to {m.name}</span></a>
+                    <p className="text-xs text-gray-600">Joined {dateLabel(m.joinedAt)} · {m.invitesThisMonth} invite{m.invitesThisMonth === 1 ? '' : 's'} this month · {m.weekTarget === null ? '' : `${m.thisWeek} of ${m.weekTarget} this week · `}team of {m.theirTeam}</p>
+                    {/* No email for an under-18 viewer (safeguarding), so no email link either. */}
+                    {m.email && <a href={contact(m, isNew, firstName)} className={`inline-flex items-center gap-1.5 min-h-10 text-sm font-semibold text-primary-700 ${focus} rounded`}><Mail className="h-4 w-4" aria-hidden />{isNew ? 'Say welcome' : 'Message'}<span className="sr-only"> to {m.name}</span></a>}
                   </li>
                 )
               })}

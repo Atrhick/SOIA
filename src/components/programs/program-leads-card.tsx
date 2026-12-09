@@ -142,7 +142,7 @@ export function ProgramLeadsCard({
                 <tr>
                   <td className="py-3 pr-3">
                     <p className="font-medium text-gray-900">{lead.fullName}</p>
-                    <p className="text-gray-500">{lead.email}</p>
+                    {lead.email && <p className="text-gray-500">{lead.email}</p>}
                     {lead.phone && <p className="text-gray-500">{lead.phone}</p>}
                     {audienceIncludesChildren(lead.audience) && (
                       <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-xs text-purple-700">

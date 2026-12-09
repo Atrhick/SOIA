@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { saveMyHostSettings } from '@/lib/actions/discovery-admin'
 import { TimeZoneSelect } from './time-zone-select'
-import { confirmWaitingEmails } from './confirm-waiting-emails'
+import { useConfirmWaitingEmails } from './confirm-waiting-emails'
 
 const input = 'w-full h-10 rounded-lg border border-gray-300 px-3 text-sm'
 
 /** A host's own time zone and meeting link. */
 export function MyHostSettings({ timezone, meetingUrl, ageLabels, active }: { timezone: string; meetingUrl: string; ageLabels: string[]; active: boolean }) {
+  const { confirmWaitingEmails, dialog: waitingDialog } = useConfirmWaitingEmails()
   const router = useRouter()
   const [tz, setTz] = useState(timezone)
   const [url, setUrl] = useState(meetingUrl)
@@ -30,6 +31,7 @@ export function MyHostSettings({ timezone, meetingUrl, ageLabels, active }: { ti
 
   return (
     <form onSubmit={save} className="bg-white border border-gray-200 rounded-xl p-5 space-y-4">
+      {waitingDialog}
       <div>
         <h2 className="font-bold text-gray-900">Your host details</h2>
         <p className="text-sm text-gray-600 mt-1">

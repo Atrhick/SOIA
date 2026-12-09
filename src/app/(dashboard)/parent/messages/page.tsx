@@ -26,6 +26,7 @@ export default async function ParentMessagesPage() {
       directMessages={directMessages}
       availableUsers={usersResult.users || []}
       userId={session.user.id}
+      title="Messages"
       intro="These are the conversations you have been added to as a parent. You can read everything here and reply at any time. You can also start a conversation with your child's coach or the admin team."
     />
   )

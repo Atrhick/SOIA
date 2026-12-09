@@ -31,7 +31,7 @@ export function Pager({ page, pageSize, total, basePath, params = {}, label = 'r
     if (p === 1 || p === pages || Math.abs(p - page) <= 1) nums.push(p)
     else if (nums[nums.length - 1] !== '…') nums.push('…')
   }
-  const btn = 'inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm font-medium'
+  const btn = 'inline-flex h-11 min-w-11 items-center justify-center rounded-md px-2 text-sm font-medium'
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
       <p>Showing <strong className="text-gray-900">{from}–{to}</strong> of <strong className="text-gray-900">{total}</strong> {label}</p>

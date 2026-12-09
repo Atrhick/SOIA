@@ -33,7 +33,8 @@ export default async function DashboardLayout({
   const isImpersonating = session.user.isImpersonating || false
 
   // Sidebar: business tools that are on for this person (two small queries, started now so they run
-  // alongside the lookups below), and whether an ambassador still has onboarding to do.
+  // alongside the lookups below), and whether an ambassador or coach still has onboarding to do.
+  // A coach's onboarding is done once they are an active coach (the same rule that sends them to it from "/").
   const featuresPromise: Promise<string[] | undefined> =
     role === 'ADMIN' || role === 'COACH' || role === 'AMBASSADOR'
       ? getEnabledFeaturesForRole(role, session.user.id)
@@ -41,7 +42,11 @@ export default async function DashboardLayout({
   const onboardingOpenPromise: Promise<boolean> =
     role === 'AMBASSADOR' && session.user.ambassadorId
       ? ambassadorOnboardingDone(session.user.ambassadorId).then((done) => !done, () => true)
-      : Promise.resolve(false)
+      : role === 'COACH' && session.user.coachId
+        ? prisma.coachProfile
+            .findUnique({ where: { id: session.user.coachId }, select: { coachStatus: true } })
+            .then((c) => c?.coachStatus !== 'ACTIVE_COACH', () => true)
+        : Promise.resolve(false)
   // Don't let an early failure surface as an unhandled rejection before it is awaited.
   featuresPromise.catch(() => {})
 

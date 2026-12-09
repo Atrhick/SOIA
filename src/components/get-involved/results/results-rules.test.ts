@@ -19,15 +19,18 @@ describe('groupLabels', () => {
 })
 
 describe('nextStep', () => {
-  const base = { daysInARow: 0, doneToday: false, followUpsDue: 0, noCall: 0, invitedThisMonth: 0 }
+  const base = { thisWeek: 0, target: 7, followUpsDue: 0, noCall: 0, invitedThisMonth: 0 }
   it('puts people who signed up without a call first', () => {
     expect(nextStep({ ...base, followUpsDue: 3, noCall: 2 })).toMatchObject({ to: 'follow-ups', sentence: "2 people signed up but haven't booked a call yet." })
   })
   it('then other follow-ups, then today', () => {
     expect(nextStep({ ...base, followUpsDue: 1 }).sentence).toBe('1 person is ready for a short check-in today.')
-    expect(nextStep({ ...base, daysInARow: 3 })).toMatchObject({ to: 'invite', sentence: "You've invited someone 3 days in a row. Keep it going." })
-    expect(nextStep({ ...base, daysInARow: 3, doneToday: true }).to).toBe('playbook')
+    expect(nextStep({ ...base, thisWeek: 5 })).toMatchObject({ to: 'invite', sentence: "You've invited 5 people this week. 2 more reach your goal of 7." })
+    expect(nextStep({ ...base, thisWeek: 6 }).sentence).toBe("You've invited 6 people this week. 1 more reaches your goal of 7.")
+    expect(nextStep({ ...base, thisWeek: 7 })).toMatchObject({ to: 'playbook', sentence: 'You reached your goal of 7 this week. Nice work.' })
+    expect(nextStep({ ...base, thisWeek: 9 }).to).toBe('playbook')
+    expect(nextStep({ ...base, thisWeek: 1, target: 1 }).sentence).toBe('You reached your goal of 1 this week. Nice work.')
     expect(nextStep(base).sentence).toMatch(/haven't invited anyone this month/)
-    expect(nextStep({ ...base, invitedThisMonth: 4 }).sentence).toMatch(/start a new run/)
+    expect(nextStep({ ...base, invitedThisMonth: 4 }).sentence).toBe('No invitations yet this week. Start with one person you know.')
   })
 })

@@ -9,6 +9,6 @@ export const dynamic = 'force-dynamic'
 export default async function MyResultsPage() {
   const session = await auth()
   if (!session || session.user.role !== 'AMBASSADOR') redirect('/login')
-  const data = await loadResults(session.user.id)
+  const data = await loadResults(session.user.id, 'AMBASSADOR')
   return <ResultsView data={data} role="AMBASSADOR" />
 }

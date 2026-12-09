@@ -29,7 +29,7 @@ export default async function AmbassadorProgramEditorPage({
 
   const featureEnabled = await isFeatureEnabled('PROGRAM_PAGES', 'AMBASSADOR', session.user.id)
   if (!featureEnabled) {
-    return <FeatureDisabled title="Program Pages" icon={Megaphone} />
+    return <FeatureDisabled title="Program pages" icon={Megaphone} />
   }
 
   const [result, leadsResult, welcome, offer, messageInfo] = await Promise.all([

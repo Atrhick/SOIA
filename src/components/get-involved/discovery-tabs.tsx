@@ -10,7 +10,7 @@ export function DiscoveryTabs({ active, base = '/admin/discovery-calls', admin =
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Discovery Calls</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Discovery calls</h1>
         <p className="text-gray-600 mt-1">
           {admin
             ? 'The first 15-minute call with each Get Involved prospect.'

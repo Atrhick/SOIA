@@ -121,7 +121,7 @@ export function SponsorshipClient({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Sponsorship Requests</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Sponsorship requests</h1>
           <p className="text-gray-600">Submit and track sponsorship requests</p>
         </div>
         <Button onClick={() => setShowForm(!showForm)}>

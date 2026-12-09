@@ -33,7 +33,7 @@ export default async function CoachLearningPage() {
       >
         <Users className="h-5 w-5 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">My ambassadors&apos; learning</span>
+          <span className="block font-semibold">Course progress</span>
           <span className="block text-sm text-blue-900/80">See their progress and exercise answers, and leave comments.</span>
         </span>
       </Link>

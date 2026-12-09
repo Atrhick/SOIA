@@ -1,5 +1,6 @@
 'use server'
 
+import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
@@ -381,6 +382,7 @@ export async function updateKBArticle(articleId: string, formData: FormData) {
     const existing = await prisma.kBArticle.findUnique({
       where: { id: articleId },
     })
+    if (!existing) return { error: 'Article not found' }
 
     const publishedAt =
       validated.data.status === 'PUBLISHED' && existing?.status !== 'PUBLISHED'
@@ -391,6 +393,8 @@ export async function updateKBArticle(articleId: string, formData: FormData) {
       where: { id: articleId },
       data: {
         ...validated.data,
+        // An emptied excerpt box clears the excerpt (undefined would leave the old one).
+        excerpt: validated.data.excerpt ?? null,
         publishedAt,
       },
     })
@@ -399,8 +403,11 @@ export async function updateKBArticle(articleId: string, formData: FormData) {
     revalidatePath('/coach/knowledge-base')
     revalidatePath('/ambassador/knowledge-base')
 
-    return { success: true }
+    return { success: true, slug: validated.data.slug }
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return { error: 'Another article already uses this slug. Choose a different one.' }
+    }
     console.error('Error updating KB article:', error)
     return { error: 'Failed to update article' }
   }

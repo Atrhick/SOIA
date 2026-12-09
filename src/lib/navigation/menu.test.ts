@@ -1,0 +1,237 @@
+import { describe, expect, it } from 'vitest'
+import { OLD_MENUS } from './menu-before-r8.fixture'
+import {
+  activeGroupId,
+  activeHref,
+  allLinks,
+  closedGroupsKey,
+  defaultClosedGroups,
+  menuFor,
+  openActiveGroup,
+  parseClosedGroups,
+  readClosedGroups,
+  RUNNING_COSTS_GROUP,
+  toggleClosed,
+  visibleMenu,
+  writeClosedGroups,
+} from './menu'
+
+const ROLES = ['ADMIN', 'COACH', 'AMBASSADOR'] as const
+const HOME = { ADMIN: '/admin', COACH: '/coach', AMBASSADOR: '/ambassador' } as const
+
+describe('round 8 menus keep every old link', () => {
+  for (const role of ROLES) {
+    const links = allLinks(menuFor(role))
+
+    it(`${role}: no href from the old menu is lost, and each keeps its feature flag`, () => {
+      const byHref = new Map(links.map((l) => [l.href, l]))
+      for (const old of OLD_MENUS[role]) {
+        const now = byHref.get(old.href)
+        expect(now, `${role} lost ${old.href}`).toBeDefined()
+        expect(now?.feature, `${role} ${old.href} feature`).toBe(old.feature)
+      }
+    })
+
+    it(`${role}: no new routes and no duplicate links`, () => {
+      const oldHrefs = new Set(OLD_MENUS[role].map((l) => l.href))
+      expect(links.filter((l) => !oldHrefs.has(l.href)).map((l) => l.href)).toEqual([])
+      expect(new Set(links.map((l) => l.href)).size).toBe(links.length)
+    })
+
+    it(`${role}: Home is the first link`, () => {
+      expect(links[0]).toMatchObject({ href: HOME[role], label: 'Home' })
+      expect(links.some((l) => l.label === 'Dashboard')).toBe(false)
+    })
+  }
+
+  it('link counts stay the same: admin 38, coach 29, ambassador 22', () => {
+    expect(allLinks(menuFor('ADMIN'))).toHaveLength(38)
+    expect(allLinks(menuFor('COACH'))).toHaveLength(29)
+    expect(allLinks(menuFor('AMBASSADOR'))).toHaveLength(22)
+    expect(OLD_MENUS.ADMIN).toHaveLength(38)
+    expect(OLD_MENUS.COACH).toHaveLength(29)
+    expect(OLD_MENUS.AMBASSADOR).toHaveLength(22)
+  })
+})
+
+describe('labels and groups as approved', () => {
+  const shape = (role: (typeof ROLES)[number]) => {
+    const m = menuFor(role)
+    return {
+      top: m.top.map((l) => l.label),
+      groups: m.groups.map((g) => [g.title, g.items.map((l) => l.label)]),
+      footer: m.footer.map((l) => l.label),
+    }
+  }
+
+  it('admin', () => {
+    expect(shape('ADMIN')).toEqual({
+      top: ['Home', 'My tasks'],
+      groups: [
+        ['People', ['Users', 'Coaches', 'Ambassadors', 'Associates', 'Ambassador onboarding']],
+        ['Invites', ['Prospects', 'Discovery calls', 'One-A-Day leaderboard']],
+        ['Messages', ['Support inbox', 'Direct messages', 'Channels', 'Files', 'Send a notification']],
+        ['Programs', ['Programs', 'Program page reviews']],
+        ['Learning', ['Courses', 'Knowledge base', 'Surveys & quizzes']],
+        ['Business', ['Business progress', 'Business ideas', 'Resource Centers']],
+        ['Events', ['Events', 'Calendars']],
+        ['Finance', ['Get Involved payments', 'Sponsorship requests', 'Running costs']],
+        ['Reports', ['Reports', 'All tasks', 'Timesheets']],
+        ['Settings', ['System settings', 'Features', 'Role settings', 'Onboarding steps', 'Outreach settings', 'Message templates', 'Audit log']],
+      ],
+      footer: [],
+    })
+  })
+
+  it('coach', () => {
+    expect(shape('COACH')).toEqual({
+      top: ['Home', 'Onboarding', 'My tasks', 'Timesheet', 'Events'],
+      groups: [
+        ['Coaching', ['Ambassadors', 'Weekly groups', 'Portfolio reviews', 'Course progress']],
+        ['Invites', ['Invite someone', 'Follow-ups', 'Results', 'Discovery calls', 'Referrals', 'Invite profile', 'Playbook']],
+        ['Business', ['Contacts', 'Business progress', 'Income & goals', 'Sponsorship requests', 'Program pages', 'Resource Center application']],
+        ['Learning', ['Courses', 'Knowledge base', 'Surveys & quizzes']],
+        ['Messages', ['Direct messages', 'Channels', 'Files']],
+      ],
+      footer: ['Get help'],
+    })
+  })
+
+  it('ambassador', () => {
+    expect(shape('AMBASSADOR')).toEqual({
+      top: ['Home', 'This week', 'Onboarding', 'My tasks', 'Timesheet', 'Schedule'],
+      groups: [
+        ['Invites', ['Invite someone', 'Follow-ups', 'Results', 'Referrals', 'Invite profile', 'Playbook']],
+        ['Learning', ['Courses', 'Portfolio', 'Knowledge base', 'Surveys & quizzes']],
+        ['Business', ['Business idea', 'Program pages']],
+        ['Messages', ['Direct messages', 'Channels']],
+      ],
+      footer: ['Profile', 'Get help'],
+    })
+  })
+
+  it('one name per feature: a page coaches and ambassadors share has the same label for both', () => {
+    const tail = (href: string) => href.replace(/^\/(coach|ambassador)/, '')
+    const coach = new Map(allLinks(menuFor('COACH')).map((l) => [tail(l.href), l.label]))
+    // Portfolio differs on purpose: coaches review their ambassadors' work, ambassadors keep their own.
+    const shared = allLinks(menuFor('AMBASSADOR')).filter((l) => coach.has(tail(l.href)) && tail(l.href) !== '/portfolio')
+    expect(shared.length).toBeGreaterThan(10)
+    for (const l of shared) expect(l.label, l.href).toBe(coach.get(tail(l.href)))
+  })
+
+  it('associates: Home plus the unchanged Account group', () => {
+    const m = menuFor('ASSOCIATE')
+    expect(allLinks(m).map((l) => [l.href, l.label])).toEqual([
+      ['/associate', 'Home'],
+      ['/associate/profile', 'My Profile'],
+      ['/associate/support', 'Get help'],
+    ])
+  })
+
+  it('only admin Settings starts closed', () => {
+    expect(defaultClosedGroups(menuFor('ADMIN'))).toEqual(['settings'])
+    expect(defaultClosedGroups(menuFor('COACH'))).toEqual([])
+    expect(defaultClosedGroups(menuFor('AMBASSADOR'))).toEqual([])
+  })
+})
+
+describe('visibleMenu', () => {
+  it('hides links whose feature is off and drops a group left empty', () => {
+    const m = visibleMenu(menuFor('AMBASSADOR'), { enabledFeatures: [], showOnboarding: true })
+    const hrefs = allLinks(m).map((l) => l.href)
+    expect(hrefs).not.toContain('/ambassador/tasks')
+    expect(hrefs).not.toContain('/ambassador/knowledge-base')
+    expect(hrefs).not.toContain('/ambassador/programs')
+    expect(m.groups.map((g) => g.id)).not.toContain('messages')
+    expect(m.groups.map((g) => g.id)).toContain('business')
+  })
+
+  it('shows every link when the feature list is left out', () => {
+    const m = visibleMenu(menuFor('COACH'), { showOnboarding: true })
+    expect(allLinks(m)).toHaveLength(29)
+  })
+
+  it('hides Onboarding once it is done (coach and ambassador)', () => {
+    for (const role of ['COACH', 'AMBASSADOR'] as const) {
+      const open = allLinks(visibleMenu(menuFor(role), { showOnboarding: true })).map((l) => l.href)
+      const done = allLinks(visibleMenu(menuFor(role), { showOnboarding: false })).map((l) => l.href)
+      expect(open).toContain(`/${role.toLowerCase()}/onboarding`)
+      expect(done).not.toContain(`/${role.toLowerCase()}/onboarding`)
+    }
+  })
+
+  it('adds extra groups at the end', () => {
+    const m = visibleMenu(menuFor('COACH'), { showOnboarding: true, extraGroups: [RUNNING_COSTS_GROUP] })
+    expect(m.groups[m.groups.length - 1].id).toBe('organization')
+  })
+})
+
+describe('current page', () => {
+  const coach = menuFor('COACH')
+
+  it('the most specific link wins', () => {
+    expect(activeHref(coach, '/coach/one-a-day/results', '/coach')).toBe('/coach/one-a-day/results')
+    expect(activeHref(coach, '/coach/one-a-day', '/coach')).toBe('/coach/one-a-day')
+    expect(activeHref(coach, '/coach/learning/team/u1/c1', '/coach')).toBe('/coach/learning/team')
+    expect(activeHref(coach, '/coach/learning/abc', '/coach')).toBe('/coach/learning')
+  })
+
+  it('Home only matches its own page; prefixes need a folder boundary', () => {
+    expect(activeHref(coach, '/coach', '/coach')).toBe('/coach')
+    expect(activeHref(coach, '/coach/unknown', '/coach')).toBeNull()
+    expect(activeHref(coach, '/coach/timesheet-old', '/coach')).toBeNull()
+  })
+
+  it('finds the group holding the page (none for top and footer links)', () => {
+    expect(activeGroupId(coach, '/coach/crm/contacts/1', '/coach')).toBe('business')
+    expect(activeGroupId(coach, '/coach/time', '/coach')).toBeNull()
+    expect(activeGroupId(coach, '/coach/support', '/coach')).toBeNull()
+  })
+})
+
+describe('remembered groups', () => {
+  const admin = menuFor('ADMIN')
+  const store = (data: Record<string, string> = {}) => ({
+    data,
+    getItem: (k: string) => data[k] ?? null,
+    setItem: (k: string, v: string) => { data[k] = v },
+  })
+
+  it('uses the defaults until something is saved, then the saved list', () => {
+    const s = store()
+    expect(readClosedGroups(s, 'ADMIN', admin)).toEqual(['settings'])
+    writeClosedGroups(s, 'ADMIN', ['people'])
+    expect(s.data[closedGroupsKey('ADMIN')]).toBe('["people"]')
+    expect(readClosedGroups(s, 'ADMIN', admin)).toEqual(['people'])
+  })
+
+  it('keeps each role separate', () => {
+    const s = store()
+    writeClosedGroups(s, 'COACH', ['invites'])
+    expect(readClosedGroups(s, 'AMBASSADOR', menuFor('AMBASSADOR'))).toEqual([])
+    expect(closedGroupsKey('COACH')).not.toBe(closedGroupsKey('AMBASSADOR'))
+  })
+
+  it('never throws when storage is blocked or holds junk', () => {
+    const blocked = {
+      getItem: () => { throw new Error('SecurityError') },
+      setItem: () => { throw new Error('QuotaExceeded') },
+    }
+    expect(readClosedGroups(blocked, 'ADMIN', admin)).toEqual(['settings'])
+    expect(() => writeClosedGroups(blocked, 'ADMIN', [])).not.toThrow()
+    expect(readClosedGroups(null, 'ADMIN', admin)).toEqual(['settings'])
+    expect(parseClosedGroups('not json')).toBeNull()
+    expect(parseClosedGroups('{"a":1}')).toBeNull()
+    expect(parseClosedGroups('[1]')).toBeNull()
+  })
+
+  it('toggling opens and closes; several groups can be open', () => {
+    expect(toggleClosed([], 'people')).toEqual(['people'])
+    expect(toggleClosed(['people', 'invites'], 'people')).toEqual(['invites'])
+  })
+
+  it('arriving on a page opens its group, even admin Settings', () => {
+    expect(openActiveGroup(['settings', 'people'], 'settings')).toEqual(['people'])
+    expect(openActiveGroup(['people'], null)).toEqual(['people'])
+  })
+})

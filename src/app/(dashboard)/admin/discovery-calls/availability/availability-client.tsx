@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, Copy, Globe2, LayoutTemplate, Loader2, Plus, X } from 'lucide-react'
 import { saveAvailability } from '@/lib/actions/discovery-admin'
-import { confirmWaitingEmails } from '@/components/get-involved/confirm-waiting-emails'
+import { useConfirmWaitingEmails } from '@/components/get-involved/confirm-waiting-emails'
 import { zoneLabel, zoneOffset } from '@/lib/get-involved/time-zones'
 import {
   DAY_END, DAY_NAMES, MIN_BLOCK, WEEKDAYS, WEEK_ORDER, copyDay, nextBlock, preset, sameWindows, timeLabel, weeklySlots, windowErrors, type Win,
@@ -21,6 +21,7 @@ const PRESETS: { label: string; build: () => Win[] }[] = [
 ]
 
 export function AvailabilityClient({ hostUserId, hostName, timezone, windows, showZone = true }: { hostUserId: string; hostName: string; timezone: string; windows: Win[]; /** Off when the page header already shows the zone. */ showZone?: boolean }) {
+  const { confirmWaitingEmails, dialog: waitingDialog } = useConfirmWaitingEmails()
   const router = useRouter()
   const [saved, setSaved] = useState<Win[]>(windows)
   const [list, setList] = useState<Win[]>(windows)
@@ -95,6 +96,7 @@ export function AvailabilityClient({ hostUserId, hostName, timezone, windows, sh
 
   return (
     <section aria-labelledby="wt-h" className="bg-white border border-gray-200 rounded-xl">
+      {waitingDialog}
       <div className="p-5 space-y-3 border-b border-gray-100">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

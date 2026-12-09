@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft, BookOpen, Eye, FileText, FolderOpen } from 'lucide-react'
 import { auth } from '@/lib/auth'
 import { isFeatureEnabled } from '@/lib/actions/feature-config'
@@ -15,7 +15,7 @@ async function gate(role: KBRole) {
   const session = await auth()
   if (!session || session.user.role !== role) redirect('/login')
   const on = await isFeatureEnabled('KNOWLEDGE_BASE', role, session.user.id)
-  return on ? null : <FeatureDisabled title="Knowledge Base" icon={BookOpen} />
+  return on ? null : <FeatureDisabled title="Knowledge base" icon={BookOpen} />
 }
 
 function BackLink({ href, label }: { href: string; label: string }) {
@@ -27,10 +27,12 @@ function BackLink({ href, label }: { href: string; label: string }) {
   )
 }
 
-function NotFound({ what, basePath }: { what: 'Article' | 'Category'; basePath: string }) {
+/** The friendly "not found" page, shown by each KB route's not-found.tsx (the response is a real 404). */
+export function KBNotFound({ what, role }: { what: 'Article' | 'Category'; role: KBRole }) {
+  const basePath = basePathFor(role)
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <BackLink href={basePath} label="Back to the Knowledge Base" />
+      <BackLink href={basePath} label="Back to the Knowledge base" />
       <div className="rounded-lg border border-gray-200 bg-white p-6 text-center">
         <BookOpen className="mx-auto mb-3 h-10 w-10 text-gray-300" aria-hidden="true" />
         <h1 className="text-xl font-semibold text-gray-900">{what} not found</h1>
@@ -49,7 +51,7 @@ export async function KBArticlePage({ role, slug }: { role: KBRole; slug: string
   if (disabled) return disabled
   const basePath = basePathFor(role)
   const r = await getKBArticleBySlug(slug)
-  if (!('article' in r) || !r.article) return <NotFound what="Article" basePath={basePath} />
+  if (!('article' in r) || !r.article) notFound()
   const a = r.article
   const updated = dateLabel(a.publishedAt ?? a.updatedAt)
 
@@ -57,7 +59,7 @@ export async function KBArticlePage({ role, slug }: { role: KBRole; slug: string
     <article className="mx-auto max-w-3xl space-y-4">
       <BackLink
         href={a.category ? `${basePath}/category/${a.category.slug}` : basePath}
-        label={a.category ? `Back to ${a.category.name}` : 'Back to the Knowledge Base'}
+        label={a.category ? `Back to ${a.category.name}` : 'Back to the Knowledge base'}
       />
       <header className="space-y-2">
         <h1 className="break-words text-2xl font-bold text-gray-900">{a.title}</h1>
@@ -96,14 +98,14 @@ export async function KBCategoryPage({ role, slug }: { role: KBRole; slug: strin
   if (disabled) return disabled
   const basePath = basePathFor(role)
   const r = await getKBCategoryBySlug(slug)
-  if (!('category' in r) || !r.category) return <NotFound what="Category" basePath={basePath} />
+  if (!('category' in r) || !r.category) notFound()
   const c = r.category
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <BackLink
         href={c.parent ? `${basePath}/category/${c.parent.slug}` : basePath}
-        label={c.parent ? `Back to ${c.parent.name}` : 'Back to the Knowledge Base'}
+        label={c.parent ? `Back to ${c.parent.name}` : 'Back to the Knowledge base'}
       />
       <div>
         <h1 className="break-words text-2xl font-bold text-gray-900">{c.name}</h1>

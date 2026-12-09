@@ -3,6 +3,7 @@ import { prisma, withPushTag } from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import { appUrl } from '@/lib/get-involved/emails'
 import { userDisplayName } from '@/lib/get-involved/server'
+import { ADMIN_TEAM_LABEL, profileName } from './display-name'
 import { EMAIL_LOOKBACK_MS, UNREAD_EMAIL_AFTER_MS, messagePreview, messagesPathFor, unreadMessagesEmail } from './notify-message-core'
 
 /**
@@ -11,6 +12,16 @@ import { EMAIL_LOOKBACK_MS, UNREAD_EMAIL_AFTER_MS, messagePreview, messagesPathF
  * the cron sends one if the message is still unread after a while (runUnreadMessageEmails).
  * Never throws; a failed notice never fails the message.
  */
+const AUTHOR_SELECT = {
+  email: true,
+  role: true,
+  coachProfile: { select: { firstName: true, lastName: true } },
+  ambassadorProfile: { select: { firstName: true, lastName: true } },
+  associateProfile: { select: { firstName: true, lastName: true } },
+  discoveryHost: { select: { displayName: true } },
+} as const
+const isStaffRole = (role: string) => role === 'ADMIN' || role === 'SUB_ADMIN'
+
 export async function notifyDirectMessage(channelId: string, authorId: string, content: string): Promise<number> {
   try {
     const now = new Date()
@@ -24,8 +35,10 @@ export async function notifyDirectMessage(channelId: string, authorId: string, c
     if (people.length === 0) return 0
     const peopleIds = people.map((p) => p.id)
 
-    const from = await userDisplayName(authorId)
-    const title = `New message from ${from?.full || 'someone on the team'}`
+    // Never any part of an email (these reach minors and parents): a name, else "Admin team" for an admin.
+    const author = await prisma.user.findUnique({ where: { id: authorId }, select: AUTHOR_SELECT })
+    const fromName = author ? profileName(author) || (isStaffRole(author.role) ? ADMIN_TEAM_LABEL : '') : ''
+    const title = `New message from ${fromName || 'someone on the team'}`
     const preview = messagePreview(content)
 
     // Still unread from before: replace it, keeping "already emailed" so one unread stretch gets one email.

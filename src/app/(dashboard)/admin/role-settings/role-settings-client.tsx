@@ -167,7 +167,7 @@ export function RoleSettingsClient({ configs, liveTerms, history, inProgress, in
   return (
     <div className="space-y-5 pb-24">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Role Settings</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Role settings</h1>
         <p className="text-gray-600 mt-1 max-w-3xl">Each role&apos;s assessment questions, orientation, terms and price.</p>
       </div>
       <p className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 max-w-3xl">

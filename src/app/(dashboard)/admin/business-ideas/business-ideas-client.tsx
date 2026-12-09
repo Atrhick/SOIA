@@ -122,7 +122,7 @@ export function BusinessIdeasClient({ businessIdeas }: BusinessIdeasClientProps)
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Business Ideas</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Business ideas</h1>
           <p className="text-gray-600 mt-1">
             Review and approve ambassador business ideas
           </p>

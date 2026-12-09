@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ageOn, boardHref, boardToCsv, businessDayStart, isYouthAmbassador, memberKind, onBoard, parseBoard, parsePeriod, periodOptions, streakAsOf,
+  ageOn, boardHref, boardToCsv, businessDayStart, isYouthAmbassador, memberKind, onBoard, parseBoard, parsePeriod, periodOptions, weekAsOf,
 } from './leaderboard-period'
 
 // 2026-11-09 15:00 UTC = 09:00 Central.
@@ -38,11 +38,11 @@ describe('parsePeriod', () => {
   })
 })
 
-describe('streakAsOf', () => {
+describe('weekAsOf', () => {
   it('is now for the current month and the last moment of a past month', () => {
-    expect(streakAsOf(parsePeriod(undefined, NOW), NOW)).toBe(NOW)
-    expect(streakAsOf(parsePeriod('all', NOW), NOW)).toBe(NOW)
-    expect(streakAsOf(parsePeriod('2026-10', NOW), NOW).toISOString()).toBe('2026-11-01T04:59:59.999Z')
+    expect(weekAsOf(parsePeriod(undefined, NOW), NOW)).toBe(NOW)
+    expect(weekAsOf(parsePeriod('all', NOW), NOW)).toBe(NOW)
+    expect(weekAsOf(parsePeriod('2026-10', NOW), NOW).toISOString()).toBe('2026-11-01T04:59:59.999Z')
   })
 })
 
@@ -99,15 +99,15 @@ describe('businessDayStart', () => {
 describe('boardToCsv', () => {
   it('quotes every cell, defuses formulas and uses CRLF with a BOM', () => {
     const csv = boardToCsv([
-      { userId: 'u1', rank: 1, name: '=HYPERLINK("http://x")', kind: 'YOUTH', joined: 2, forms: 5, callsKept: 1, streak: 3, teamSize: 4 },
-      { userId: 'u2', rank: 2, name: 'Ann "A" Lee', kind: 'COACH', joined: 0, forms: 1, callsKept: 0, streak: 0, teamSize: 0 },
+      { userId: 'u1', rank: 1, name: '=HYPERLINK("http://x")', kind: 'YOUTH', joined: 2, forms: 5, callsKept: 1, thisWeek: 3, weekTarget: 1, teamSize: 4 },
+      { userId: 'u2', rank: 2, name: 'Ann "A" Lee', kind: 'COACH', joined: 0, forms: 1, callsKept: 0, thisWeek: 0, weekTarget: 7, teamSize: 0 },
     ], 'October 2026', 'Overall')
     expect(csv.startsWith('﻿')).toBe(true)
     const lines = csv.slice(1).split('\r\n')
     expect(lines[0]).toBe('"One-A-Day leaderboard","Overall","October 2026"')
-    expect(lines[1]).toBe('"Rank","Name","Role","Joined","Forms","Calls kept","Streak (days)","Team size"')
-    expect(lines[2]).toBe('"1","\'=HYPERLINK(""http://x"")","Youth ambassador","2","5","1","3","4"')
-    expect(lines[3]).toBe('"2","Ann ""A"" Lee","Coach","0","1","0","0","0"')
+    expect(lines[1]).toBe('"Rank","Name","Role","Joined","Forms","Calls kept","Invitations this week","Weekly goal","Reached weekly goal","Team size"')
+    expect(lines[2]).toBe('"1","\'=HYPERLINK(""http://x"")","Youth ambassador","2","5","1","3","1","Yes","4"')
+    expect(lines[3]).toBe('"2","Ann ""A"" Lee","Coach","0","1","0","0","7","No","0"')
     expect(lines[4]).toBe('')
   })
 })

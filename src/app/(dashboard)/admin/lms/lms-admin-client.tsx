@@ -173,7 +173,7 @@ export function LMSAdminClient({ courses, stats }: LMSAdminClientProps) {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Learning</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Courses</h1>
           <p className="text-gray-600">Create and manage the courses coaches and ambassadors take</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
