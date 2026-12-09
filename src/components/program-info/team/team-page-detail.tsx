@@ -187,7 +187,7 @@ export function TeamPageDetail({ detail: d, preview }: { detail: PageDetail; pre
           </div>
         </div>
         <ErrorBanner text={errAt('copy')} />
-        {!hasOwner && <p className="m-0 text-sm text-gray-700">Nothing is sent while the page has no owner. Assign one on <Link href="/admin/programs" className="font-semibold text-primary-700 underline">Program Pages</Link>.</p>}
+        {!hasOwner && <p className="m-0 text-sm text-gray-700">Nothing is sent while the page has no owner. Assign one on <Link href="/admin/programs" className="font-semibold text-primary-700 underline">Programs</Link>.</p>}
         {d.offlineInfo && (
           <p className="m-0 rounded-xl border border-gray-300 bg-gray-100 px-3.5 py-2.5 text-sm text-gray-900">
             <b>Offline since {day(d.offlineInfo.at)}</b> ({d.offlineInfo.byTeam ? 'taken down by the team' : `taken down by ${first}`}){d.offlineInfo.reason ? `. Reason: ${d.offlineInfo.reason}` : ''}

@@ -345,9 +345,9 @@ export function OfferLanding({ signup, page, business, more, preview = false }: 
             <h2 id="faq-h" className={`mb-[18px] ${h2}`}>Questions</h2>
             <div className="flex flex-col gap-2.5">
               {page.faqs.map((f) => (
-                <details key={f.q} className="rounded-[14px] border border-slate-200 px-[18px] py-4">
-                  <summary className="cursor-pointer text-[17px] font-bold">{f.q}</summary>
-                  <p className="mb-0 mt-2.5 text-base leading-relaxed text-slate-700">{f.a}</p>
+                <details key={f.q} className="rounded-[14px] border border-slate-200">
+                  <summary className="flex min-h-[44px] cursor-pointer items-center px-[18px] py-4 text-[17px] font-bold">{f.q}</summary>
+                  <p className="mb-0 px-[18px] pb-4 text-base leading-relaxed text-slate-700">{f.a}</p>
                 </details>
               ))}
             </div>
@@ -380,7 +380,7 @@ export function OfferLanding({ signup, page, business, more, preview = false }: 
             {label} is offered through NowTRANSFORMED, a youth leadership development program{page.partnerLine ? `, ${page.partnerLine}` : ''}.
             {signup.mailingAddress && <> {signup.mailingAddress}</>}
           </span>
-          <span><a href="/privacy" className="text-[var(--lp-accent)] underline">Privacy</a> · <a href="/terms" className="text-[var(--lp-accent)] underline">Terms</a></span>
+          <span className="flex items-center gap-1"><a href="/privacy" className="inline-flex min-h-[44px] items-center px-1 text-[var(--lp-accent)] underline">Privacy</a> · <a href="/terms" className="inline-flex min-h-[44px] items-center px-1 text-[var(--lp-accent)] underline">Terms</a></span>
         </div>
       </footer>
 
