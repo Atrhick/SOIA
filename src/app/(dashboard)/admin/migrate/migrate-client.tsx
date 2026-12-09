@@ -212,11 +212,11 @@ export default function MigrateClient() {
   // ── Render ───────────────────────────────────────────────
 
   const logTypeStyles: Record<LogEntry['type'], string> = {
-    info: 'text-blue-400',
-    success: 'text-green-400',
-    error: 'text-red-400',
-    warning: 'text-yellow-400',
-    output: 'text-gray-300',
+    info: 'text-blue-600',
+    success: 'text-green-700',
+    error: 'text-red-600',
+    warning: 'text-yellow-700',
+    output: 'text-gray-500',
   }
 
   const logTypeIcon: Record<LogEntry['type'], string> = {
@@ -369,7 +369,7 @@ export default function MigrateClient() {
               <button
                 onClick={runSqlMigrations}
                 disabled={isRunningSql || isCheckingSql}
-                className="flex items-center gap-2 px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+                className="flex items-center gap-2 px-4 py-2 bg-amber-700 text-white rounded-lg hover:bg-amber-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
               >
                 {isRunningSql ? (
                   <>
@@ -480,7 +480,7 @@ export default function MigrateClient() {
 function StatusBadge({ logs, isRunning }: { logs: LogEntry[]; isRunning: boolean }) {
   if (isRunning) {
     return (
-      <span className="flex items-center gap-1.5 text-blue-400">
+      <span className="flex items-center gap-1.5 text-blue-600">
         <RefreshCw className="h-3.5 w-3.5 animate-spin" />
         Running
       </span>
@@ -493,7 +493,7 @@ function StatusBadge({ logs, isRunning }: { logs: LogEntry[]; isRunning: boolean
 
   if (hasError) {
     return (
-      <span className="flex items-center gap-1.5 text-red-400">
+      <span className="flex items-center gap-1.5 text-red-600">
         <XCircle className="h-3.5 w-3.5" />
         Failed
       </span>
@@ -502,7 +502,7 @@ function StatusBadge({ logs, isRunning }: { logs: LogEntry[]; isRunning: boolean
 
   if (hasSuccess) {
     return (
-      <span className="flex items-center gap-1.5 text-green-400">
+      <span className="flex items-center gap-1.5 text-green-700">
         <CheckCircle2 className="h-3.5 w-3.5" />
         Success
       </span>
@@ -511,7 +511,7 @@ function StatusBadge({ logs, isRunning }: { logs: LogEntry[]; isRunning: boolean
 
   if (hasWarning) {
     return (
-      <span className="flex items-center gap-1.5 text-yellow-400">
+      <span className="flex items-center gap-1.5 text-yellow-700">
         <AlertTriangle className="h-3.5 w-3.5" />
         Warnings
       </span>
@@ -519,7 +519,7 @@ function StatusBadge({ logs, isRunning }: { logs: LogEntry[]; isRunning: boolean
   }
 
   return (
-    <span className="flex items-center gap-1.5 text-gray-400">
+    <span className="flex items-center gap-1.5 text-gray-500">
       <CheckCircle2 className="h-3.5 w-3.5" />
       Complete
     </span>

@@ -259,7 +259,7 @@ export function IncomeGoalsClient({
           onClick={() => setActiveTab('goals')}
           className={`px-4 py-2 font-medium border-b-2 transition-colors ${
             activeTab === 'goals'
-              ? 'border-primary-500 text-primary-600'
+              ? 'border-primary-500 text-primary-700'
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >
@@ -270,7 +270,7 @@ export function IncomeGoalsClient({
           onClick={() => setActiveTab('income')}
           className={`px-4 py-2 font-medium border-b-2 transition-colors ${
             activeTab === 'income'
-              ? 'border-primary-500 text-primary-600'
+              ? 'border-primary-500 text-primary-700'
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >
@@ -426,7 +426,7 @@ export function IncomeGoalsClient({
                             <Button
                               size="sm"
                               variant="outline"
-                              className="text-green-600"
+                              className="text-green-700"
                               onClick={() =>
                                 handleUpdateGoalStatus(
                                   goal.id,
@@ -565,7 +565,7 @@ export function IncomeGoalsClient({
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-green-600">
+                          <span className="font-medium text-green-700">
                             ${entry.amount.toFixed(2)}
                           </span>
                           <Badge variant="secondary">
@@ -577,7 +577,7 @@ export function IncomeGoalsClient({
                             {entry.description}
                           </p>
                         )}
-                        <p className="text-xs text-gray-400 mt-1">
+                        <p className="text-xs text-gray-500 mt-1">
                           {new Date(entry.date).toLocaleDateString()}
                         </p>
                       </div>

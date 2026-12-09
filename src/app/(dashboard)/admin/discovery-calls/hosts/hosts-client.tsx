@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, CalendarClock, Check, CheckCircle2, ChevronDown, Loader2, Plus, UserPlus, Video, X } from 'lucide-react'
 import { removeDiscoveryHost, saveDiscoveryHost } from '@/lib/actions/discovery-admin'
+import { confirmWaitingEmails } from '@/components/get-involved/confirm-waiting-emails'
 import { AGE_RANGES, AgeRangeValue } from '@/lib/get-involved/core'
 import { zoneLabel } from '@/lib/get-involved/time-zones'
 import { HOST_STATUS_LABEL, hostStatus, meetingLinkWarning, type HostStatus } from '@/lib/get-involved/host-status'
@@ -135,9 +136,9 @@ function HostRow({ person, open, onToggle, onClose }: { person: Person; open: bo
           <p className="text-xs text-gray-600 break-all">{person.email}</p>
           <p className="text-sm text-gray-700 mt-1">
             {h.ageRanges.length ? [...h.ageRanges].sort((a, b) => ageOrder(a) - ageOrder(b)).map(ageLabel).join(', ') : 'No age ranges'}
-            <span className="text-gray-400"> · </span>{zoneLabel(h.timezone)}
-            <span className="text-gray-400"> · </span>{h.blocks} weekly time block{h.blocks === 1 ? '' : 's'}
-            {h.upcoming > 0 && <><span className="text-gray-400"> · </span>{h.upcoming} upcoming call{h.upcoming === 1 ? '' : 's'}</>}
+            <span className="text-gray-500"> · </span>{zoneLabel(h.timezone)}
+            <span className="text-gray-500"> · </span>{h.blocks} weekly time block{h.blocks === 1 ? '' : 's'}
+            {h.upcoming > 0 && <><span className="text-gray-500"> · </span>{h.upcoming} upcoming call{h.upcoming === 1 ? '' : 's'}</>}
           </p>
           {linkWarn && <p className="text-xs text-amber-800 mt-1 flex items-start gap-1"><AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-none" aria-hidden />{linkWarn === 'No meeting link' ? 'No meeting link' : 'Meeting link needs a look'}</p>}
         </div>
@@ -207,6 +208,7 @@ function HostForm({ person, isNew, onDone }: { person: Person; isNew?: boolean; 
   async function save() {
     if (nameMissing) { setError('Add the name prospects will see.'); return }
     setBusy('save'); setError(null)
+    if (!(await confirmWaitingEmails({ hostUserId: id, ageRanges: ranges as AgeRangeValue[], active }))) { setBusy(null); return }
     const r = await saveDiscoveryHost({ userId: id, displayName: name.trim(), ageRanges: ranges as AgeRangeValue[], meetingUrl: url.trim(), timezone: tz, active })
     setBusy(null)
     if ('error' in r) { setError(r.error ?? 'Could not save.'); return }

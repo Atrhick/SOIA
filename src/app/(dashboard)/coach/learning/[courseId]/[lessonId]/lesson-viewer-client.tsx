@@ -444,7 +444,7 @@ function ContentBlockViewer({
           </div>
         </div>
         {isComplete ? (
-          <span className="flex items-center gap-1 text-green-600 text-sm font-medium">
+          <span className="flex items-center gap-1 text-green-700 text-sm font-medium">
             <CheckCircle className="h-4 w-4" />
             Completed
           </span>

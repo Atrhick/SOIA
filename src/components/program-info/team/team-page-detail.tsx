@@ -492,7 +492,7 @@ export function TeamPageDetail({ detail: d, preview }: { detail: PageDetail; pre
         <summary className={foldSummary}>Program goals and grant details (admins only) <Fold /></summary>
         <p className="m-0 mt-1 text-sm leading-relaxed text-gray-800">
           Monthly growth and impact goals, weekly engagements, internship offering. Set on the main program, not per page. Coaches no longer see these.{' '}
-          <Link href="/admin/programs" className="font-semibold text-primary-700 underline">Open Program Pages</Link>
+          <Link href="/admin/programs" className="font-semibold text-primary-700 underline">Open Programs</Link>
         </p>
       </details>
 

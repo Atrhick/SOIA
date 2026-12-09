@@ -5,6 +5,7 @@
  */
 import prisma from '@/lib/prisma'
 import { rolesOf } from '@/lib/roles'
+import { onboardingSummary } from '@/lib/onboarding/ambassador-core'
 import { BUSINESS_TZ } from '@/lib/get-involved/core'
 import { getOutreachStreaks } from '@/lib/get-involved/outreach-streak'
 import { currentWeek } from '@/lib/groups/current-week'
@@ -319,7 +320,9 @@ export async function loadPersonHub(userId: string, now = new Date()): Promise<P
     areas.push({
       key: 'amb-onboarding',
       title: 'Ambassador onboarding',
-      status: `${Math.min(ambOnb, ambTasks)} of ${ambTasks} steps approved · ${AMBASSADOR_STATUS_LABELS[amb.status] ?? sentenceCase(amb.status)}`,
+      // Account status and onboarding are two different things: say each one on its own. Steps are
+      // the active required ones in the onboarding config, as on the ambassador's own screen.
+      status: `Account ${(AMBASSADOR_STATUS_LABELS[amb.status] ?? sentenceCase(amb.status)).toLowerCase()} · ${onboardingSummary({ approved: Math.min(ambOnb, ambTasks), required: ambTasks })}`,
       empty: false,
       links: [{ label: 'Open ambassador onboarding', href: '/admin/ambassador-onboarding' }],
       note: 'Shows every ambassador, not just this person.',

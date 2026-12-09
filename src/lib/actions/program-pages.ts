@@ -503,13 +503,13 @@ export async function getAllPrograms() {
     }),
     prisma.coachProfile.findMany({
       orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
-      select: { id: true, firstName: true, lastName: true },
+      select: { id: true, firstName: true, lastName: true, user: { select: { email: true } } },
     }),
     // Only ambassadors with a login can edit a page.
     prisma.ambassador.findMany({
       where: { userId: { not: null } },
       orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
-      select: { id: true, firstName: true, lastName: true },
+      select: { id: true, firstName: true, lastName: true, user: { select: { email: true } } },
     }),
   ])
 
@@ -538,8 +538,9 @@ export async function getAllPrograms() {
       ntVideoIntro: p.ntVideoIntro,
       extraQuestionCount: ((p.extraQuestions as unknown as ProgramQuestion[]) ?? []).length,
     })),
-    coaches: coaches.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}` })),
-    ambassadors: ambassadors.map((a) => ({ id: a.id, name: `${a.firstName} ${a.lastName}` })),
+    // The login email is shown under each name: two accounts can share a name ("Criztal Buen").
+    coaches: coaches.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}`, email: c.user.email })),
+    ambassadors: ambassadors.map((a) => ({ id: a.id, name: `${a.firstName} ${a.lastName}`, email: a.user?.email ?? null })),
   }
 }
 

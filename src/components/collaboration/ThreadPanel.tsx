@@ -138,7 +138,7 @@ export function ThreadPanel({
           <div className="text-center py-8">
             <MessageSquare className="h-10 w-10 text-gray-300 mx-auto mb-2" />
             <p className="text-sm text-gray-500">No replies yet</p>
-            <p className="text-xs text-gray-400">Be the first to reply!</p>
+            <p className="text-xs text-gray-500">Be the first to reply!</p>
           </div>
         ) : (
           replies.map((reply) => (
@@ -152,7 +152,7 @@ export function ThreadPanel({
                     <span className="text-sm font-medium text-gray-900">{reply.authorName}</span>
                     <span className="text-xs text-gray-500">{formatDate(reply.createdAt)}</span>
                     {reply.isEdited && (
-                      <span className="text-xs text-gray-400">(edited)</span>
+                      <span className="text-xs text-gray-500">(edited)</span>
                     )}
                   </div>
                   <p className="text-sm whitespace-pre-wrap mt-0.5">
@@ -217,7 +217,7 @@ export function ThreadPanel({
           <Button
             onClick={handleSubmitReply}
             disabled={!replyContent.trim() || isSubmitting}
-            className="h-auto"
+            className="h-auto sm:h-auto"
           >
             {isSubmitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />

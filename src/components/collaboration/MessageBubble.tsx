@@ -330,7 +330,7 @@ export function MessageBubble({
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-xs font-medium text-gray-700">{reply.authorName}</span>
                 <span className="text-xs text-gray-500">{formatDate(reply.createdAt)}</span>
-                {reply.isEdited && <span className="text-xs text-gray-400">(edited)</span>}
+                {reply.isEdited && <span className="text-xs text-gray-500">(edited)</span>}
               </div>
               <p className="text-sm">{renderMentions(reply.content)}</p>
             </div>

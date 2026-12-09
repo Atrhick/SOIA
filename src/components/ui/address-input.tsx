@@ -205,7 +205,7 @@ export function AddressInput({
       {/* Address Line 1 */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
-          Address Line 1 {required && <span className="text-red-500">*</span>}
+          Address Line 1 {required && <span className="text-red-600">*</span>}
         </label>
         <div className="relative">
           <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -242,7 +242,7 @@ export function AddressInput({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            City {required && <span className="text-red-500">*</span>}
+            City {required && <span className="text-red-600">*</span>}
           </label>
           <input
             type="text"
@@ -258,7 +258,7 @@ export function AddressInput({
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {stateLabel} {required && <span className="text-red-500">*</span>}
+            {stateLabel} {required && <span className="text-red-600">*</span>}
           </label>
           {stateOptions ? (
             <div className="relative">
@@ -297,7 +297,7 @@ export function AddressInput({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {postalLabel} {required && <span className="text-red-500">*</span>}
+            {postalLabel} {required && <span className="text-red-600">*</span>}
           </label>
           <input
             type="text"
@@ -313,7 +313,7 @@ export function AddressInput({
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            Country {required && <span className="text-red-500">*</span>}
+            Country {required && <span className="text-red-600">*</span>}
           </label>
           <div className="relative">
             <select

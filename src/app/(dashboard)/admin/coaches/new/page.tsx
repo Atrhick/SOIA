@@ -183,7 +183,7 @@ export default function NewCoachPage() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -287,7 +287,7 @@ export default function NewCoachPage() {
                     <div key={feature.id} className="p-3 flex items-center justify-between">
                       <div className="flex-1">
                         <span className="font-medium text-sm">{info.label}</span>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-gray-500">
                           Role default: {roleDefault ? 'Allowed' : 'Not allowed'}
                         </p>
                       </div>

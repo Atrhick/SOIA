@@ -173,7 +173,7 @@ export function ResourceCenterClient({
               <CardContent className="py-4">
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-primary-100 rounded-lg">
-                    <GraduationCap className="h-6 w-6 text-primary-600" />
+                    <GraduationCap className="h-6 w-6 text-primary-700" />
                   </div>
                   <div>
                     <p className="text-2xl font-bold">{stats.totalClasses}</p>
@@ -425,7 +425,7 @@ export function ResourceCenterClient({
             )}
 
             {application.reviewedAt && (
-              <p className="text-sm text-gray-400">
+              <p className="text-sm text-gray-500">
                 Reviewed on {new Date(application.reviewedAt).toLocaleDateString()}
               </p>
             )}
@@ -471,7 +471,7 @@ export function ResourceCenterClient({
                 <CheckCircle className="h-5 w-5" />
                 <span className="font-medium">You are eligible to apply!</span>
               </div>
-              <p className="text-sm text-green-600 mt-1">
+              <p className="text-sm text-green-700 mt-1">
                 You have recruited {recruitedCount} coaches and can now apply to become a Resource Center Owner.
               </p>
             </div>
@@ -481,7 +481,7 @@ export function ResourceCenterClient({
                 <AlertCircle className="h-5 w-5" />
                 <span className="font-medium">Keep recruiting!</span>
               </div>
-              <p className="text-sm text-yellow-600 mt-1">
+              <p className="text-sm text-yellow-700 mt-1">
                 You need to recruit {requiredCount - recruitedCount} more coach(es) to become eligible.
               </p>
             </div>

@@ -197,19 +197,26 @@ export function InviteProfileClient({ role, name, slug, photoUrl, why: initialWh
             <div className="min-w-0 flex-1 space-y-2">
               <p className="text-base font-semibold text-gray-900">Your photo</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={kit.secondary} onClick={() => fileRef.current?.click()} disabled={photoBusy}>
+                <button
+                  type="button"
+                  className={kit.secondary}
+                  onClick={() => fileRef.current?.click()}
+                  disabled={photoBusy}
+                  aria-label={photo ? 'Change your profile photo' : 'Add a profile photo'}
+                  aria-describedby="invite-photo-hint"
+                >
                   {photoBusy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Upload className="h-5 w-5" aria-hidden />}
                   {photo ? 'Change photo' : 'Add a photo'}
                 </button>
                 {photo && (
-                  <button type="button" className={kit.secondary} onClick={onRemovePhoto} disabled={photoBusy}>
+                  <button type="button" className={kit.secondary} onClick={onRemovePhoto} disabled={photoBusy} aria-label="Remove your profile photo">
                     <Trash2 className="h-5 w-5" aria-hidden /> Remove
                   </button>
                 )}
               </div>
-              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={onPickFile} />
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden aria-label="Profile photo file" onChange={onPickFile} />
             </div>
-            <p className={`${kit.hint} basis-full`}>A clear, smiling photo of your face gets more sign-ups than a logo. It saves as soon as you pick it.</p>
+            <p id="invite-photo-hint" className={`${kit.hint} basis-full`}>A clear, smiling photo of your face gets more sign-ups than a logo. It saves as soon as you pick it.</p>
           </div>
 
           <div>

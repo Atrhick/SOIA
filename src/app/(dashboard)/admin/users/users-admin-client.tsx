@@ -7,6 +7,7 @@ import { ago, personPath } from '@/lib/people/hub-core'
 import { ClientPager, usePaged } from '@/components/ui/client-pager'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { IconTooltip } from '@/components/ui/icon-tooltip'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
@@ -49,6 +50,7 @@ import {
 } from '@/lib/actions/users'
 import { PasswordInput } from '@/components/ui/password-input'
 import { RolesEditor } from './roles-editor'
+import { ConfirmDialog } from '@/components/tasks/confirm-dialog'
 import { ROLE_VIEW_NAMES } from '@/lib/roles'
 
 type User = {
@@ -65,6 +67,12 @@ type User = {
   lastSeenAt?: string | null
   coachId: string | null
   ambassadorId: string | null
+}
+
+/** "First Last (email)", or just the email when there's no name. */
+function userLabel(u: Pick<User, 'email' | 'firstName' | 'lastName'>): string {
+  const name = [u.firstName, u.lastName].filter(Boolean).join(' ').trim()
+  return name ? `${name} (${u.email})` : u.email
 }
 
 type FeatureConfig = {
@@ -380,7 +388,7 @@ export function UsersAdminClient({
         <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg flex items-center gap-2">
           <Check className="h-4 w-4" />
           {success}
-          <button onClick={() => setSuccess(null)} className="ml-auto">
+          <button type="button" onClick={() => setSuccess(null)} className="ml-auto" aria-label="Dismiss message" title="Dismiss">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -464,7 +472,7 @@ export function UsersAdminClient({
               />
             </div>
             <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger className="w-full sm:w-40">
+              <SelectTrigger className="w-full sm:w-40" aria-label="Filter by role">
                 <SelectValue placeholder="Filter by role" />
               </SelectTrigger>
               <SelectContent>
@@ -482,7 +490,7 @@ export function UsersAdminClient({
           </div>
 
           {/* Users Table */}
-          <div className="border rounded-lg overflow-x-auto">
+          <div className="relative border rounded-lg overflow-x-auto">
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
@@ -495,20 +503,20 @@ export function UsersAdminClient({
                       Last active{sortByActive ? ' ↓' : ''}
                     </button>
                   </th>
-                  <th className="text-right px-4 py-3 text-sm font-medium text-gray-500">Actions</th>
+                  <th className="sticky right-0 z-[1] bg-gray-50 text-right px-4 py-3 text-sm font-medium text-gray-500 shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.15)]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {paged.slice.map((user) => (
                   <tr
                     key={user.id}
-                    className="hover:bg-gray-50 cursor-pointer"
+                    className="group hover:bg-gray-50 cursor-pointer"
                     onClick={() => router.push(personPath(user.id))}
                   >
                     <td className="px-4 py-3">
                       <div>
                         {/* The whole row opens everything this person is part of; the gear button opens their settings. */}
-                        <p className="font-medium">
+                        <p className="font-medium break-all">
                           <Link href={personPath(user.id)} onClick={(e) => e.stopPropagation()} className="underline decoration-gray-300 underline-offset-2 hover:text-primary-700 hover:decoration-primary-700">{user.email}</Link>
                         </p>
                         {(user.firstName || user.lastName) && (
@@ -526,7 +534,7 @@ export function UsersAdminClient({
                         value={user.role}
                         onValueChange={(value) => handleUpdateRole(user.id, value)}
                       >
-                        <SelectTrigger className="w-32">
+                        <SelectTrigger className="w-32" aria-label={`Role for ${user.email}`}>
                           <Badge className={ROLE_COLORS[user.role] || 'bg-gray-100'}>
                             {user.role}
                           </Badge>
@@ -558,38 +566,46 @@ export function UsersAdminClient({
                     <td className="hidden sm:table-cell px-4 py-3 text-sm text-gray-500 whitespace-nowrap" suppressHydrationWarning>
                       {ago(user.lastSeenAt, now) ?? 'Never'}
                     </td>
-                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleOpenUserDetail(user)}
-                          aria-label="Roles and feature settings"
-                          title="Roles and feature settings"
-                        >
-                          <Settings className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedUser(user)
-                            setIsResetPasswordDialogOpen(true)
-                          }}
-                        >
-                          <Key className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                          onClick={() => {
-                            setSelectedUser(user)
-                            setIsDeleteDialogOpen(true)
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                    <td className="sticky right-0 z-[1] bg-white px-2 py-3 text-right shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.15)] group-hover:bg-gray-50 sm:px-4" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex justify-end gap-1 sm:gap-2">
+                        <IconTooltip label="Roles and feature settings">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleOpenUserDetail(user)}
+                            aria-label={`Roles and feature settings for ${user.email}`}
+                          >
+                            <Settings className="h-4 w-4" aria-hidden="true" />
+                          </Button>
+                        </IconTooltip>
+                        <IconTooltip label="Reset password">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedUser(user)
+                              setIsResetPasswordDialogOpen(true)
+                            }}
+                            aria-label={`Reset password for ${user.email}`}
+                          >
+                            <Key className="h-4 w-4" aria-hidden="true" />
+                          </Button>
+                        </IconTooltip>
+                        <IconTooltip label="Delete user">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                            onClick={() => {
+                              setSelectedUser(user)
+                              setError(null)
+                              setIsDeleteDialogOpen(true)
+                            }}
+                            aria-label={`Delete user ${user.email}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </IconTooltip>
                       </div>
                     </td>
                   </tr>
@@ -670,7 +686,7 @@ export function UsersAdminClient({
                           )}
                         </div>
                         <p className="text-sm text-gray-500">{info.description}</p>
-                        <p className="text-xs text-gray-400 mt-1">
+                        <p className="text-xs text-gray-500 mt-1">
                           Role default: {roleDefault ? 'Allowed' : 'Not allowed'}
                         </p>
                       </div>
@@ -678,7 +694,7 @@ export function UsersAdminClient({
                         value={currentOverride ? (currentOverride.granted ? 'granted' : 'denied') : 'default'}
                         onValueChange={(value) => handlePermissionChange(feature.feature, value as 'default' | 'granted' | 'denied')}
                       >
-                        <SelectTrigger className="w-36">
+                        <SelectTrigger className="w-36" aria-label={`${info.label} access`}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -800,7 +816,7 @@ export function UsersAdminClient({
                     <div key={feature.id} className="p-3 flex items-center justify-between">
                       <div className="flex-1">
                         <span className="font-medium text-sm">{info.label}</span>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-gray-500">
                           Role default: {roleDefault ? 'Allowed' : 'Not allowed'}
                         </p>
                       </div>
@@ -819,7 +835,7 @@ export function UsersAdminClient({
                           }
                         }}
                       >
-                        <SelectTrigger className="w-36">
+                        <SelectTrigger className="w-36" aria-label={`${info.label} access`}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -856,30 +872,20 @@ export function UsersAdminClient({
       </Dialog>
 
       {/* Delete User Dialog */}
-      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete User</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete {selectedUser?.email}? This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-2 rounded text-sm">
-              {error}
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleDeleteUser} disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Delete User
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={isDeleteDialogOpen}
+        danger
+        title={`Delete ${selectedUser ? userLabel(selectedUser) : 'this user'}?`}
+        description={`This removes the account ${selectedUser?.email ?? ''} for good. They can't sign in any more, and their profile and the records linked to the account are deleted with it. This can't be undone.`}
+        confirmLabel="Delete user"
+        pending={isSubmitting}
+        error={isDeleteDialogOpen ? error : null}
+        onConfirm={handleDeleteUser}
+        onCancel={() => {
+          setIsDeleteDialogOpen(false)
+          setError(null)
+        }}
+      />
 
       {/* Reset Password Dialog */}
       <Dialog open={isResetPasswordDialogOpen} onOpenChange={setIsResetPasswordDialogOpen}>

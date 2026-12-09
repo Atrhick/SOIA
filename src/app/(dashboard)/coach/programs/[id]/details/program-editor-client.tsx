@@ -552,11 +552,11 @@ export function ProgramEditorClient({
                 <ol className="space-y-2 text-base">
                   {standardQuestions.map((q, i) => (
                     <li key={q.id} className="flex gap-2 text-gray-700">
-                      <span className="text-gray-400 tabular-nums">{i + 1}.</span>
+                      <span className="text-gray-500 tabular-nums">{i + 1}.</span>
                       <span>
                         {q.label}
-                        <span className="text-gray-400"> · {QUESTION_TYPE_LABELS[q.type]}</span>
-                        {q.required && <span className="text-red-500"> *</span>}
+                        <span className="text-gray-500"> · {QUESTION_TYPE_LABELS[q.type]}</span>
+                        {q.required && <span className="text-red-600"> *</span>}
                       </span>
                     </li>
                   ))}
@@ -759,7 +759,7 @@ function QuestionEditor({
         <span className="text-sm font-semibold text-gray-600 pt-2.5">
           Question {index + 1} · {QUESTION_TYPE_LABELS[question.type]}
         </span>
-        <Button variant="ghost" onClick={onRemove} aria-label="Remove question" className="h-11 w-11 p-0">
+        <Button variant="ghost" onClick={onRemove} aria-label="Remove question" className="h-11 w-11 sm:h-11 p-0">
           <Trash2 className="h-5 w-5 text-red-600" />
         </Button>
       </div>
@@ -787,7 +787,7 @@ function QuestionEditor({
               />
               <Button
                 variant="ghost"
-                className="h-11 w-11 flex-none p-0"
+                className="h-11 w-11 sm:h-11 flex-none p-0"
                 onClick={() =>
                   onChange({ options: (question.options ?? []).filter((_, x) => x !== i) })
                 }

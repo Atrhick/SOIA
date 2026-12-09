@@ -39,7 +39,7 @@ export function JourneyRecordClient({ record: r, readOnly }: { record: RecordDat
       <nav aria-label="Breadcrumb" className="text-sm">
         <ol className="flex flex-wrap items-center gap-1">
           <li><Link href="/admin/prospects" className={`text-primary-700 hover:underline rounded ${FOCUS}`}>Prospects</Link></li>
-          <li aria-hidden className="text-gray-400">/</li>
+          <li aria-hidden className="text-gray-500">/</li>
           <li aria-current="page" className="font-semibold text-gray-900 break-all">{r.name}</li>
         </ol>
       </nav>

@@ -64,7 +64,7 @@ export default async function AmbassadorProfilePage() {
           <CardContent>
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">
-                <Users className="w-6 h-6 text-primary-600" />
+                <Users className="w-6 h-6 text-primary-700" />
               </div>
               <div>
                 <p className="font-semibold text-gray-900">
@@ -125,7 +125,7 @@ export default async function AmbassadorProfilePage() {
                   href={ambassador.whatsappGroupLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-green-600 hover:text-green-700"
+                  className="inline-flex items-center gap-2 text-green-700 hover:text-green-700"
                 >
                   <LinkIcon className="w-4 h-4" />
                   Join WhatsApp Group

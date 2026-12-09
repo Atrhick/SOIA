@@ -150,7 +150,7 @@ export function AdminSponsorshipClient({
           <CardContent className="py-4">
             <div className="text-center">
               <p className="text-2xl font-bold text-yellow-700">{stats.submitted}</p>
-              <p className="text-xs text-yellow-600">Submitted</p>
+              <p className="text-xs text-yellow-700">Submitted</p>
             </div>
           </CardContent>
         </Card>
@@ -158,7 +158,7 @@ export function AdminSponsorshipClient({
           <CardContent className="py-4">
             <div className="text-center">
               <p className="text-2xl font-bold text-orange-700">{stats.underReview}</p>
-              <p className="text-xs text-orange-600">Under Review</p>
+              <p className="text-xs text-orange-700">Under Review</p>
             </div>
           </CardContent>
         </Card>
@@ -166,7 +166,7 @@ export function AdminSponsorshipClient({
           <CardContent className="py-4">
             <div className="text-center">
               <p className="text-2xl font-bold text-green-700">{stats.approved}</p>
-              <p className="text-xs text-green-600">Approved</p>
+              <p className="text-xs text-green-700">Approved</p>
             </div>
           </CardContent>
         </Card>
@@ -174,7 +174,7 @@ export function AdminSponsorshipClient({
           <CardContent className="py-4">
             <div className="text-center">
               <p className="text-2xl font-bold text-red-700">{stats.notApproved}</p>
-              <p className="text-xs text-red-600">Not Approved</p>
+              <p className="text-xs text-red-700">Not Approved</p>
             </div>
           </CardContent>
         </Card>
@@ -191,7 +191,7 @@ export function AdminSponsorshipClient({
         <Card>
           <CardContent className="py-4">
             <div className="text-center">
-              <p className="text-2xl font-bold text-green-600">
+              <p className="text-2xl font-bold text-green-700">
                 ${stats.totalApproved.toFixed(0)}
               </p>
               <p className="text-xs text-gray-500">Approved $</p>
@@ -265,14 +265,14 @@ export function AdminSponsorshipClient({
                             <Badge variant={urgencyVariants[request.urgency]}>
                               {urgencyLabels[request.urgency]}
                             </Badge>
-                            <span className="text-green-600 font-semibold">
+                            <span className="text-green-700 font-semibold">
                               ${request.amountRequested.toFixed(2)}
                             </span>
                           </div>
                           <div className="flex items-center gap-2 text-sm text-gray-500 mt-1">
                             <User className="h-3 w-3" />
                             <span>{request.coach.name}</span>
-                            <span className="text-gray-300">|</span>
+                            <span className="text-gray-500">|</span>
                             <span>{request.coach.email}</span>
                           </div>
                           {request.beneficiaryType === 'AMBASSADOR' && request.ambassadorName && (
@@ -308,7 +308,7 @@ export function AdminSponsorshipClient({
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-3 text-sm border-t pt-3">
                           <div>
                             <span className="text-gray-500">Requested:</span>{' '}
-                            <span className="font-medium text-green-600">
+                            <span className="font-medium text-green-700">
                               ${request.amountRequested.toFixed(2)}
                             </span>
                           </div>
@@ -339,7 +339,7 @@ export function AdminSponsorshipClient({
                         )}
 
                         {request.decidedAt && (
-                          <p className="text-xs text-gray-400">
+                          <p className="text-xs text-gray-500">
                             Decision made on {new Date(request.decidedAt).toLocaleDateString()}
                           </p>
                         )}
@@ -360,7 +360,7 @@ export function AdminSponsorshipClient({
                             <Button
                               size="sm"
                               variant="outline"
-                              className="text-orange-600 border-orange-200"
+                              className="text-orange-700 border-orange-200"
                               onClick={() => handleStatusUpdate(request.id, 'UNDER_REVIEW')}
                               disabled={isLoading}
                             >
@@ -373,7 +373,7 @@ export function AdminSponsorshipClient({
                             <>
                               <Button
                                 size="sm"
-                                className="bg-green-600 hover:bg-green-700"
+                                className="bg-green-700 hover:bg-green-800"
                                 onClick={() => {
                                   const notes = prompt('Add approval notes (optional):')
                                   handleStatusUpdate(request.id, 'APPROVED_FULL', notes || undefined)
@@ -386,7 +386,7 @@ export function AdminSponsorshipClient({
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="text-green-600 border-green-200"
+                                className="text-green-700 border-green-200"
                                 onClick={() => {
                                   const notes = prompt('Add notes about partial approval:')
                                   handleStatusUpdate(request.id, 'APPROVED_PARTIAL', notes || undefined)

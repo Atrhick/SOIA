@@ -16,7 +16,7 @@ export default async function AmbassadorTimePage() {
 
   const featureEnabled = await isFeatureEnabled('TIME_CLOCK', 'AMBASSADOR', session.user.id)
   if (!featureEnabled) {
-    return <FeatureDisabled title="Time Clock" icon={Clock} />
+    return <FeatureDisabled title="Time" icon={Clock} />
   }
 
   // Set by TimeZoneSync on the first visit; "today" and "this week" depend on it.
@@ -26,7 +26,7 @@ export default async function AmbassadorTimePage() {
     <div className="space-y-6">
       <TimeZoneSync />
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Time Clock</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Time</h1>
         <p className="text-gray-600">Start a timer when you begin, stop it when you&apos;re done.</p>
       </div>
 

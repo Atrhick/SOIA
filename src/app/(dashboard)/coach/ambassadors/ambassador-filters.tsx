@@ -52,8 +52,11 @@ export function AmbassadorFilters() {
       <CardContent className="py-4">
         <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+            <label htmlFor="coach-amb-search" className="sr-only">Search ambassadors by name, email or region</label>
             <Input
+              id="coach-amb-search"
+              type="search"
               placeholder="Search by name, email, or region..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -61,7 +64,9 @@ export function AmbassadorFilters() {
             />
           </div>
 
+          <label htmlFor="coach-amb-status" className="sr-only">Filter by status</label>
           <select
+            id="coach-amb-status"
             value={status}
             onChange={(e) => handleStatusChange(e.target.value)}
             className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"

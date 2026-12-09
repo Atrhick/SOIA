@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { ProspectJourney, ProspectStep } from '@/components/ui/onboarding-journey'
 import { ProspectStatus } from '@prisma/client'
+import { ConfirmDialog } from '@/components/tasks/confirm-dialog'
 import {
   updateProspectStatus,
   completeOrientation,
@@ -212,6 +213,8 @@ const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDetailClientProps) {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
+  // "Create Coach Account" makes the login and emails the welcome invite, so it is confirmed first.
+  const [confirmCreateAccount, setConfirmCreateAccount] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [showScheduleModal, setShowScheduleModal] = useState<'orientation' | 'interview' | null>(null)
@@ -546,6 +549,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
     setError(null)
 
     const result = await createCoachFromProspect(prospect.id)
+    setConfirmCreateAccount(false)
     if (result.error) {
       setError(result.error)
     } else {
@@ -659,7 +663,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
         return (
           <button
             onClick={() => setShowScheduleModal('orientation')}
-            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800"
           >
             <Calendar className="h-4 w-4 mr-2" />
             Schedule Orientation
@@ -670,7 +674,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
           <button
             onClick={handleCompleteOrientation}
             disabled={isLoading}
-            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:opacity-50"
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-700 hover:bg-green-800 disabled:opacity-50"
           >
             <CheckCircle className="h-4 w-4 mr-2" />
             Mark Orientation Complete
@@ -696,7 +700,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
           <button
             onClick={handleGenerateBusinessFormLink}
             disabled={isLoading}
-            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800 disabled:opacity-50"
           >
             <Send className="h-4 w-4 mr-2" />
             Generate Business Form Link
@@ -705,7 +709,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
       case 'BUSINESS_FORM_PENDING':
         return (
           <div className="flex items-center gap-2">
-            <span className="text-sm text-amber-600">Waiting for prospect to complete form</span>
+            <span className="text-sm text-amber-700">Waiting for prospect to complete form</span>
             {prospect.businessFormToken && (
               <button
                 onClick={() => {
@@ -725,7 +729,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
         return (
           <button
             onClick={() => setShowScheduleModal('interview')}
-            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800"
           >
             <Calendar className="h-4 w-4 mr-2" />
             Schedule Biz Dev Interview
@@ -737,7 +741,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
             <button
               onClick={() => setShowDecisionModal('APPROVED')}
               disabled={isLoading}
-              className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:opacity-50"
+              className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-700 hover:bg-green-800 disabled:opacity-50"
             >
               <CheckCircle className="h-4 w-4 mr-2" />
               Approve
@@ -790,7 +794,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
               <button
                 onClick={handleGenerateAcceptanceLink}
                 disabled={isLoading}
-                className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
+                className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800 disabled:opacity-50"
               >
                 <Send className="h-4 w-4 mr-2" />
                 Send Acceptance Letter
@@ -809,7 +813,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
       case 'PAYMENT_PENDING':
         return prospect.acceptanceToken ? (
           <div className="flex items-center gap-2">
-            <span className="text-sm text-amber-600">
+            <span className="text-sm text-amber-700">
               {prospect.status === 'ACCEPTANCE_PENDING'
                 ? 'Waiting for prospect to accept terms'
                 : 'Waiting for payment'}
@@ -830,9 +834,10 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
       case 'PAYMENT_COMPLETED':
         return (
           <button
-            onClick={handleCreateAccount}
+            type="button"
+            onClick={() => setConfirmCreateAccount(true)}
             disabled={isLoading}
-            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:opacity-50"
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-700 hover:bg-green-800 disabled:opacity-50"
           >
             <UserPlus className="h-4 w-4 mr-2" />
             Create Coach Account
@@ -947,7 +952,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
             />
             <button
               onClick={() => copyToClipboard(tempPassword)}
-              className="px-3 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700"
+              className="px-3 py-2 bg-amber-700 text-white rounded-lg hover:bg-amber-800"
             >
               <Copy className="h-4 w-4" />
             </button>
@@ -1007,7 +1012,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <ClipboardList className="h-5 w-5 text-primary-600" />
+                <ClipboardList className="h-5 w-5 text-primary-700" />
                 <h2 className="text-lg font-semibold text-gray-900">Assessment Responses</h2>
               </div>
               {prospect.assessmentCompletedAt && (
@@ -1019,7 +1024,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
 
             {isLoadingAssessment ? (
               <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-primary-600" />
+                <Loader2 className="h-6 w-6 animate-spin text-primary-700" />
                 <span className="ml-2 text-gray-500">Loading assessment responses...</span>
               </div>
             ) : assessmentResults && assessmentResults.answers.length > 0 ? (
@@ -1046,11 +1051,11 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                               ))}
                             </ul>
                           ) : (
-                            <p className="text-gray-400 italic">No response provided</p>
+                            <p className="text-gray-500 italic">No response provided</p>
                           )}
                         </div>
                         {answer.isCorrect !== null && (
-                          <div className={`mt-2 text-sm ${answer.isCorrect ? 'text-green-600' : 'text-red-600'}`}>
+                          <div className={`mt-2 text-sm ${answer.isCorrect ? 'text-green-700' : 'text-red-600'}`}>
                             {answer.isCorrect ? (
                               <span className="flex items-center gap-1">
                                 <CheckCircle className="h-4 w-4" /> Correct
@@ -1071,7 +1076,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
               <div className="text-center py-6 bg-gray-50 rounded-lg">
                 <ClipboardList className="h-10 w-10 text-gray-300 mx-auto mb-2" />
                 <p className="text-gray-500 font-medium">No Assessment Submission</p>
-                <p className="text-sm text-gray-400 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   This prospect was added manually without completing the assessment form.
                 </p>
               </div>
@@ -1079,7 +1084,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
               <div className="text-center py-6 bg-gray-50 rounded-lg">
                 <AlertCircle className="h-10 w-10 text-amber-400 mx-auto mb-2" />
                 <p className="text-gray-500 font-medium">Assessment Data Not Found</p>
-                <p className="text-sm text-gray-400 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   The assessment responses could not be located. The prospect may have completed the assessment before data linking was implemented.
                 </p>
               </div>
@@ -1090,7 +1095,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
           {(prospect.interviewScheduledAt || prospect.interviewCompletedAt || prospect.interviewNotes || prospect.interviewResult) && (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
               <div className="flex items-center gap-2 mb-4">
-                <MessageSquare className="h-5 w-5 text-primary-600" />
+                <MessageSquare className="h-5 w-5 text-primary-700" />
                 <h2 className="text-lg font-semibold text-gray-900">Biz Dev Interview Information</h2>
               </div>
               <div className="space-y-4">
@@ -1147,7 +1152,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Briefcase className="h-5 w-5 text-primary-600" />
+                <Briefcase className="h-5 w-5 text-primary-700" />
                 <h2 className="text-lg font-semibold text-gray-900">Business Development Form</h2>
               </div>
               {prospect.businessFormSubmittedAt && (
@@ -1207,7 +1212,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                       {prospect.websiteUrl && (
                         <div>
                           <label className="text-sm text-gray-500">Website</label>
-                          <a href={prospect.websiteUrl.startsWith('http') ? prospect.websiteUrl : `https://${prospect.websiteUrl}`} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:underline mt-1 block">
+                          <a href={prospect.websiteUrl.startsWith('http') ? prospect.websiteUrl : `https://${prospect.websiteUrl}`} target="_blank" rel="noopener noreferrer" className="text-primary-700 hover:underline mt-1 block">
                             {prospect.websiteUrl}
                           </a>
                         </div>
@@ -1257,7 +1262,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                         <div key={pkg.id} className="border border-gray-200 rounded-lg p-4 bg-white">
                           <div className="flex justify-between items-start mb-2">
                             <h4 className="font-medium text-gray-900">{pkg.name}</h4>
-                            <span className="text-primary-600 font-semibold">{pkg.price}</span>
+                            <span className="text-primary-700 font-semibold">{pkg.price}</span>
                           </div>
                           {pkg.description && (
                             <p className="text-sm text-gray-600 mb-2">{pkg.description}</p>
@@ -1368,7 +1373,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
               <div className="text-center py-6 bg-gray-50 rounded-lg">
                 <Briefcase className="h-10 w-10 text-gray-300 mx-auto mb-2" />
                 <p className="text-gray-500 font-medium">Not Yet Submitted</p>
-                <p className="text-sm text-gray-400 mt-1">
+                <p className="text-sm text-gray-500 mt-1">
                   {prospect.businessFormToken
                     ? 'Business development form link has been sent. Waiting for prospect to complete it.'
                     : 'Business development form has not been requested yet.'}
@@ -1381,7 +1386,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
           {(prospect.orientationScheduledAt || prospect.orientationCompletedAt || prospect.orientationNotes) && (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
               <div className="flex items-center gap-2 mb-4">
-                <Video className="h-5 w-5 text-primary-600" />
+                <Video className="h-5 w-5 text-primary-700" />
                 <h2 className="text-lg font-semibold text-gray-900">Orientation Information</h2>
               </div>
               <div className="space-y-4">
@@ -1421,7 +1426,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
           {(prospect.termsAcceptedAt || prospect.payment) && (
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
               <div className="flex items-center gap-2 mb-4">
-                <CreditCard className="h-5 w-5 text-primary-600" />
+                <CreditCard className="h-5 w-5 text-primary-700" />
                 <h2 className="text-lg font-semibold text-gray-900">Acceptance & Payment</h2>
               </div>
               <div className="space-y-4">
@@ -1430,7 +1435,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <label className="text-sm text-gray-500">Terms Accepted</label>
-                      <div className="flex items-center text-green-600 mt-1">
+                      <div className="flex items-center text-green-700 mt-1">
                         <CheckCircle className="h-4 w-4 mr-2" />
                         {formatDate(prospect.termsAcceptedAt)}
                       </div>
@@ -1438,7 +1443,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                     {prospect.privacyAcceptedAt && (
                       <div>
                         <label className="text-sm text-gray-500">Privacy Accepted</label>
-                        <div className="flex items-center text-green-600 mt-1">
+                        <div className="flex items-center text-green-700 mt-1">
                           <CheckCircle className="h-4 w-4 mr-2" />
                           {formatDate(prospect.privacyAcceptedAt)}
                         </div>
@@ -1447,7 +1452,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                     {prospect.nonRefundAcknowledgedAt && (
                       <div>
                         <label className="text-sm text-gray-500">Refund Policy Acknowledged</label>
-                        <div className="flex items-center text-green-600 mt-1">
+                        <div className="flex items-center text-green-700 mt-1">
                           <CheckCircle className="h-4 w-4 mr-2" />
                           {formatDate(prospect.nonRefundAcknowledgedAt)}
                         </div>
@@ -1532,7 +1537,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                       href={prospect.interviewBooking.meetingLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center text-sm text-primary-600 hover:text-primary-700 mt-1"
+                      className="flex items-center text-sm text-primary-700 hover:text-primary-800 mt-1"
                     >
                       <Video className="h-4 w-4 mr-2" />
                       Join Meeting
@@ -1611,7 +1616,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
               {prospect.assessmentCompletedAt && !prospect.orientationCompletedAt && (
                 <div className="p-3 bg-green-50 rounded-lg border border-green-200">
                   <p className="text-sm font-medium text-green-800 mb-1">Orientation Booking</p>
-                  <p className="text-xs text-green-600 mb-2">
+                  <p className="text-xs text-green-700 mb-2">
                     {prospect.orientationToken
                       ? 'Self-schedule orientation'
                       : 'Generate booking link'
@@ -1624,7 +1629,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                         setModalLink(link)
                         setShowLinkModal('orientation')
                       }}
-                      className="w-full inline-flex items-center justify-center px-3 py-1.5 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700"
+                      className="w-full inline-flex items-center justify-center px-3 py-1.5 bg-green-700 text-white rounded-md text-sm font-medium hover:bg-green-800"
                     >
                       <Send className="h-4 w-4 mr-1" />
                       View / Send
@@ -1644,7 +1649,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                         setIsLoading(false)
                       }}
                       disabled={isLoading}
-                      className="w-full inline-flex items-center justify-center px-3 py-1.5 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700 disabled:opacity-50"
+                      className="w-full inline-flex items-center justify-center px-3 py-1.5 bg-green-700 text-white rounded-md text-sm font-medium hover:bg-green-800 disabled:opacity-50"
                     >
                       <Send className="h-4 w-4 mr-1" />
                       Generate Link
@@ -1675,7 +1680,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
               {prospect.businessFormSubmittedAt && !prospect.interviewCompletedAt && (
                 <div className="p-3 bg-amber-50 rounded-lg border border-amber-200">
                   <p className="text-sm font-medium text-amber-800 mb-1">Biz Dev Interview</p>
-                  <p className="text-xs text-amber-600 mb-2">
+                  <p className="text-xs text-amber-700 mb-2">
                     {prospect.bizDevInterviewToken
                       ? 'Self-schedule interview'
                       : 'Generate booking link'
@@ -1688,7 +1693,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                         setModalLink(link)
                         setShowLinkModal('biz-dev-interview')
                       }}
-                      className="w-full inline-flex items-center justify-center px-3 py-1.5 bg-amber-600 text-white rounded-md text-sm font-medium hover:bg-amber-700"
+                      className="w-full inline-flex items-center justify-center px-3 py-1.5 bg-amber-700 text-white rounded-md text-sm font-medium hover:bg-amber-800"
                     >
                       <Send className="h-4 w-4 mr-1" />
                       View / Send
@@ -1708,7 +1713,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                         setIsLoading(false)
                       }}
                       disabled={isLoading}
-                      className="w-full inline-flex items-center justify-center px-3 py-1.5 bg-amber-600 text-white rounded-md text-sm font-medium hover:bg-amber-700 disabled:opacity-50"
+                      className="w-full inline-flex items-center justify-center px-3 py-1.5 bg-amber-700 text-white rounded-md text-sm font-medium hover:bg-amber-800 disabled:opacity-50"
                     >
                       <Send className="h-4 w-4 mr-1" />
                       Generate Link
@@ -1762,7 +1767,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                     {history.notes && (
                       <p className="text-sm text-gray-500 mt-0.5">{history.notes}</p>
                     )}
-                    <p className="text-xs text-gray-400 mt-1">
+                    <p className="text-xs text-gray-500 mt-1">
                       {formatDate(history.createdAt)}
                     </p>
                   </div>
@@ -1815,7 +1820,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                     />
                     <button
                       onClick={() => copyToClipboard(scheduledMeetingLink)}
-                      className="p-2 text-green-600 hover:bg-green-100 rounded-lg"
+                      className="p-2 text-green-700 hover:bg-green-100 rounded-lg"
                     >
                       <Copy className="w-5 h-5" />
                     </button>
@@ -1823,7 +1828,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                       href={scheduledMeetingLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-2 text-green-600 hover:bg-green-100 rounded-lg"
+                      className="p-2 text-green-700 hover:bg-green-100 rounded-lg"
                     >
                       <ExternalLink className="w-5 h-5" />
                     </a>
@@ -1837,7 +1842,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                       setSelectedOrientationSlot(null)
                       router.refresh()
                     }}
-                    className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
+                    className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800"
                   >
                     Done
                   </button>
@@ -1847,14 +1852,14 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
               <div className="space-y-4">
                 {isLoadingSlots ? (
                   <div className="flex items-center justify-center py-8">
-                    <Loader2 className="w-6 h-6 animate-spin text-primary-600" />
+                    <Loader2 className="w-6 h-6 animate-spin text-primary-700" />
                     <span className="ml-2 text-gray-500">Loading available slots...</span>
                   </div>
                 ) : orientationSlots.length === 0 ? (
                   <div className="text-center py-8">
                     <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-2" />
                     <p className="text-gray-500">No available slots in the next 30 days.</p>
-                    <p className="text-sm text-gray-400 mt-1">
+                    <p className="text-sm text-gray-500 mt-1">
                       Please configure slots on the orientation calendar.
                     </p>
                   </div>
@@ -1911,7 +1916,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                   <button
                     onClick={handleScheduleOrientation}
                     disabled={!selectedOrientationSlot || isLoading}
-                    className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50"
+                    className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800 disabled:opacity-50"
                   >
                     {isLoading ? 'Scheduling...' : 'Schedule Orientation'}
                   </button>
@@ -2013,7 +2018,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
               <button
                 onClick={handleScheduleInterview}
                 disabled={!interviewDate || !interviewStartTime || !interviewEndTime || isLoading}
-                className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50"
+                className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-amber-700 hover:bg-amber-800 disabled:opacity-50"
               >
                 {isLoading ? (isRescheduling ? 'Rescheduling...' : 'Scheduling...') : (isRescheduling ? 'Reschedule Interview' : 'Schedule Interview')}
               </button>
@@ -2093,7 +2098,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                 Scheduled for <strong>{formatDate(prospect.interviewScheduledAt)}</strong>
               </p>
             )}
-            <p className="text-sm text-amber-600 mb-6">
+            <p className="text-sm text-amber-700 mb-6">
               The booking will be cancelled and the prospect will be moved back to &quot;Business Form Submitted&quot; status.
             </p>
             <div className="flex justify-end gap-2">
@@ -2149,7 +2154,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
             </p>
             <div className="mb-6">
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Notes <span className="text-gray-400 font-normal">(optional)</span>
+                Notes <span className="text-gray-500 font-normal">(optional)</span>
               </label>
               <textarea
                 value={decisionNotes}
@@ -2178,7 +2183,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                 disabled={isLoading}
                 className={`px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white disabled:opacity-50 ${
                   showDecisionModal === 'APPROVED'
-                    ? 'bg-green-600 hover:bg-green-700'
+                    ? 'bg-green-700 hover:bg-green-800'
                     : 'bg-red-600 hover:bg-red-700'
                 }`}
               >
@@ -2241,7 +2246,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                   <button
                     onClick={() => handleRevertDecision(true)}
                     disabled={isReverting}
-                    className="w-full px-4 py-2.5 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:opacity-50"
+                    className="w-full px-4 py-2.5 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-700 hover:bg-green-800 disabled:opacity-50"
                   >
                     {isReverting ? (
                       <><Loader2 className="h-4 w-4 mr-2 animate-spin inline" />Restoring...</>
@@ -2288,7 +2293,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
                 <button
                   onClick={() => handleRevertDecision(false)}
                   disabled={isReverting}
-                  className="w-full px-4 py-2.5 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50"
+                  className="w-full px-4 py-2.5 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-amber-700 hover:bg-amber-800 disabled:opacity-50"
                 >
                   {isReverting ? (
                     <><Loader2 className="h-4 w-4 mr-2 animate-spin inline" />Processing...</>
@@ -2349,7 +2354,7 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
               </button>
               <button
                 onClick={() => handleSendEmail(modalLink, showLinkModal)}
-                className="flex-1 inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
+                className="flex-1 inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-700 hover:bg-primary-800"
               >
                 <Mail className="h-4 w-4 mr-2" />
                 Send Email
@@ -2372,6 +2377,15 @@ export function ProspectDetailClient({ prospect, readOnly = false }: ProspectDet
         </div>
       )}
 
+      <ConfirmDialog
+        open={confirmCreateAccount}
+        title={`Create a coach account for ${prospect.firstName} ${prospect.lastName}?`}
+        description={`This makes their coach login and emails ${prospect.email} a welcome message with a link to set their password.`}
+        confirmLabel="Create account and email them"
+        pending={isLoading}
+        onConfirm={handleCreateAccount}
+        onCancel={() => setConfirmCreateAccount(false)}
+      />
     </div>
   )
 }

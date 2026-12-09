@@ -85,27 +85,33 @@ export default async function ParentHomePage() {
                 </h2>
                 <dl className="mt-3 space-y-2 text-sm">
                   <div className="flex flex-wrap gap-x-2">
-                    <dt className="text-gray-500">Coach:</dt>
+                    <dt className="text-gray-600">Coach:</dt>
                     <dd className="break-words text-gray-900">{coachName || 'Not assigned yet'}</dd>
                   </div>
                   {child.groupMemberships.length === 0 ? (
-                    <div className="flex flex-wrap gap-x-2">
-                      <dt className="text-gray-500">Group:</dt>
-                      <dd className="text-gray-900">Not in a group yet</dd>
-                    </div>
+                    <>
+                      <div className="flex flex-wrap gap-x-2">
+                        <dt className="text-gray-600">Group:</dt>
+                        <dd className="text-gray-900">Not in a group yet</dd>
+                      </div>
+                      <div className="flex flex-wrap gap-x-2">
+                        <dt className="text-gray-600">Next meeting:</dt>
+                        <dd className="text-gray-900">Not set yet</dd>
+                      </div>
+                    </>
                   ) : (
                     child.groupMemberships.map(({ group }) => {
                       const next = group.sessions[0]
                       return (
                         <div key={group.id} className="space-y-1">
                           <div className="flex flex-wrap gap-x-2">
-                            <dt className="text-gray-500">Group:</dt>
+                            <dt className="text-gray-600">Group:</dt>
                             <dd className="break-words text-gray-900">{group.name}</dd>
                           </div>
                           <div className="flex flex-wrap gap-x-2">
-                            <dt className="text-gray-500">Next meeting:</dt>
+                            <dt className="text-gray-600">Next meeting:</dt>
                             <dd className="text-gray-900">
-                              {next ? formatMeeting(next.startsAt, group.timezone) : 'No meeting booked yet'}
+                              {next ? formatMeeting(next.startsAt, group.timezone) : 'Not set yet'}
                             </dd>
                           </div>
                         </div>
@@ -121,7 +127,7 @@ export default async function ParentHomePage() {
 
       <Link
         href="/parent/messages"
-        className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700"
+        className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary-700 px-4 text-sm font-medium text-white hover:bg-primary-800"
       >
         <Mail className="h-4 w-4" />
         Open your messages

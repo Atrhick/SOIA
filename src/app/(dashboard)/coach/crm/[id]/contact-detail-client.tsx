@@ -296,7 +296,7 @@ export function ContactDetailClient({
                               {a.description}
                             </p>
                           )}
-                          <p className="text-xs text-gray-400 mt-0.5">
+                          <p className="text-xs text-gray-500 mt-0.5">
                             {a.type.toLowerCase()} · {new Date(a.createdAt).toLocaleString()}
                           </p>
                         </div>

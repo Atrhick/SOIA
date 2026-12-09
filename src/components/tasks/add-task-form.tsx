@@ -14,11 +14,14 @@ export function AddTaskForm({
   projects,
   programs,
   readOnly,
+  canTime,
 }: {
   basePath: string
   projects: { shared: Option[]; mine: Option[] }
   programs: Option[]
   readOnly: boolean
+  /** Has the Time Clock (admins never do): only then mention the timer. */
+  canTime: boolean
 }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
@@ -159,7 +162,7 @@ export function AddTaskForm({
         </div>
       </form>
 
-      <p className="text-sm text-gray-600">It goes into &quot;To do&quot; on your list. You can start the timer on it from My tasks or the Time page.</p>
+      <p className="text-sm text-gray-600">It goes into &quot;To do&quot; on your list.{canTime ? ' You can start the timer on it from My tasks or the Time page.' : ''}</p>
     </div>
   )
 }

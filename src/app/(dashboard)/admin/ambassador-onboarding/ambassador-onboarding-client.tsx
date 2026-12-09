@@ -204,8 +204,11 @@ export function AmbassadorOnboardingClient({ ambassadors, tasks }: AmbassadorOnb
       {/* Filters */}
       <div className="flex items-center gap-4">
         <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+          <label htmlFor="amb-onboarding-search" className="sr-only">Search ambassadors</label>
           <Input
+            id="amb-onboarding-search"
+            type="search"
             placeholder="Search ambassadors..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}

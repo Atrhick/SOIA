@@ -54,7 +54,7 @@ export function SignedInNotice({ onSignInAgain }: { onSignInAgain: () => void })
       <div className="flex flex-col gap-2">
         {wrongView && (
           <button type="button" onClick={switchAndOpen} disabled={busy}
-            className="h-11 rounded-xl bg-amber-600 px-4 font-semibold text-white hover:bg-amber-700 disabled:opacity-60">
+            className="h-11 rounded-xl bg-amber-700 px-4 font-semibold text-white hover:bg-amber-800 disabled:opacity-60">
             {busy ? 'Switching...' : `Switch to my ${need.label} view and open the page`}
           </button>
         )}

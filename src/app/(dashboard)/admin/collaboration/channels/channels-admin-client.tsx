@@ -325,7 +325,7 @@ export function ChannelsAdminClient({
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         {post.isPinned && (
-                          <div className="flex items-center gap-1 text-yellow-600 text-xs mb-2">
+                          <div className="flex items-center gap-1 text-yellow-700 text-xs mb-2">
                             <Pin className="h-3 w-3" />
                             Pinned
                           </div>

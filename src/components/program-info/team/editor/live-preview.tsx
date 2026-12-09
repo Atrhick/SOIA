@@ -96,7 +96,7 @@ export function LivePreview({ page, signup, business, height = 780 }: { page: Of
       </div>
       {body && createPortal(
         <PreviewBoundary resetKey={JSON.stringify(page)}>
-          <div className="relative overflow-hidden bg-white" role="region" aria-label="Preview of the page">
+          <div className="relative overflow-hidden bg-white" role="region" aria-label="Page preview">
             <fieldset disabled className="m-0 min-w-0 border-0 p-0" aria-label="Sign-up form (switched off in the preview)">
               <OfferLanding signup={{ ...signup, embedded: true }} page={page} business={business} more={[]} preview />
             </fieldset>

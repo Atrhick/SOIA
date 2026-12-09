@@ -82,6 +82,27 @@ export async function alertNoSlotsOncePerDay(p: { id: string; firstName: string;
 }
 
 /**
+ * Dry run for notifyWaitingProspects(): how many waiting prospects (asked to be told when times open, still at
+ * the booking step, parent consent in place for under-18s) a host with these age ranges could unlock. Staff
+ * screens use it to confirm before a save sends those emails. An upper bound: a save that opens no new time
+ * sends fewer. Prospects without an age range are counted too.
+ */
+export async function countWaitingProspects(ageRanges: AgeRangeValue[]): Promise<number> {
+  if (ageRanges.length === 0) return 0
+  const adult = ageRanges.filter((r) => r !== 'UNDER_18')
+  const ageMatch: Prisma.ProspectWhereInput[] = [{ ageRange: null }]
+  if (adult.length) ageMatch.push({ ageRange: { in: adult } })
+  if (ageRanges.includes('UNDER_18')) ageMatch.push({ ageRange: 'UNDER_18', parentConsentAt: { not: null } })
+  return prisma.discoverySlotRequest.count({
+    where: {
+      kind: 'NOTIFY',
+      handledAt: null,
+      prospect: { journeyToken: { not: null }, status: 'FORM_SUBMITTED', OR: ageMatch },
+    },
+  })
+}
+
+/**
  * After hours, hosts or blocked dates change: email every prospect who asked "Email me when times
  * open up" and now has times. Marks each request handled and refreshes the link's 14 days. Never throws.
  */

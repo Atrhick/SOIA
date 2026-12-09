@@ -151,7 +151,7 @@ export function JourneyClient({
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <p className="text-sm uppercase tracking-wide text-primary-600 font-medium">
+        <p className="text-sm uppercase tracking-wide text-primary-700 font-medium">
           {journey.organization}
         </p>
         <h1 className="text-2xl font-bold text-gray-900 mt-1">{journey.programName}</h1>
@@ -434,7 +434,7 @@ function MeetingCard({ meeting }: { meeting: NonNullable<JourneyData['meeting']>
     <Card className="border-primary-200 bg-primary-50">
       <CardContent className="pt-6 space-y-4">
         <h2 className="font-semibold text-gray-900 inline-flex items-center gap-2">
-          <Video className="h-5 w-5 text-primary-600" />
+          <Video className="h-5 w-5 text-primary-700" />
           Join the live session
         </h2>
 
@@ -527,7 +527,7 @@ function QuestionField({
   const label = (
     <Label htmlFor={question.id}>
       {question.label}
-      {question.required && <span className="text-red-500"> *</span>}
+      {question.required && <span className="text-red-600"> *</span>}
     </Label>
   )
 
@@ -570,7 +570,7 @@ function QuestionField({
       <fieldset>
         <legend className="text-sm font-medium text-gray-900 mb-2">
           {question.label}
-          {question.required && <span className="text-red-500"> *</span>}
+          {question.required && <span className="text-red-600"> *</span>}
         </legend>
         <div className="space-y-2">
           {(question.options ?? []).map((opt) => (
@@ -600,7 +600,7 @@ function QuestionField({
     <fieldset>
       <legend className="text-sm font-medium text-gray-900 mb-2">
         {question.label}
-        {question.required && <span className="text-red-500"> *</span>}
+        {question.required && <span className="text-red-600"> *</span>}
       </legend>
       <div className="flex items-center gap-2 flex-wrap">
         {scale.map((n) => (

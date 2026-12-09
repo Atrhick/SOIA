@@ -40,7 +40,7 @@ export default async function GroupDetailPage({ params }: { params: { id: string
             {WEEKDAYS[group.meetingWeekday]}s at {group.meetingTime} ({group.timezone}) · {group.durationMin} minutes
           </p>
           {group.meetingLink && (
-            <a href={group.meetingLink} target="_blank" rel="noreferrer" className="break-all text-sm text-primary-600 underline">
+            <a href={group.meetingLink} target="_blank" rel="noreferrer" className="break-all text-sm text-primary-700 underline">
               {group.meetingLink}
             </a>
           )}
@@ -49,7 +49,7 @@ export default async function GroupDetailPage({ params }: { params: { id: string
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/coach/groups/${group.id}/register`}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary-600 px-4 font-semibold text-white"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary-700 px-4 font-semibold text-white"
           >
             <ClipboardCheck className="h-5 w-5" /> Take the register
           </Link>
@@ -81,7 +81,7 @@ export default async function GroupDetailPage({ params }: { params: { id: string
                   <span className="text-gray-600">{formatMeeting(s.startsAt, group.timezone)}</span>
                   {s.cancelled && <span className="ml-2 text-sm text-red-600">Cancelled</span>}
                 </span>
-                <Link href={`/coach/groups/${group.id}/register?session=${s.id}`} className="text-sm text-primary-600 underline">
+                <Link href={`/coach/groups/${group.id}/register?session=${s.id}`} className="text-sm text-primary-700 underline">
                   Register
                 </Link>
               </li>

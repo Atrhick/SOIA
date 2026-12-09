@@ -61,35 +61,35 @@ export function AmbassadorOnboardingClient({
         return {
           color: 'bg-green-100 text-green-700 border-green-200',
           icon: CheckCircle2,
-          iconColor: 'text-green-500',
+          iconColor: 'text-green-700',
           bgColor: 'bg-green-50 border-green-100',
         }
       case 'SUBMITTED':
         return {
           color: 'bg-yellow-100 text-yellow-700 border-yellow-200',
           icon: Clock,
-          iconColor: 'text-yellow-500',
+          iconColor: 'text-yellow-700',
           bgColor: 'bg-yellow-50 border-yellow-100',
         }
       case 'IN_PROGRESS':
         return {
           color: 'bg-blue-100 text-blue-700 border-blue-200',
           icon: Clock,
-          iconColor: 'text-blue-500',
+          iconColor: 'text-blue-600',
           bgColor: 'bg-blue-50 border-blue-100',
         }
       case 'REJECTED':
         return {
           color: 'bg-red-100 text-red-700 border-red-200',
           icon: AlertCircle,
-          iconColor: 'text-red-500',
+          iconColor: 'text-red-600',
           bgColor: 'bg-red-50 border-red-100',
         }
       default:
         return {
           color: 'bg-gray-100 text-gray-700 border-gray-200',
           icon: AlertCircle,
-          iconColor: 'text-gray-400',
+          iconColor: 'text-gray-500',
           bgColor: 'bg-gray-50 border-gray-100',
         }
     }
@@ -169,7 +169,7 @@ export function AmbassadorOnboardingClient({
                   {/* Step Number */}
                   <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
                     p.status === 'APPROVED'
-                      ? 'bg-green-500 text-white'
+                      ? 'bg-green-700 text-white'
                       : 'bg-gray-200 text-gray-600'
                   }`}>
                     {p.status === 'APPROVED' ? (
@@ -189,7 +189,7 @@ export function AmbassadorOnboardingClient({
                             {p.task.label}
                           </h3>
                           {p.task.isRequired && (
-                            <span className="text-xs text-red-500">*Required</span>
+                            <span className="text-xs text-red-700">*Required</span>
                           )}
                         </div>
                         {p.task.description && (
@@ -214,7 +214,7 @@ export function AmbassadorOnboardingClient({
                     {taskLink && p.status !== 'APPROVED' && (
                       <Link
                         href={taskLink}
-                        className="inline-flex items-center gap-1 mt-3 text-sm font-medium text-amber-600 hover:text-amber-700"
+                        className="inline-flex items-center gap-1 mt-3 text-sm font-medium text-amber-700 hover:text-amber-800"
                       >
                         {p.status === 'NOT_STARTED' ? 'Start' : 'Continue'}
                         <ArrowRight className="w-4 h-4" />

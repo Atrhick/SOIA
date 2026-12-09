@@ -26,8 +26,8 @@ export function FeatureDisabled({
     <div className="flex items-center justify-center h-[60vh]">
       <div className="text-center">
         <Icon className="h-12 w-12 text-gray-300 mx-auto mb-4" aria-hidden="true" />
-        <h2 className="text-xl font-semibold text-gray-900">{title}</h2>
-        <p className="text-gray-500 mt-2">{message}</p>
+        <h1 className="text-xl font-semibold text-gray-900">{title}</h1>
+        <p className="text-gray-600 mt-2">{message}</p>
       </div>
     </div>
   )

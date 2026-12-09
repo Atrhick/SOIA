@@ -248,7 +248,7 @@ export function SurveysAdminClient({ surveys, stats }: SurveysAdminClientProps) 
                   {survey.status === 'DRAFT' && (
                     <button
                       onClick={() => handleStatusChange(survey.id, 'PUBLISHED')}
-                      className="p-2 text-gray-400 hover:text-green-600"
+                      className="p-2 text-gray-500 hover:text-green-600"
                       title="Publish"
                     >
                       <Play className="h-4 w-4" />
@@ -257,7 +257,7 @@ export function SurveysAdminClient({ surveys, stats }: SurveysAdminClientProps) 
                   {survey.status === 'PUBLISHED' && (
                     <button
                       onClick={() => handleStatusChange(survey.id, 'CLOSED')}
-                      className="p-2 text-gray-400 hover:text-yellow-600"
+                      className="p-2 text-gray-500 hover:text-yellow-600"
                       title="Close"
                     >
                       <Pause className="h-4 w-4" />
@@ -266,7 +266,7 @@ export function SurveysAdminClient({ surveys, stats }: SurveysAdminClientProps) 
                   {(survey.status === 'CLOSED' || survey.status === 'DRAFT') && (
                     <button
                       onClick={() => handleStatusChange(survey.id, 'ARCHIVED')}
-                      className="p-2 text-gray-400 hover:text-red-600"
+                      className="p-2 text-gray-500 hover:text-red-600"
                       title="Archive"
                     >
                       <Archive className="h-4 w-4" />
@@ -274,7 +274,7 @@ export function SurveysAdminClient({ surveys, stats }: SurveysAdminClientProps) 
                   )}
                   <Link
                     href={`/admin/surveys/${survey.id}`}
-                    className="p-2 text-gray-400 hover:text-blue-600"
+                    className="p-2 text-gray-500 hover:text-blue-600"
                     title="Edit Questions"
                   >
                     <Eye className="h-4 w-4" />
@@ -282,7 +282,7 @@ export function SurveysAdminClient({ surveys, stats }: SurveysAdminClientProps) 
                   {survey.submissionCount > 0 && (
                     <Link
                       href={`/admin/surveys/${survey.id}/results`}
-                      className="p-2 text-gray-400 hover:text-purple-600"
+                      className="p-2 text-gray-500 hover:text-purple-600"
                       title="View Results"
                     >
                       <BarChart3 className="h-4 w-4" />
@@ -290,7 +290,7 @@ export function SurveysAdminClient({ surveys, stats }: SurveysAdminClientProps) 
                   )}
                   <button
                     onClick={() => handleDelete(survey.id, survey.title)}
-                    className="p-2 text-gray-400 hover:text-red-600"
+                    className="p-2 text-gray-500 hover:text-red-600"
                     title="Delete"
                     disabled={isSubmitting}
                   >

@@ -13,6 +13,8 @@ import { newSupportCount } from '@/lib/support/server'
 import { unreadConversationCount } from '@/lib/messaging/notify-message'
 import { messagesPathFor } from '@/lib/messaging/notify-message-core'
 import { canViewRunningCosts } from '@/lib/running-costs/server'
+import { getEnabledFeaturesForRole } from '@/lib/actions/feature-config'
+import { ambassadorOnboardingDone } from '@/lib/onboarding/ambassador'
 
 export default async function DashboardLayout({
   children,
@@ -29,6 +31,19 @@ export default async function DashboardLayout({
   // Cast to the supported role types
   const role = session.user.role as 'ADMIN' | 'SUB_ADMIN' | 'COACH' | 'AMBASSADOR' | 'PARENT' | AssociateRole
   const isImpersonating = session.user.isImpersonating || false
+
+  // Sidebar: business tools that are on for this person (two small queries, started now so they run
+  // alongside the lookups below), and whether an ambassador still has onboarding to do.
+  const featuresPromise: Promise<string[] | undefined> =
+    role === 'ADMIN' || role === 'COACH' || role === 'AMBASSADOR'
+      ? getEnabledFeaturesForRole(role, session.user.id)
+      : Promise.resolve(undefined)
+  const onboardingOpenPromise: Promise<boolean> =
+    role === 'AMBASSADOR' && session.user.ambassadorId
+      ? ambassadorOnboardingDone(session.user.ambassadorId).then((done) => !done, () => true)
+      : Promise.resolve(false)
+  // Don't let an early failure surface as an unhandled rejection before it is awaited.
+  featuresPromise.catch(() => {})
 
   // Fetch the profile name based on role
   let profileName: string | null = null
@@ -56,7 +71,30 @@ export default async function DashboardLayout({
     if (ambassador) {
       profileName = `${ambassador.firstName} ${ambassador.lastName}`
     }
+  } else if (role === 'PARENT') {
+    // A parent has no profile of their own: their name is on their child's record (as on the parent home page).
+    const child = await prisma.ambassador.findFirst({
+      where: { parentUserId: session.user.id, OR: [{ parentFirstName: { not: null } }, { parentLastName: { not: null } }] },
+      select: { parentFirstName: true, parentLastName: true },
+    })
+    if (child) profileName = `${child.parentFirstName ?? ''} ${child.parentLastName ?? ''}`
+  } else if (role === 'ADMIN' || role === 'SUB_ADMIN') {
+    // Admins have no admin profile; use any profile the login also has (coach, ambassador, associate), then the
+    // name they host discovery calls under.
+    const u = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        coachProfile: { select: { firstName: true, lastName: true } },
+        ambassadorProfile: { select: { firstName: true, lastName: true } },
+        associateProfile: { select: { firstName: true, lastName: true } },
+        discoveryHost: { select: { displayName: true } },
+      },
+    })
+    const p = u?.coachProfile ?? u?.ambassadorProfile ?? u?.associateProfile
+    profileName = p ? `${p.firstName} ${p.lastName}` : u?.discoveryHost?.displayName ?? null
   }
+  // A blank name (e.g. no first or last name saved) falls back to the email in the header.
+  profileName = profileName?.trim() || null
 
   // "Last active" on the admin person page: at most one write per user every 10 minutes, never while
   // an admin is viewing as them. Fire-and-forget so a slow or failed write never holds up the page.
@@ -93,10 +131,12 @@ export default async function DashboardLayout({
   // Admins have Running costs under System; anyone else sees it only when granted the feature.
   const showRunningCosts = role !== 'ADMIN' && (await canViewRunningCosts({ id: session.user.id, role }))
 
+  const [enabledFeatures, showOnboarding] = await Promise.all([featuresPromise.catch(() => undefined), onboardingOpenPromise])
+
   return (
     <MobileNavProvider>
     <div className="min-h-screen bg-gray-50">
-      <Sidebar role={role} showRunningCosts={showRunningCosts} badges={Object.keys(badges).length ? badges : undefined} />
+      <Sidebar role={role} showRunningCosts={showRunningCosts} enabledFeatures={enabledFeatures} showOnboarding={showOnboarding} badges={Object.keys(badges).length ? badges : undefined} />
       <Header user={{
         email: viewingEmail ?? session.user.email,
         role: session.user.role,

@@ -58,7 +58,7 @@ export function OnboardingJourney({ steps, completedCount, totalCount, className
                 className="flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-amber-50 border border-amber-200 rounded-full"
                 aria-label={`Next step: ${nextStep.title}`}
               >
-                <span className="text-xs font-medium text-amber-600 uppercase tracking-wide">Next</span>
+                <span className="text-xs font-medium text-amber-700 uppercase tracking-wide">Next</span>
                 <span className="text-xs sm:text-sm font-semibold text-amber-800 truncate max-w-[120px] sm:max-w-none">{nextStep.title}</span>
               </div>
             )}
@@ -99,29 +99,100 @@ export function OnboardingJourney({ steps, completedCount, totalCount, className
         </div>
       </div>
 
-      {/* Stepper Section - Horizontal on desktop, scrollable on mobile */}
-      <div className="px-4 sm:px-6 py-6 sm:py-8 overflow-x-auto">
-        <nav aria-label="Progress steps">
-          <ol className="relative flex justify-between min-w-[600px] sm:min-w-0">
-            {/* Connecting Line - Background */}
-            <div
-              className="absolute top-7 left-0 right-0 h-1 bg-gray-200 rounded-full pointer-events-none"
-              style={{
-                left: `${100 / (steps.length * 2)}%`,
-                right: `${100 / (steps.length * 2)}%`
-              }}
-              aria-hidden="true"
-            />
+      {/* Phones (below md): a vertical list, the current step opened up. Nothing scrolls sideways. */}
+      <nav aria-label="Progress steps" className="md:hidden px-4 py-4">
+        <ol>
+          {steps.map((step, index) => {
+            const StepIcon = step.icon
+            const isCompleted = step.status === 'completed'
+            const isCurrent = step.status === 'current'
+            const isLast = index === steps.length - 1
+            return (
+              <li key={step.id} className="relative flex gap-3" aria-current={isCurrent ? 'step' : undefined}>
+                {/* Line down to the next step */}
+                {!isLast && (
+                  <span
+                    className={`absolute left-5 top-10 bottom-0 w-0.5 -translate-x-1/2 ${isCompleted ? 'bg-green-400' : 'bg-gray-200'}`}
+                    aria-hidden="true"
+                  />
+                )}
+                <span
+                  className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                    isCompleted
+                      ? 'bg-green-700 text-white'
+                      : isCurrent
+                        ? 'bg-amber-700 text-white ring-4 ring-amber-100'
+                        : 'border-2 border-gray-300 bg-white text-gray-600'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {isCompleted ? (
+                    <Check className="h-5 w-5 stroke-[3]" />
+                  ) : isCurrent ? (
+                    <StepIcon className="h-5 w-5" />
+                  ) : (
+                    <span className="text-sm font-bold">{index + 1}</span>
+                  )}
+                </span>
+                <div className={`min-w-0 flex-1 ${isLast ? '' : 'pb-5'} ${isCurrent ? '' : 'pt-2'}`}>
+                  {isCurrent ? (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                      <p className="text-xs font-bold uppercase tracking-wide text-amber-800">You are here</p>
+                      <h3 className="mt-0.5 text-[15px] font-semibold leading-snug text-gray-900">
+                        <span className="sr-only">Step {index + 1}, current step: </span>
+                        {step.title}
+                      </h3>
+                      <p className="mt-1 text-sm text-gray-700">{step.description}</p>
+                      {step.link && (
+                        <Link
+                          href={step.link}
+                          className="mt-3 inline-flex min-h-[44px] items-center rounded-lg bg-amber-700 px-4 text-sm font-semibold text-white hover:bg-amber-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
+                        >
+                          Continue →
+                        </Link>
+                      )}
+                    </div>
+                  ) : (
+                    <h3 className={`text-sm font-semibold leading-snug ${isCompleted ? 'text-green-800' : 'text-gray-700'}`}>
+                      <span className="sr-only">Step {index + 1}, {isCompleted ? 'completed' : 'not started yet'}: </span>
+                      {step.title}
+                      <span className={`ml-2 text-xs font-medium ${isCompleted ? 'text-green-700' : 'text-gray-500'}`} aria-hidden="true">
+                        {isCompleted ? 'Done' : 'Not started'}
+                      </span>
+                    </h3>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      </nav>
 
-            {/* Connecting Line - Progress */}
-            <div
-              className="absolute top-7 h-1 bg-gradient-to-r from-green-400 to-green-500 rounded-full transition-all duration-500 pointer-events-none"
-              style={{
-                left: `${100 / (steps.length * 2)}%`,
-                width: `${Math.max(0, ((steps.filter(s => s.status === 'completed').length) / (steps.length - 1)) * (100 - 100/steps.length))}%`
-              }}
-              aria-hidden="true"
-            />
+      {/* md and up: the horizontal stepper */}
+      <div className="hidden md:block px-6 py-8 overflow-x-auto">
+        <nav aria-label="Progress steps">
+          <ol className="relative flex justify-between min-w-[640px]">
+            {/* Connecting lines (only when there is more than one step) */}
+            {steps.length > 1 && (
+              <>
+                <div
+                  className="absolute top-7 h-1 bg-gray-200 rounded-full pointer-events-none"
+                  style={{
+                    left: `${100 / (steps.length * 2)}%`,
+                    right: `${100 / (steps.length * 2)}%`
+                  }}
+                  aria-hidden="true"
+                />
+                <div
+                  className="absolute top-7 h-1 bg-gradient-to-r from-green-400 to-green-500 rounded-full transition-all duration-500 pointer-events-none"
+                  style={{
+                    left: `${100 / (steps.length * 2)}%`,
+                    width: `${Math.min(1, steps.filter(s => s.status === 'completed').length / (steps.length - 1)) * (100 - 100 / steps.length)}%`
+                  }}
+                  aria-hidden="true"
+                />
+              </>
+            )}
 
             {/* Steps */}
             {steps.map((step, index) => {
@@ -133,7 +204,7 @@ export function OnboardingJourney({ steps, completedCount, totalCount, className
               return (
                 <li
                   key={step.id}
-                  className="relative flex flex-col items-center"
+                  className="relative flex flex-col items-center px-2"
                   style={{ width: `${100 / steps.length}%` }}
                   aria-current={isCurrent ? 'step' : undefined}
                 >
@@ -161,14 +232,14 @@ export function OnboardingJourney({ steps, completedCount, totalCount, className
                           ? 'bg-gradient-to-br from-green-400 to-green-600 text-white shadow-lg shadow-green-200'
                           : isCurrent
                             ? 'bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-lg shadow-amber-200'
-                            : 'bg-gray-100 text-gray-400 border-2 border-gray-200'
+                            : 'bg-gray-100 text-gray-500 border-2 border-gray-200'
                       }`}
                       aria-hidden="true"
                     >
                       {isCompleted ? (
                         <Check className="w-7 h-7 stroke-[3]" />
                       ) : (
-                        <StepIcon className={`w-6 h-6 ${isCurrent ? '' : 'opacity-60'}`} />
+                        <StepIcon className="w-6 h-6" />
                       )}
                     </div>
 
@@ -185,7 +256,7 @@ export function OnboardingJourney({ steps, completedCount, totalCount, className
                     {/* Step Number Badge for Pending */}
                     {isPending && (
                       <div
-                        className="absolute -top-1 -right-1 w-6 h-6 bg-gray-300 rounded-full flex items-center justify-center border-2 border-white text-xs font-bold text-gray-600"
+                        className="absolute -top-1 -right-1 w-6 h-6 bg-gray-300 rounded-full flex items-center justify-center border-2 border-white text-xs font-bold text-gray-700"
                         aria-hidden="true"
                       >
                         {index + 1}
@@ -193,13 +264,13 @@ export function OnboardingJourney({ steps, completedCount, totalCount, className
                     )}
                   </div>
 
-                  {/* Step Title */}
-                  <h3 className={`mt-4 text-xs sm:text-sm font-semibold text-center leading-tight ${
+                  {/* Step Title (colours pass 4.5:1 on white: green-700, amber-700, gray-600) */}
+                  <h3 className={`mt-4 text-sm font-semibold text-center leading-tight break-words ${
                     isCompleted
                       ? 'text-green-700'
                       : isCurrent
                         ? 'text-amber-700'
-                        : 'text-gray-400'
+                        : 'text-gray-600'
                   }`}>
                     <span className="sr-only">
                       Step {index + 1}: {isCompleted ? 'Completed - ' : isCurrent ? 'Current step - ' : 'Pending - '}
@@ -207,18 +278,16 @@ export function OnboardingJourney({ steps, completedCount, totalCount, className
                     {step.title}
                   </h3>
 
-                  {/* Step Description */}
-                  <p className={`mt-1.5 text-[10px] sm:text-xs text-center leading-relaxed max-w-[100px] sm:max-w-[140px] ${
-                    isPending ? 'text-gray-300' : 'text-gray-500'
-                  }`}>
+                  {/* Step Description (gray-500 at least, never the pale gray-300) */}
+                  <p className="mt-1.5 text-xs text-center leading-relaxed max-w-[140px] text-gray-500">
                     {step.description}
                   </p>
 
                   {/* "You are here" Marker */}
                   {isCurrent && (
-                    <div className="mt-3 sm:mt-4 flex flex-col items-center animate-bounce" aria-hidden="true">
-                      <div className="w-0 h-0 border-l-[6px] sm:border-l-[8px] border-r-[6px] sm:border-r-[8px] border-b-[8px] sm:border-b-[10px] border-l-transparent border-r-transparent border-b-amber-500" />
-                      <span className="mt-1 px-2 sm:px-3 py-0.5 sm:py-1 bg-gradient-to-r from-amber-500 to-amber-600 text-white text-[10px] sm:text-xs font-bold rounded-full shadow-md whitespace-nowrap">
+                    <div className="mt-4 flex flex-col items-center animate-bounce" aria-hidden="true">
+                      <div className="w-0 h-0 border-l-[8px] border-r-[8px] border-b-[10px] border-l-transparent border-r-transparent border-b-amber-700" />
+                      <span className="mt-1 px-3 py-1 bg-amber-700 text-white text-xs font-bold rounded-full shadow-md whitespace-nowrap">
                         You are here
                       </span>
                     </div>
@@ -228,7 +297,7 @@ export function OnboardingJourney({ steps, completedCount, totalCount, className
                   {isCurrent && step.link && (
                     <Link
                       href={step.link}
-                      className="mt-2 sm:mt-3 px-3 sm:px-4 py-1 sm:py-1.5 bg-amber-100 text-amber-700 text-[10px] sm:text-xs font-medium rounded-full hover:bg-amber-200 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
+                      className="mt-3 px-4 py-1.5 bg-amber-100 text-amber-800 text-xs font-medium rounded-full hover:bg-amber-200 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2"
                     >
                       Continue →
                     </Link>
@@ -322,7 +391,7 @@ export function OnboardingJourneyCompact({ steps, completedCount, totalCount }: 
       {/* Current Step Info */}
       {nextStep && (
         <div className="p-3 bg-amber-50 rounded-lg border border-amber-100">
-          <p className="text-xs text-amber-600 font-medium uppercase tracking-wide">
+          <p className="text-xs text-amber-700 font-medium uppercase tracking-wide">
             {currentStep ? 'Current Step' : 'Next Step'}
           </p>
           <p className="text-sm font-semibold text-amber-800 mt-1">{nextStep.title}</p>
@@ -404,11 +473,11 @@ export function ProspectJourney({ preOnboardingSteps, onboardingSteps, coachProf
           <div
             className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 ${
               isRejectedStep
-                ? 'bg-red-500 text-white ring-4 ring-red-200'
+                ? 'bg-red-600 text-white ring-4 ring-red-200'
                 : isCompleted
-                  ? 'bg-green-500 text-white'
+                  ? 'bg-green-700 text-white'
                   : isCurrent
-                    ? 'bg-amber-500 text-white ring-4 ring-amber-200'
+                    ? 'bg-amber-700 text-white ring-4 ring-amber-200'
                     : 'bg-gray-200 text-gray-400'
             }`}
           >
@@ -422,7 +491,7 @@ export function ProspectJourney({ preOnboardingSteps, onboardingSteps, coachProf
           </div>
           {/* Step Label */}
           <span className={`mt-2 text-[10px] sm:text-xs font-medium text-center max-w-[60px] sm:max-w-[80px] leading-tight ${
-            isRejectedStep ? 'text-red-700' : isCompleted ? 'text-green-700' : isCurrent ? 'text-amber-700' : 'text-gray-400'
+            isRejectedStep ? 'text-red-700' : isCompleted ? 'text-green-700' : isCurrent ? 'text-amber-700' : 'text-gray-500'
           }`}>
             {step.shortTitle || step.title}
           </span>
@@ -500,7 +569,7 @@ export function ProspectJourney({ preOnboardingSteps, onboardingSteps, coachProf
             <div className="flex items-center gap-2 mb-3">
               <div className="h-1 w-4 bg-blue-500 rounded-full" />
               <span className="text-xs font-semibold text-blue-700 uppercase tracking-wide">Pre-Onboarding</span>
-              <span className="text-[10px] text-gray-400">
+              <span className="text-[10px] text-gray-500">
                 ({preOnboardingCompleted}/{preOnboardingTotal})
               </span>
             </div>
@@ -515,7 +584,7 @@ export function ProspectJourney({ preOnboardingSteps, onboardingSteps, coachProf
           <div className="flex flex-col items-center justify-center py-8">
             <div className="w-px h-8 bg-gray-300" />
             <div className="w-8 h-8 rounded-full bg-gray-100 border-2 border-gray-300 flex items-center justify-center">
-              <span className="text-gray-400 text-lg">→</span>
+              <span className="text-gray-500 text-lg">→</span>
             </div>
             <div className="w-px h-8 bg-gray-300" />
           </div>
@@ -525,7 +594,7 @@ export function ProspectJourney({ preOnboardingSteps, onboardingSteps, coachProf
             <div className="flex items-center gap-2 mb-3">
               <div className="h-1 w-4 bg-green-500 rounded-full" />
               <span className="text-xs font-semibold text-green-700 uppercase tracking-wide">Onboarding</span>
-              <span className="text-[10px] text-gray-400">
+              <span className="text-[10px] text-gray-500">
                 ({onboardingCompleted}/{onboardingTotal})
               </span>
             </div>
@@ -552,7 +621,7 @@ export function ProspectJourney({ preOnboardingSteps, onboardingSteps, coachProf
             style={{ width: `${(onboardingCompleted / totalCount) * 100}%` }}
           />
         </div>
-        <div className="flex justify-between mt-2 text-[10px] text-gray-400">
+        <div className="flex justify-between mt-2 text-[10px] text-gray-500">
           <span>Pre-Onboarding: {preOnboardingCompleted}/{preOnboardingTotal}</span>
           <span>Onboarding: {onboardingCompleted}/{onboardingTotal}</span>
         </div>

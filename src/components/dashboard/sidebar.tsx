@@ -56,6 +56,7 @@ import { BellRing,
 } from 'lucide-react'
 import { ASSOCIATE_LABELS, isAssociateRole, type AssociateRole } from '@/lib/roles'
 import { useMobileNav } from '@/components/dashboard/mobile-nav'
+import type { FeatureName } from '@/lib/feature-names'
 
 interface SidebarProps {
   role: 'ADMIN' | 'SUB_ADMIN' | 'COACH' | 'AMBASSADOR' | 'PARENT' | AssociateRole
@@ -63,6 +64,13 @@ interface SidebarProps {
   badges?: Record<string, number>
   /** Non-admins granted the RUNNING_COSTS feature get an extra "Organization" section. */
   showRunningCosts?: boolean
+  /**
+   * Business tools on for this person (from the layout, one lookup per page). Links tagged with a
+   * feature that is not in the list are hidden. Left out = show every link.
+   */
+  enabledFeatures?: string[]
+  /** Ambassadors: show the Onboarding link only while their onboarding is not finished. */
+  showOnboarding?: boolean
 }
 
 const runningCostsSection: NavSection = {
@@ -75,6 +83,8 @@ interface NavItem {
   href: string
   label: string
   icon: LucideIcon
+  /** Hidden when this business tool is off for the person (role default or their own override). */
+  feature?: FeatureName
 }
 
 interface NavSection {
@@ -109,8 +119,8 @@ const ambassadorNavSections: NavSection[] = [
     title: 'Learning',
     icon: GraduationCap,
     items: [
-      { href: '/ambassador/learning', label: 'Courses', icon: GraduationCap },
-      { href: '/ambassador/knowledge-base', label: 'Knowledge Base', icon: BookOpen },
+      { href: '/ambassador/learning', label: 'Learning', icon: GraduationCap },
+      { href: '/ambassador/knowledge-base', label: 'Knowledge Base', icon: BookOpen, feature: 'KNOWLEDGE_BASE' },
       { href: '/ambassador/portfolio', label: 'My portfolio', icon: Briefcase },
     ],
   },
@@ -119,20 +129,19 @@ const ambassadorNavSections: NavSection[] = [
     icon: Lightbulb,
     items: [
       { href: '/ambassador/business-idea', label: 'Business Idea', icon: Lightbulb },
-      // Shown to every ambassador like the coach entry; the page itself says
-      // when Program Pages is not enabled for them.
-      { href: '/ambassador/programs', label: 'Program Pages', icon: Megaphone },
+      // Hidden when Program Pages is off for them, like the other business tools (the page also checks).
+      { href: '/ambassador/programs', label: 'Program Pages', icon: Megaphone, feature: 'PROGRAM_PAGES' },
     ],
   },
   {
     title: 'Tools',
     icon: Settings,
     items: [
-      { href: '/ambassador/tasks', label: 'My tasks', icon: ListChecks },
-      { href: '/ambassador/time', label: 'Time Clock', icon: Clock },
-      { href: '/ambassador/schedule', label: 'Schedule', icon: Calendar },
-      { href: '/ambassador/collaboration/channels', label: 'Channels', icon: Hash },
-      { href: '/ambassador/collaboration/messages', label: 'Messages', icon: Mail },
+      { href: '/ambassador/tasks', label: 'My tasks', icon: ListChecks, feature: 'PROJECT_MANAGEMENT' },
+      { href: '/ambassador/time', label: 'Time', icon: Clock, feature: 'TIME_CLOCK' },
+      { href: '/ambassador/schedule', label: 'Schedule', icon: Calendar, feature: 'SCHEDULING' },
+      { href: '/ambassador/collaboration/channels', label: 'Channels', icon: Hash, feature: 'COLLABORATION' },
+      { href: '/ambassador/collaboration/messages', label: 'Messages', icon: Mail, feature: 'COLLABORATION' },
     ],
   },
   {
@@ -174,9 +183,9 @@ const coachNavSections: NavSection[] = [
     title: 'Business',
     icon: TrendingUp,
     items: [
-      { href: '/coach/crm', label: 'CRM', icon: UserCheck },
+      { href: '/coach/crm', label: 'CRM', icon: UserCheck, feature: 'CRM' },
       { href: '/coach/business-excellence', label: 'Business Excellence', icon: Briefcase },
-      { href: '/coach/programs', label: 'Program Pages', icon: Megaphone },
+      { href: '/coach/programs', label: 'Program Pages', icon: Megaphone, feature: 'PROGRAM_PAGES' },
       { href: '/coach/income-goals', label: 'Income & Goals', icon: DollarSign },
     ],
   },
@@ -186,16 +195,16 @@ const coachNavSections: NavSection[] = [
     items: [
       { href: '/coach/learning', label: 'Learning', icon: GraduationCap },
       { href: '/coach/learning/team', label: "Ambassadors' learning", icon: Users },
-      { href: '/coach/knowledge-base', label: 'Knowledge Base', icon: BookOpen },
+      { href: '/coach/knowledge-base', label: 'Knowledge Base', icon: BookOpen, feature: 'KNOWLEDGE_BASE' },
     ],
   },
   {
     title: 'Communication',
     icon: MessageSquare,
     items: [
-      { href: '/coach/collaboration/channels', label: 'Channels', icon: Hash },
-      { href: '/coach/collaboration/messages', label: 'Direct Messages', icon: Mail },
-      { href: '/coach/collaboration/files', label: 'Files', icon: FileText },
+      { href: '/coach/collaboration/channels', label: 'Channels', icon: Hash, feature: 'COLLABORATION' },
+      { href: '/coach/collaboration/messages', label: 'Messages', icon: Mail, feature: 'COLLABORATION' },
+      { href: '/coach/collaboration/files', label: 'Files', icon: FileText, feature: 'COLLABORATION' },
       { href: '/coach/support', label: 'Get help', icon: LifeBuoy },
     ],
   },
@@ -203,9 +212,10 @@ const coachNavSections: NavSection[] = [
     title: 'Tools',
     icon: Settings,
     items: [
-      { href: '/coach/tasks', label: 'My tasks', icon: ListChecks },
-      { href: '/coach/time', label: 'Time', icon: Clock },
-      { href: '/coach/schedule', label: 'Schedule', icon: Calendar },
+      { href: '/coach/tasks', label: 'My tasks', icon: ListChecks, feature: 'PROJECT_MANAGEMENT' },
+      { href: '/coach/time', label: 'Time', icon: Clock, feature: 'TIME_CLOCK' },
+      // No Schedule or Projects links: both pages are empty shells (/coach/projects forwards to
+      // My tasks). The routes still work for old links.
       { href: '/coach/events', label: 'Events', icon: Calendar },
       { href: '/coach/sponsorship', label: 'Sponsorship', icon: HandCoins },
       { href: '/coach/resource-center', label: 'Resource Center', icon: Building2 },
@@ -280,7 +290,7 @@ const adminNavSections: NavSection[] = [
     items: [
       { href: '/admin/onboarding', label: 'Onboarding Config', icon: CheckSquare },
       { href: '/admin/ambassador-onboarding', label: 'Amb. Onboarding', icon: ClipboardList },
-      { href: '/admin/lms', label: 'Courses', icon: GraduationCap },
+      { href: '/admin/lms', label: 'Learning', icon: GraduationCap },
       { href: '/admin/business-ideas', label: 'Business Ideas', icon: Lightbulb },
     ],
   },
@@ -289,7 +299,7 @@ const adminNavSections: NavSection[] = [
     icon: BookOpen,
     items: [
       { href: '/admin/knowledge-base', label: 'Knowledge Base', icon: BookOpen },
-      { href: '/admin/programs', label: 'Program Pages', icon: Megaphone },
+      { href: '/admin/programs', label: 'Programs', icon: Megaphone },
       { href: '/admin/program-pages', label: 'Program page queue', icon: ListChecks },
       { href: '/admin/resource-centers', label: 'Resource Centers', icon: Building2 },
     ],
@@ -311,7 +321,7 @@ const adminNavSections: NavSection[] = [
       { href: '/admin/support', label: 'Support inbox', icon: Inbox },
       { href: '/admin/notifications', label: 'Send a notification', icon: BellRing },
       { href: '/admin/collaboration/channels', label: 'Channels', icon: Hash },
-      { href: '/admin/collaboration/messages', label: 'Direct Messages', icon: Mail },
+      { href: '/admin/collaboration/messages', label: 'Messages', icon: Mail },
       { href: '/admin/collaboration/files', label: 'Files', icon: FileText },
     ],
   },
@@ -322,7 +332,7 @@ const adminNavSections: NavSection[] = [
       { href: '/admin/features', label: 'Feature Config', icon: Settings2 },
       { href: '/admin/time', label: 'Timesheets', icon: Clock },
       { href: '/admin/tasks', label: 'Tasks', icon: ListChecks },
-      { href: '/admin/my-tasks', label: 'My tasks', icon: ListChecks },
+      { href: '/admin/my-tasks', label: 'My tasks', icon: ListChecks, feature: 'PROJECT_MANAGEMENT' },
       { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
       { href: '/admin/running-costs', label: 'Running costs', icon: Wallet },
       { href: '/admin/audit-logs', label: 'Audit Logs', icon: FileText },
@@ -412,7 +422,7 @@ function NavSectionComponent({
                   <Icon className="h-4 w-4" />
                   <span className="flex-1">{item.label}</span>
                   {!!badges?.[item.href] && (
-                    <span className="rounded-full bg-sky-600 px-2 text-xs font-semibold text-white" aria-label={`${badges[item.href]} new`}>{badges[item.href]}</span>
+                    <span className="rounded-full bg-sky-700 px-2 text-xs font-semibold text-white" aria-label={`${badges[item.href]} new`}>{badges[item.href]}</span>
                   )}
                 </Link>
               </li>
@@ -434,7 +444,7 @@ function findActiveSectionIndex(sections: NavSection[], pathname: string, basePa
   return index >= 0 ? index : null
 }
 
-export function Sidebar({ role, badges, showRunningCosts = false }: SidebarProps) {
+export function Sidebar({ role, badges, showRunningCosts = false, enabledFeatures, showOnboarding = true }: SidebarProps) {
   const pathname = usePathname()
   const mobileNav = useMobileNav()
 
@@ -483,10 +493,15 @@ export function Sidebar({ role, badges, showRunningCosts = false }: SidebarProps
 
   const baseSections = getSections()
   // Memoised: the effect below depends on this list, so a new array each render must not retrigger it.
-  const sections = useMemo(
-    () => (showRunningCosts && role !== 'ADMIN' ? [...baseSections, runningCostsSection] : baseSections),
-    [baseSections, showRunningCosts, role],
-  )
+  const featureKey = enabledFeatures?.join(',')
+  const sections = useMemo(() => {
+    const withCosts = showRunningCosts && role !== 'ADMIN' ? [...baseSections, runningCostsSection] : baseSections
+    if (featureKey === undefined) return withCosts
+    const on = new Set(featureKey ? featureKey.split(',') : [])
+    return withCosts
+      .map((section) => ({ ...section, items: section.items.filter((item) => !item.feature || on.has(item.feature)) }))
+      .filter((section) => section.items.length > 0)
+  }, [baseSections, showRunningCosts, role, featureKey])
 
   // Accordion state: track which section index is open (null = none)
   const [openSectionIndex, setOpenSectionIndex] = useState<number | null>(() =>
@@ -546,7 +561,8 @@ export function Sidebar({ role, badges, showRunningCosts = false }: SidebarProps
         Dashboard
       </Link>
 
-      {/* Onboarding for Ambassador */}
+      {/* Onboarding for Ambassador, while it is not finished */}
+      {showOnboarding && (
       <Link
         href="/ambassador/onboarding"
         prefetch={true}
@@ -561,6 +577,7 @@ export function Sidebar({ role, badges, showRunningCosts = false }: SidebarProps
         <ClipboardList className="h-4 w-4" />
         Onboarding
       </Link>
+      )}
 
       {/* Collapsible sections */}
       {sections.map((section, index) => (
@@ -596,7 +613,7 @@ export function Sidebar({ role, badges, showRunningCosts = false }: SidebarProps
             >
               <Icon className="h-4 w-4" />
               <span className="flex-1">{item.label}</span>
-              {!!badges?.[item.href] && <span className="rounded-full bg-sky-600 px-2 text-xs font-semibold text-white" aria-label={`${badges[item.href]} new`}>{badges[item.href]}</span>}
+              {!!badges?.[item.href] && <span className="rounded-full bg-sky-700 px-2 text-xs font-semibold text-white" aria-label={`${badges[item.href]} new`}>{badges[item.href]}</span>}
             </Link>
           </li>
         )
@@ -709,7 +726,7 @@ export function Sidebar({ role, badges, showRunningCosts = false }: SidebarProps
 
         {/* Footer */}
         <div className="border-t border-gray-100 p-4">
-          <p className="text-xs text-gray-400 text-center">
+          <p className="text-xs text-gray-600 text-center">
             NowTRANSFORMED Back Office
           </p>
         </div>

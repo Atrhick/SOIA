@@ -15,7 +15,7 @@ export default async function AdminFeaturesPage() {
   if (result.error || !result.configs) {
     return (
       <div className="p-6">
-        <p className="text-red-500">Error loading feature configurations</p>
+        <p className="text-red-600">Error loading feature configurations</p>
       </div>
     )
   }

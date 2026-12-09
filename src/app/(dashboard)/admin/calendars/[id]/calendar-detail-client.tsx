@@ -1058,7 +1058,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
           )}
           <button
             onClick={() => setShowAddEventModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800"
           >
             <Plus className="h-4 w-4" />
             Add Event
@@ -1191,7 +1191,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                     <div
                       className={`text-sm mb-1 ${
                         isToday
-                          ? 'w-7 h-7 bg-primary-600 text-white rounded-full flex items-center justify-center'
+                          ? 'w-7 h-7 bg-primary-700 text-white rounded-full flex items-center justify-center'
                           : isCurrentMonth
                           ? 'text-gray-900'
                           : 'text-gray-400'
@@ -1237,7 +1237,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                             setCurrentDate(new Date(date))
                             setViewMode('day')
                           }}
-                          className="text-xs text-primary-600 hover:text-primary-800 px-2 font-medium hover:underline"
+                          className="text-xs text-primary-700 hover:text-primary-800 px-2 font-medium hover:underline"
                         >
                           +{totalItems - 3} more
                         </button>
@@ -1266,7 +1266,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                     className={`py-3 text-center border-r last:border-r-0 ${isToday ? 'bg-primary-50' : ''}`}
                   >
                     <div className="text-sm font-medium text-gray-500">{day}</div>
-                    <div className={`text-lg ${isToday ? 'text-primary-600 font-bold' : 'text-gray-900'}`}>
+                    <div className={`text-lg ${isToday ? 'text-primary-700 font-bold' : 'text-gray-900'}`}>
                       {weekStart.getDate()}
                     </div>
                   </div>
@@ -1306,7 +1306,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                       >
                         <div className="font-medium">{new Date(event.startTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}</div>
                         <div className="truncate">{event.booking ? event.booking.bookerName : event.title}</div>
-                        {event.booking && <div className="text-green-600 text-[10px] mt-0.5">Booked</div>}
+                        {event.booking && <div className="text-green-700 text-[10px] mt-0.5">Booked</div>}
                       </button>
                     ))}
 
@@ -1363,7 +1363,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                           </button>
                           <button
                             onClick={() => handleDeleteSlotClick(slot)}
-                            className="p-2 text-red-500 hover:bg-red-50 rounded"
+                            className="p-2 text-red-600 hover:bg-red-50 rounded"
                             title="Delete slot"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -1555,7 +1555,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                       ))}
                     </div>
                   ) : (
-                    <div className="text-xs text-gray-400">No slots</div>
+                    <div className="text-xs text-gray-500">No slots</div>
                   )}
                 </div>
               )
@@ -1568,7 +1568,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
       {calendar.type === 'BOOKING' && (
         <div className="bg-white rounded-lg border border-gray-200 p-6">
           <div className="flex items-center gap-2 mb-4">
-            <Video className="h-5 w-5 text-primary-600" />
+            <Video className="h-5 w-5 text-primary-700" />
             <h3 className="text-lg font-semibold text-gray-900">Meeting Link</h3>
           </div>
           <p className="text-sm text-gray-600 mb-4">
@@ -1585,7 +1585,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
             <button
               onClick={handleSaveMeetingLink}
               disabled={isSavingMeetingLink}
-              className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 text-sm font-medium flex items-center gap-2"
+              className="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 disabled:opacity-50 text-sm font-medium flex items-center gap-2"
             >
               {isSavingMeetingLink ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1602,7 +1602,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
       {calendar.type === 'BOOKING' && calendar.isPublicBookable && (
         <div className="bg-white rounded-lg border border-gray-200 p-6">
           <div className="flex items-center gap-2 mb-4">
-            <CalendarDays className="h-5 w-5 text-primary-600" />
+            <CalendarDays className="h-5 w-5 text-primary-700" />
             <h3 className="text-lg font-semibold text-gray-900">Booking Window</h3>
           </div>
           <p className="text-sm text-gray-600 mb-4">
@@ -1624,7 +1624,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
             <button
               onClick={handleSaveBookingWindow}
               disabled={isSavingBookingWindow}
-              className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 text-sm font-medium flex items-center gap-2"
+              className="px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 disabled:opacity-50 text-sm font-medium flex items-center gap-2"
             >
               {isSavingBookingWindow ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1680,7 +1680,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                           isDisabled
                             ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
                             : isSelected
-                              ? 'bg-primary-600 text-white'
+                              ? 'bg-primary-700 text-white'
                               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                         }`}
                       >
@@ -1696,21 +1696,21 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                       const weekdays = [1, 2, 3, 4, 5]
                       setNewSlot({ ...newSlot, selectedDays: weekdays, excludeWeekends: true })
                     }}
-                    className="text-xs text-primary-600 hover:text-primary-700"
+                    className="text-xs text-primary-700 hover:text-primary-800"
                   >
                     Select Weekdays
                   </button>
-                  <span className="text-gray-300">|</span>
+                  <span className="text-gray-500">|</span>
                   <button
                     type="button"
                     onClick={() => {
                       setNewSlot({ ...newSlot, selectedDays: [0, 1, 2, 3, 4, 5, 6], excludeWeekends: false })
                     }}
-                    className="text-xs text-primary-600 hover:text-primary-700"
+                    className="text-xs text-primary-700 hover:text-primary-800"
                   >
                     Select All
                   </button>
-                  <span className="text-gray-300">|</span>
+                  <span className="text-gray-500">|</span>
                   <button
                     type="button"
                     onClick={() => setNewSlot({ ...newSlot, selectedDays: [] })}
@@ -1738,7 +1738,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                         : newSlot.selectedDays,
                     })
                   }}
-                  className="h-4 w-4 text-primary-600 rounded border-gray-300 focus:ring-primary-500"
+                  className="h-4 w-4 text-primary-700 rounded border-gray-300 focus:ring-primary-500"
                 />
                 <label htmlFor="excludeWeekends" className="text-sm text-gray-700">
                   Exclude weekends (Saturday & Sunday)
@@ -1816,7 +1816,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
+                  className="flex-1 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 disabled:opacity-50"
                 >
                   {isSubmitting ? 'Adding...' : 'Add Slot'}
                 </button>
@@ -1925,7 +1925,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50"
+                  className="flex-1 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 disabled:opacity-50"
                 >
                   {isSubmitting ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -1969,7 +1969,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                       name="deleteOption"
                       checked={!deleteAllMatching}
                       onChange={() => setDeleteAllMatching(false)}
-                      className="h-4 w-4 text-primary-600 border-gray-300 focus:ring-primary-500"
+                      className="h-4 w-4 text-primary-700 border-gray-300 focus:ring-primary-500"
                     />
                     <span className="text-sm text-gray-700">Delete only this occurrence</span>
                   </label>
@@ -2124,7 +2124,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                             isSelected
                               ? isExcluded
                                 ? 'bg-red-600 text-white'
-                                : 'bg-primary-600 text-white'
+                                : 'bg-primary-700 text-white'
                               : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
                           }`}
                         >
@@ -2200,7 +2200,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                             const dates = newEvent.selectedDates.filter((_, i) => i !== idx)
                             setNewEvent({ ...newEvent, selectedDates: dates })
                           }}
-                          className="p-2 text-red-500 hover:bg-red-50 rounded"
+                          className="p-2 text-red-600 hover:bg-red-50 rounded"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -2228,7 +2228,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                         name="repeatEnd"
                         checked={newEvent.repeatEndType === 'never'}
                         onChange={() => setNewEvent({ ...newEvent, repeatEndType: 'never' })}
-                        className="h-4 w-4 text-primary-600"
+                        className="h-4 w-4 text-primary-700"
                       />
                       <span className="text-sm text-gray-700">Never</span>
                     </label>
@@ -2238,7 +2238,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                         name="repeatEnd"
                         checked={newEvent.repeatEndType === 'on'}
                         onChange={() => setNewEvent({ ...newEvent, repeatEndType: 'on' })}
-                        className="h-4 w-4 text-primary-600"
+                        className="h-4 w-4 text-primary-700"
                       />
                       <span className="text-sm text-gray-700">On</span>
                       <input
@@ -2255,7 +2255,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                         name="repeatEnd"
                         checked={newEvent.repeatEndType === 'after'}
                         onChange={() => setNewEvent({ ...newEvent, repeatEndType: 'after' })}
-                        className="h-4 w-4 text-primary-600"
+                        className="h-4 w-4 text-primary-700"
                       />
                       <span className="text-sm text-gray-700">After</span>
                       <input
@@ -2292,7 +2292,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                         type="checkbox"
                         checked={newEvent.excludeWeekends}
                         onChange={(e) => setNewEvent({ ...newEvent, excludeWeekends: e.target.checked })}
-                        className="h-4 w-4 text-orange-600 rounded"
+                        className="h-4 w-4 text-orange-700 rounded"
                       />
                       <div className="flex-1">
                         <div className="text-sm font-medium text-gray-900">Skip weekends</div>
@@ -2324,7 +2324,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                             disabled={isWeekendExcluded}
                             className={`h-10 w-10 rounded-full text-sm font-medium transition-colors ${
                               isExcluded || isWeekendExcluded
-                                ? 'bg-orange-600 text-white'
+                                ? 'bg-orange-700 text-white'
                                 : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
                             } ${isWeekendExcluded ? 'opacity-60 cursor-not-allowed' : ''}`}
                           >
@@ -2376,7 +2376,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                                 const dates = newEvent.excludedDates.filter((_, i) => i !== idx)
                                 setNewEvent({ ...newEvent, excludedDates: dates })
                               }}
-                              className="p-1.5 text-red-500 hover:bg-red-50 rounded"
+                              className="p-1.5 text-red-600 hover:bg-red-50 rounded"
                             >
                               <X className="h-4 w-4" />
                             </button>
@@ -2388,7 +2388,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                     <button
                       type="button"
                       onClick={() => setNewEvent({ ...newEvent, excludedDates: [...newEvent.excludedDates, ''] })}
-                      className="w-full px-3 py-2 border border-dashed border-orange-300 text-orange-600 rounded-lg hover:bg-orange-50 text-sm font-medium"
+                      className="w-full px-3 py-2 border border-dashed border-orange-300 text-orange-700 rounded-lg hover:bg-orange-50 text-sm font-medium"
                     >
                       + Add Date to Exclude
                     </button>
@@ -2454,7 +2454,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                   id="isOnline"
                   checked={newEvent.isOnline}
                   onChange={(e) => setNewEvent({ ...newEvent, isOnline: e.target.checked })}
-                  className="h-4 w-4 text-primary-600 rounded"
+                  className="h-4 w-4 text-primary-700 rounded"
                 />
                 <label htmlFor="isOnline" className="text-sm text-gray-700">Online meeting</label>
               </div>
@@ -2485,7 +2485,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+                  className="flex-1 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800"
                 >
                   Continue
                 </button>
@@ -2555,7 +2555,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                   </div>
                   <div>
                     <div className="text-sm font-medium text-gray-500 mb-1">Time Zone</div>
-                    <div className="text-sm font-semibold text-primary-600">
+                    <div className="text-sm font-semibold text-primary-700">
                       {TIMEZONES.find((tz) => tz.value === newEvent.timezone)?.label}
                     </div>
                   </div>
@@ -2670,7 +2670,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                 <button
                   onClick={handleConfirmAddEvent}
                   disabled={isSubmitting || datesToCreate.length === 0}
-                  className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="flex-1 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <>
@@ -2712,7 +2712,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                 </div>
                 <div className="flex items-center gap-3">
                   <Mail className="h-5 w-5 text-gray-400" />
-                  <a href={`mailto:${selectedBooking.bookerEmail}`} className="text-primary-600 hover:underline">
+                  <a href={`mailto:${selectedBooking.bookerEmail}`} className="text-primary-700 hover:underline">
                     {selectedBooking.bookerEmail}
                   </a>
                 </div>
@@ -2768,7 +2768,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                   <>
                     <button
                       onClick={() => handleUpdateBookingStatus(selectedBooking.id, 'CONFIRMED')}
-                      className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+                      className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800"
                     >
                       <Check className="h-4 w-4" />
                       Confirm
@@ -2858,7 +2858,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                     hour12: true,
                   })}
                 </div>
-                <div className="text-sm font-medium text-primary-600 ml-6 mt-1">
+                <div className="text-sm font-medium text-primary-700 ml-6 mt-1">
                   {TIMEZONES.find((tz) => tz.value === selectedEvent.timezone)?.label || selectedEvent.timezone}
                 </div>
               </div>
@@ -2911,7 +2911,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                     {selectedEvent.booking.prospectId && (
                       <Link
                         href={`/admin/prospects/${selectedEvent.booking.prospectId}`}
-                        className="inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-700 mt-1"
+                        className="inline-flex items-center gap-1 text-sm text-primary-700 hover:text-primary-800 mt-1"
                       >
                         View Prospect Profile
                       </Link>
@@ -2938,7 +2938,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
 
                 <button
                   onClick={() => handleEditEventClick(selectedEvent)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800"
                 >
                   <Settings className="h-4 w-4" />
                   Edit Event
@@ -3175,7 +3175,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                   id="editIsOnline"
                   checked={editEventData.isOnline}
                   onChange={(e) => setEditEventData({ ...editEventData, isOnline: e.target.checked })}
-                  className="h-4 w-4 text-primary-600 rounded"
+                  className="h-4 w-4 text-primary-700 rounded"
                 />
                 <label htmlFor="editIsOnline" className="text-sm text-gray-700">Online meeting</label>
               </div>
@@ -3205,7 +3205,7 @@ export function CalendarDetailClient({ calendar, bookings: initialBookings, even
                 <button
                   onClick={handleUpdateEvent}
                   disabled={isSubmitting}
-                  className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <>

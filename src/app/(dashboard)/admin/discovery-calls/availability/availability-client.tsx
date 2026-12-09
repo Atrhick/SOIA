@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, Copy, Globe2, LayoutTemplate, Loader2, Plus, X } from 'lucide-react'
 import { saveAvailability } from '@/lib/actions/discovery-admin'
+import { confirmWaitingEmails } from '@/components/get-involved/confirm-waiting-emails'
 import { zoneLabel, zoneOffset } from '@/lib/get-involved/time-zones'
 import {
   DAY_END, DAY_NAMES, MIN_BLOCK, WEEKDAYS, WEEK_ORDER, copyDay, nextBlock, preset, sameWindows, timeLabel, weeklySlots, windowErrors, type Win,
@@ -78,6 +79,8 @@ export function AvailabilityClient({ hostUserId, hostName, timezone, windows, sh
   async function save(then?: string) {
     if (errorCount) { setMsg({ ok: false, text: `Fix the ${errorCount === 1 ? 'time marked' : `${errorCount} times marked`} in red, then save.` }); setLeaveTo(null); return }
     setBusy(true); setMsg(null)
+    // New times can email people waiting for one: say how many and ask first (no question when nobody waits).
+    if (!(await confirmWaitingEmails({ hostUserId, windowCount: list.length }))) { setBusy(false); setLeaveTo(null); return }
     const r = await saveAvailability(hostUserId, list)
     setBusy(false)
     if ('error' in r) { setMsg({ ok: false, text: r.error ?? 'Could not save.' }); setLeaveTo(null); return }

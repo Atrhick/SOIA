@@ -1,12 +1,12 @@
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
-import { getDirectMessages } from '@/lib/actions/collaboration'
+import { getDirectMessages, getUsersForDM } from '@/lib/actions/collaboration'
 import { MessagesAmbassadorClient } from '../../ambassador/collaboration/messages/messages-ambassador-client'
 
 /**
  * A parent's conversations: only the ones they were added to (an adult talking privately with their under-18
- * child adds them automatically). getDirectMessages lists by membership, and parents have no directory of
- * people to start new conversations with.
+ * child adds them automatically). getDirectMessages lists by membership. New conversations: only their own
+ * child's coach and the admin team (getUsersForDM, enforced again in getOrCreateDirectMessage).
  */
 export default async function ParentMessagesPage() {
   const session = await auth()
@@ -15,18 +15,18 @@ export default async function ParentMessagesPage() {
     redirect('/login')
   }
 
-  const dmResult = await getDirectMessages()
+  const [dmResult, usersResult] = await Promise.all([getDirectMessages(), getUsersForDM()])
   const directMessages = (dmResult.directMessages || []).map(dm => ({
     ...dm,
     participants: dm.participants.filter((p): p is NonNullable<typeof p> => p !== null),
   }))
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-gray-600">
-        These are the conversations you have been added to as a parent. You can read everything here and reply at any time.
-      </p>
-      <MessagesAmbassadorClient directMessages={directMessages} availableUsers={[]} userId={session.user.id} />
-    </div>
+    <MessagesAmbassadorClient
+      directMessages={directMessages}
+      availableUsers={usersResult.users || []}
+      userId={session.user.id}
+      intro="These are the conversations you have been added to as a parent. You can read everything here and reply at any time. You can also start a conversation with your child's coach or the admin team."
+    />
   )
 }

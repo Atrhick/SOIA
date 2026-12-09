@@ -413,7 +413,7 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
             <div className="p-3 rounded-lg bg-gray-50">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm font-medium text-gray-700">Website Content</span>
-                <span className="text-sm font-semibold text-primary-600">{websiteItems}/9 items</span>
+                <span className="text-sm font-semibold text-primary-700">{websiteItems}/9 items</span>
               </div>
               <Progress value={(websiteItems / 9) * 100} />
             </div>
@@ -446,7 +446,7 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
                   >
                     <div className="flex items-center gap-3">
                       <div className="h-10 w-10 rounded-lg bg-primary-50 flex items-center justify-center">
-                        <Calendar className="h-5 w-5 text-primary-600" />
+                        <Calendar className="h-5 w-5 text-primary-700" />
                       </div>
                       <div>
                         <p className="font-medium text-gray-900">{event.name}</p>
@@ -454,7 +454,7 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-semibold text-primary-600">
+                      <p className="text-sm font-semibold text-primary-700">
                         {new Date(event.startDate).toLocaleDateString('en-US', {
                           month: 'short',
                           day: 'numeric',

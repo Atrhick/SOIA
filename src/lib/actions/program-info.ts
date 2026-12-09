@@ -912,7 +912,7 @@ export async function getTeamPageDetail(programId: string): Promise<ActionResult
   const ctx = await requireAdmin()
   if (!ctx.ok) return fail(ctx.error)
   if (!Id.safeParse(programId).success) return fail('Page not found')
-  const detail = await pageDetail(programId)
+  const detail = await pageDetail(programId, new Date(), { ownerHistory: true })
   if (!detail) return fail('Page not found')
   return { ok: true, detail }
 }

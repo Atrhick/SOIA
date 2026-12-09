@@ -107,7 +107,7 @@ export function ProgramLeadsCard({
           <h2 className="text-lg font-semibold text-gray-900">Program Leads</h2>
         </div>
         {contactsHref && (
-          <a href={contactsHref} className="text-sm text-primary-600 hover:underline">
+          <a href={contactsHref} className="text-sm text-primary-700 hover:underline">
             Work these in Contacts &rarr;
           </a>
         )}
@@ -159,7 +159,7 @@ export function ProgramLeadsCard({
                       <span className="block text-xs text-green-700">form completed</span>
                     )}
                     {!lead.qualifiedAt && (
-                      <span className="block text-xs text-amber-600">
+                      <span className="block text-xs text-amber-700">
                         {lead.interestedAt ? 'interested - form not completed' : 'has not clicked interested yet'}
                       </span>
                     )}
@@ -182,7 +182,7 @@ export function ProgramLeadsCard({
                   <td className="py-3 text-right whitespace-nowrap">
                     <button
                       onClick={() => copyJoiningLink(lead)}
-                      className="text-primary-600 hover:underline text-sm mr-3"
+                      className="text-primary-700 hover:underline text-sm mr-3"
                       title="Copy this person's joining link so you can resend it"
                     >
                       {copiedId === lead.id ? 'Copied' : 'Copy link'}
@@ -190,7 +190,7 @@ export function ProgramLeadsCard({
                     {lead.answers.length > 0 && (
                       <button
                         onClick={() => setExpanded(expanded === lead.id ? null : lead.id)}
-                        className="text-primary-600 hover:underline text-sm"
+                        className="text-primary-700 hover:underline text-sm"
                       >
                         {expanded === lead.id ? 'Hide' : 'Answers'}
                       </button>

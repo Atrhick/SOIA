@@ -103,8 +103,8 @@ function Answers({ detail, role, readOnly, sectionId }: Props) {
               <span>{done} of {INFO_SECTIONS.length} sections done</span>
               <span className="font-medium text-gray-600 lg:hidden">About 10 min in all</span>
             </div>
-            <div role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={INFO_SECTIONS.length} aria-label="Sections done" className="mt-2 h-2 overflow-hidden rounded-full bg-violet-100">
-              <div className="h-full bg-violet-700" style={{ width: `${(done / INFO_SECTIONS.length) * 100}%` }} />
+            <div role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={INFO_SECTIONS.length} aria-label="Sections done" className="mt-2 h-2 overflow-hidden rounded-full bg-primary-100">
+              <div className="h-full bg-primary-700" style={{ width: `${(done / INFO_SECTIONS.length) * 100}%` }} />
             </div>
             <nav aria-label="Sections" className="mt-3">
               <ul className="m-0 list-none p-0">
@@ -118,9 +118,9 @@ function Answers({ detail, role, readOnly, sectionId }: Props) {
                       <Link
                         href={coachSectionPath(role, detail.id, s.id)}
                         aria-current={onSection && s.id === active ? 'step' : undefined}
-                        className={`flex min-h-[64px] items-center gap-3.5 rounded-xl px-1 py-3 text-gray-900 no-underline lg:min-h-[48px] lg:px-2.5 lg:py-2 ${ui.ring} ${current ? 'bg-violet-50 px-2.5 lg:font-bold' : ''} ${onSection && s.id === active ? 'lg:bg-violet-50' : 'lg:bg-transparent lg:font-normal'}`}
+                        className={`flex min-h-[64px] items-center gap-3.5 rounded-xl px-1 py-3 text-gray-900 no-underline lg:min-h-[48px] lg:px-2.5 lg:py-2 ${ui.ring} ${current ? 'bg-primary-50 px-2.5 lg:font-bold' : ''} ${onSection && s.id === active ? 'lg:bg-primary-50' : 'lg:bg-transparent lg:font-normal'}`}
                       >
-                        <span aria-hidden className={`flex h-8 w-8 flex-none items-center justify-center rounded-full text-sm font-bold lg:hidden ${s.done ? 'bg-green-700 text-white' : current ? 'border-2 border-violet-700 bg-white text-violet-800' : 'bg-gray-100 text-gray-700'}`}>
+                        <span aria-hidden className={`flex h-8 w-8 flex-none items-center justify-center rounded-full text-sm font-bold lg:hidden ${s.done ? 'bg-green-700 text-white' : current ? 'border-2 border-primary-700 bg-white text-primary-800' : 'bg-gray-100 text-gray-700'}`}>
                           {s.done ? <CheckIcon /> : s.number}
                         </span>
                         <span className="min-w-0 flex-1 lg:flex lg:items-center lg:justify-between lg:gap-2">
@@ -147,9 +147,9 @@ function Answers({ detail, role, readOnly, sectionId }: Props) {
             </div>
           )}
 
-          <div className="flex items-start gap-2.5 rounded-xl bg-violet-50 p-3.5 lg:border lg:border-gray-200 lg:bg-gray-50">
-            <Mic className="mt-0.5 h-5 w-5 flex-none text-violet-800" aria-hidden />
-            <p className="m-0 text-sm leading-relaxed text-violet-950 lg:text-gray-700">
+          <div className="flex items-start gap-2.5 rounded-xl bg-primary-50 p-3.5 lg:border lg:border-gray-200 lg:bg-gray-50">
+            <Mic className="mt-0.5 h-5 w-5 flex-none text-primary-800" aria-hidden />
+            <p className="m-0 text-sm leading-relaxed text-primary-950 lg:text-gray-700">
               <b>Rather talk than type?</b>{' '}
               <span className="lg:hidden">Tap the microphone on your keyboard and say your answer. We tidy up the wording.</span>
               <span className="hidden lg:inline">Windows: press the Windows key and H. Mac: press Fn twice. Then speak your answer.</span>
@@ -161,7 +161,7 @@ function Answers({ detail, role, readOnly, sectionId }: Props) {
         <section aria-labelledby="sec-h" className={`${onSection ? 'flex' : 'hidden lg:flex'} min-w-0 flex-1 flex-col gap-4`}>
           <div className={`${ui.card} flex flex-col gap-6 p-[18px] lg:gap-6 lg:px-[30px] lg:py-[26px]`}>
             <div>
-              <p className="m-0 text-sm font-semibold text-violet-800">
+              <p className="m-0 text-sm font-semibold text-primary-800">
                 <span className="lg:hidden">{detail.pageName} · </span>Section {section.number} of {INFO_SECTIONS.length}
               </p>
               <h2 id="sec-h" className="m-0 mt-0.5 text-2xl font-extrabold leading-tight">{section.title}</h2>

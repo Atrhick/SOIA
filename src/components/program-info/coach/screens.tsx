@@ -156,7 +156,7 @@ export async function SentRoute({ role, id }: { role: OwnerRole; id: string }) {
         <h2 id="next-h" className="m-0 text-[17px] font-bold">What happens next</h2>
         <ol className="m-0 flex list-none flex-col gap-[18px] p-0">
           <Step n={1} state="done" title="You send your answers" text={<>Done, <LocalDate iso={detail.answersSentAt} /></>} />
-          <Step n={2} state={written ? 'done' : 'now'} title="We write your page" text={q ? <>We have a question for you. <Link href={coachPagePath(role, detail.id, `/question/${q.id}`)} className="font-semibold text-violet-800 underline">Answer the question</Link></> : "If anything is missing, we'll ask you here."} />
+          <Step n={2} state={written ? 'done' : 'now'} title="We write your page" text={q ? <>We have a question for you. <Link href={coachPagePath(role, detail.id, `/question/${q.id}`)} className="font-semibold text-primary-800 underline">Answer the question</Link></> : "If anything is missing, we'll ask you here."} />
           <Step n={3} state={s === 'DONE' ? 'done' : s === 'READY_TO_CHECK' ? 'now' : 'later'} title="You check it" text="The page, the welcome email new sign-ups get, and your invitation line." />
           <Step n={4} state={s === 'DONE' && detail.isLive ? 'done' : 'later'} title="It goes live" text="You get the link to share." />
         </ol>
@@ -410,7 +410,7 @@ export async function LiveRoute({ role, id }: { role: OwnerRole; id: string }) {
                 <ShieldCheck className="mt-0.5 h-[18px] w-[18px] flex-none text-green-700" aria-hidden />
                 <p className="m-0 text-sm leading-relaxed text-gray-700">
                   {detail.lastApproved.approvedOnBehalf ? 'The team put this page live on ' : 'You approved this page on '}<LocalDate iso={detail.lastApproved.approvedAt} format="dayTime" />{' '}
-                  <Link href={versionHref()} className="flex min-h-[44px] items-center font-semibold text-violet-800 underline">See what you approved</Link>
+                  <Link href={versionHref()} className="flex min-h-[44px] items-center font-semibold text-primary-800 underline">See what you approved</Link>
                 </p>
               </div>
             )}
@@ -465,7 +465,7 @@ export async function LiveRoute({ role, id }: { role: OwnerRole; id: string }) {
                 <Link key={o.id} href={o.nextAction ? coachPagePath(role, o.id, o.nextAction.hrefSuffix) : o.isLive ? coachPagePath(role, o.id, '/live') : coachPagePath(role, o.id)}
                   className={`flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 border-t border-gray-100 py-2 text-[15px] text-gray-900 no-underline first-of-type:border-t-0 lg:text-sm ${ui.ring}`}>
                   <span>{groupName(o.audienceLabel, o.programName)}</span>
-                  <span className={`font-semibold ${o.coachTone === 'waiting' ? 'text-amber-800' : o.coachTone === 'live' ? 'text-green-800' : 'text-violet-800'}`}>
+                  <span className={`font-semibold ${o.coachTone === 'waiting' ? 'text-amber-800' : o.coachTone === 'live' ? 'text-green-800' : 'text-primary-800'}`}>
                     {o.coachStatusLabel}{o.nextAction ? '' : ' · nothing to do'}
                   </span>
                 </Link>

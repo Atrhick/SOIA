@@ -107,9 +107,11 @@ export function AuditLogsClient({ data }: AuditLogsClientProps) {
         <div className="flex flex-col md:flex-row gap-4">
           {/* Search */}
           <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" aria-hidden="true" />
+            <label htmlFor="audit-search" className="sr-only">Search logs</label>
             <input
-              type="text"
+              id="audit-search"
+              type="search"
               placeholder="Search logs..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -119,8 +121,10 @@ export function AuditLogsClient({ data }: AuditLogsClientProps) {
 
           {/* Action Filter */}
           <div className="relative">
-            <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" aria-hidden="true" />
+            <label htmlFor="audit-action" className="sr-only">Filter by action</label>
             <select
+              id="audit-action"
               value={filterAction}
               onChange={(e) => setFilterAction(e.target.value)}
               className="pl-10 pr-8 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent appearance-none bg-white"
@@ -134,8 +138,10 @@ export function AuditLogsClient({ data }: AuditLogsClientProps) {
 
           {/* Entity Type Filter */}
           <div className="relative">
-            <FileText className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <FileText className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" aria-hidden="true" />
+            <label htmlFor="audit-entity" className="sr-only">Filter by record type</label>
             <select
+              id="audit-entity"
               value={filterEntityType}
               onChange={(e) => setFilterEntityType(e.target.value)}
               className="pl-10 pr-8 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent appearance-none bg-white"
@@ -269,14 +275,16 @@ export function AuditLogsClient({ data }: AuditLogsClientProps) {
                     disabled={data.currentPage === 1}
                     className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <ChevronLeft className="h-5 w-5" />
+                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                    <span className="sr-only">Previous page</span>
                   </button>
                   <button
                     onClick={() => handlePageChange(data.currentPage + 1)}
                     disabled={data.currentPage === data.totalPages}
                     className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <ChevronRight className="h-5 w-5" />
+                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                    <span className="sr-only">Next page</span>
                   </button>
                 </nav>
               </div>

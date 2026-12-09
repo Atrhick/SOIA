@@ -89,7 +89,7 @@ export default async function AmbassadorsPage({
           <CardContent className="py-4">
             <div className="flex items-center gap-4">
               <div className="p-3 bg-primary-100 rounded-lg">
-                <Users className="h-6 w-6 text-primary-600" />
+                <Users className="h-6 w-6 text-primary-700" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{stats.total}</p>
@@ -183,7 +183,7 @@ export default async function AmbassadorsPage({
                       <Badge variant={statusVariants[ambassador.status]}>
                         {ambassador.status}
                       </Badge>
-                      <p className="text-xs text-gray-400 mt-1">
+                      <p className="text-xs text-gray-500 mt-1">
                         {ambassador.assessmentStatus.replace('_', ' ')}
                       </p>
                     </div>

@@ -346,10 +346,10 @@ export function ChannelsClient({
                               {post.authorName || 'Unknown'}
                             </span>
                             <span className="text-xs text-gray-500">{formatDate(post.createdAt)}</span>
-                            {post.isEdited && <span className="text-xs text-gray-400">(edited)</span>}
+                            {post.isEdited && <span className="text-xs text-gray-500">(edited)</span>}
                           </div>
                           {post.isPinned && (
-                            <div className="flex items-center gap-1 text-yellow-600 text-xs mt-1">
+                            <div className="flex items-center gap-1 text-yellow-700 text-xs mt-1">
                               <Pin className="h-3 w-3" />
                               Pinned
                             </div>
@@ -382,7 +382,7 @@ export function ChannelsClient({
                                 {reply.authorName || 'Unknown'}
                               </span>
                               <span className="text-xs text-gray-500">{formatDate(reply.createdAt)}</span>
-                              {reply.isEdited && <span className="text-xs text-gray-400">(edited)</span>}
+                              {reply.isEdited && <span className="text-xs text-gray-500">(edited)</span>}
                             </div>
                             <p className="text-sm ml-8">{renderMentions(reply.content)}</p>
                           </div>

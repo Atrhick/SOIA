@@ -281,7 +281,7 @@ export function LMSAnalyticsClient({
                         )}
                       </p>
                       <p className="text-xs text-gray-500 mt-1">{activity.courseTitle}</p>
-                      <p className="text-xs text-gray-400 mt-1">
+                      <p className="text-xs text-gray-500 mt-1">
                         {formatTime(activity.timestamp)}
                       </p>
                     </div>

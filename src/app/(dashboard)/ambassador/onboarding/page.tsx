@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { loadAmbassadorOnboarding } from '@/lib/onboarding/ambassador'
 import { AmbassadorOnboardingClient } from './onboarding-client'
 
 export default async function AmbassadorOnboardingPage() {
@@ -12,46 +13,40 @@ export default async function AmbassadorOnboardingPage() {
 
   const ambassador = await prisma.ambassador.findUnique({
     where: { userId: session.user.id },
-    include: {
-      onboardingProgress: {
-        include: { task: true },
-        orderBy: { task: { sortOrder: 'asc' } },
-      },
-    },
+    select: { id: true },
   })
 
   if (!ambassador) {
     redirect('/login')
   }
 
-  // Serialize data for client component
-  const serializedProgress = ambassador.onboardingProgress.map(p => ({
-    id: p.id,
-    status: p.status,
-    notes: p.notes,
-    completedAt: p.completedAt?.toISOString() || null,
+  // Every step in the onboarding config, like the coach checklist and the admin count;
+  // a step with no progress row yet is "Not started".
+  const { steps, counts } = await loadAmbassadorOnboarding(ambassador.id)
+
+  const serializedProgress = steps.map(({ task, row, status }) => ({
+    id: row?.id ?? task.id,
+    status,
+    notes: row?.notes ?? null,
+    completedAt: row?.completedAt?.toISOString() || null,
     task: {
-      id: p.task.id,
-      label: p.task.label,
-      description: p.task.description,
-      type: p.task.type,
-      isRequired: p.task.isRequired,
-      sortOrder: p.task.sortOrder,
+      id: task.id,
+      label: task.label,
+      description: task.description,
+      type: task.type,
+      isRequired: task.isRequired,
+      sortOrder: task.sortOrder,
     },
   }))
 
-  const requiredTasks = ambassador.onboardingProgress.filter(p => p.task.isRequired)
-  const completedTasks = requiredTasks.filter(p => p.status === 'APPROVED')
-  const progressPercentage = requiredTasks.length > 0
-    ? Math.round((completedTasks.length / requiredTasks.length) * 100)
-    : 0
+  const progressPercentage = counts.required > 0 ? Math.round((counts.approved / counts.required) * 100) : 0
 
   return (
     <AmbassadorOnboardingClient
       progress={serializedProgress}
       progressPercentage={progressPercentage}
-      completedCount={completedTasks.length}
-      requiredCount={requiredTasks.length}
+      completedCount={counts.approved}
+      requiredCount={counts.required}
     />
   )
 }

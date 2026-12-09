@@ -212,11 +212,11 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
               </div>
               <div className="bg-white rounded-lg border p-4">
                 <p className="text-sm text-gray-600">Active</p>
-                <p className="text-2xl font-bold text-green-600">{stats.coaches.active}</p>
+                <p className="text-2xl font-bold text-green-700">{stats.coaches.active}</p>
               </div>
               <div className="bg-white rounded-lg border p-4">
                 <p className="text-sm text-gray-600">Pending</p>
-                <p className="text-2xl font-bold text-yellow-600">{stats.coaches.pending}</p>
+                <p className="text-2xl font-bold text-yellow-700">{stats.coaches.pending}</p>
               </div>
               <div className="bg-white rounded-lg border p-4">
                 <div className="flex items-center gap-2">
@@ -245,11 +245,11 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
               </div>
               <div className="bg-white rounded-lg border p-4">
                 <p className="text-sm text-gray-600">Approved</p>
-                <p className="text-2xl font-bold text-green-600">{stats.ambassadors.approved}</p>
+                <p className="text-2xl font-bold text-green-700">{stats.ambassadors.approved}</p>
               </div>
               <div className="bg-white rounded-lg border p-4">
                 <p className="text-sm text-gray-600">Pending</p>
-                <p className="text-2xl font-bold text-yellow-600">{stats.ambassadors.pending}</p>
+                <p className="text-2xl font-bold text-yellow-700">{stats.ambassadors.pending}</p>
               </div>
               <div className="bg-white rounded-lg border p-4">
                 <div className="flex items-center gap-2">
@@ -276,16 +276,16 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">Pending</span>
-                  <span className="font-medium text-yellow-600">{stats.sponsorships.pending}</span>
+                  <span className="font-medium text-yellow-700">{stats.sponsorships.pending}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">Approved</span>
-                  <span className="font-medium text-green-600">{stats.sponsorships.approved}</span>
+                  <span className="font-medium text-green-700">{stats.sponsorships.approved}</span>
                 </div>
                 <div className="pt-2 border-t">
                   <div className="flex justify-between">
                     <span className="text-gray-600">Total Approved</span>
-                    <span className="font-bold text-green-600">
+                    <span className="font-bold text-green-700">
                       {formatCurrency(stats.sponsorships.totalApprovedAmount)}
                     </span>
                   </div>
@@ -310,7 +310,7 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">Total RSVPs (Yes)</span>
-                  <span className="font-medium text-green-600">{stats.events.totalRSVPs}</span>
+                  <span className="font-medium text-green-700">{stats.events.totalRSVPs}</span>
                 </div>
               </div>
             </div>
@@ -332,7 +332,7 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">Passed</span>
-                  <span className="font-medium text-green-600">{stats.courses.passedAttempts}</span>
+                  <span className="font-medium text-green-700">{stats.courses.passedAttempts}</span>
                 </div>
                 <div className="pt-2 border-t">
                   <div className="flex justify-between">
@@ -358,7 +358,7 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">Pending Applications</span>
-                  <span className="font-medium text-yellow-600">{stats.resourceCenters.pendingApplications}</span>
+                  <span className="font-medium text-yellow-700">{stats.resourceCenters.pendingApplications}</span>
                 </div>
               </div>
             </div>
@@ -375,7 +375,7 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">Total Amount</span>
-                  <span className="font-bold text-green-600">{formatCurrency(stats.income.thisMonth)}</span>
+                  <span className="font-bold text-green-700">{formatCurrency(stats.income.thisMonth)}</span>
                 </div>
               </div>
             </div>
@@ -390,7 +390,7 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
             <h2 className="text-lg font-semibold">Coaches Report</h2>
             <button
               onClick={() => downloadCSV(reports.coaches, 'coaches_report')}
-              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+              className="flex items-center gap-2 px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800"
             >
               <Download className="h-4 w-4" />
               Export CSV
@@ -420,7 +420,7 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
                       <td className="px-4 py-3">{getStatusBadge(coach.status)}</td>
                       <td className="px-4 py-3 text-sm">{coach.ambassadorCount}</td>
                       <td className="px-4 py-3 text-sm">{coach.recruitedCount}</td>
-                      <td className="px-4 py-3 text-sm font-medium text-green-600">
+                      <td className="px-4 py-3 text-sm font-medium text-green-700">
                         {formatCurrency(coach.monthlyIncome)}
                       </td>
                       <td className="px-4 py-3 text-sm">{coach.coursesCompleted}</td>
@@ -443,7 +443,7 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
             <h2 className="text-lg font-semibold">Ambassadors Report</h2>
             <button
               onClick={() => downloadCSV(reports.ambassadors, 'ambassadors_report')}
-              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+              className="flex items-center gap-2 px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800"
             >
               <Download className="h-4 w-4" />
               Export CSV
@@ -488,7 +488,7 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
             <h2 className="text-lg font-semibold">Sponsorships Report</h2>
             <button
               onClick={() => downloadCSV(reports.sponsorships, 'sponsorships_report')}
-              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+              className="flex items-center gap-2 px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800"
             >
               <Download className="h-4 w-4" />
               Export CSV
@@ -514,7 +514,7 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
                       <td className="px-4 py-3 text-sm">{sponsorship.type.replace(/_/g, ' ')}</td>
                       <td className="px-4 py-3 font-medium">{sponsorship.coachName}</td>
                       <td className="px-4 py-3 text-sm">{formatCurrency(sponsorship.requestedAmount)}</td>
-                      <td className="px-4 py-3 text-sm font-medium text-green-600">
+                      <td className="px-4 py-3 text-sm font-medium text-green-700">
                         {sponsorship.approvedAmount ? formatCurrency(sponsorship.approvedAmount) : '-'}
                       </td>
                       <td className="px-4 py-3">{getStatusBadge(sponsorship.status)}</td>
@@ -537,7 +537,7 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
             <h2 className="text-lg font-semibold">Events Report</h2>
             <button
               onClick={() => downloadCSV(reports.events, 'events_report')}
-              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+              className="flex items-center gap-2 px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800"
             >
               <Download className="h-4 w-4" />
               Export CSV
@@ -564,8 +564,8 @@ export function AdminReportsClient({ stats, reports }: AdminReportsClientProps) 
                         {new Date(event.startDate).toLocaleDateString()}
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-600">{event.location || 'N/A'}</td>
-                      <td className="px-4 py-3 text-sm font-medium text-green-600">{event.yesCount}</td>
-                      <td className="px-4 py-3 text-sm text-yellow-600">{event.maybeCount}</td>
+                      <td className="px-4 py-3 text-sm font-medium text-green-700">{event.yesCount}</td>
+                      <td className="px-4 py-3 text-sm text-yellow-700">{event.maybeCount}</td>
                     </tr>
                   ))}
                 </tbody>

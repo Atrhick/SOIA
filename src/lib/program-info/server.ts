@@ -411,8 +411,57 @@ function answerTextOf(key: string | null, answer: unknown): string | null {
   return [main, note].filter(Boolean).join('. ') || null
 }
 
-/** Everything about one page, for the owner's screens and the team screen. Null when it does not exist. */
-export async function pageDetail(programId: string, now = new Date()): Promise<PageDetail | null> {
+/** Audit actions assignProgramOwner writes on the main program (group pages share its owner). */
+const OWNER_AUDIT_ACTIONS = ['ASSIGN_PROGRAM', 'UNASSIGN_PROGRAM']
+
+/**
+ * Owner changes as history events (kind OWNER_CHANGED, detail { from, to } as display names; null =
+ * nobody), from the audit rows assignProgramOwner writes. Team screen only.
+ */
+async function ownerChangeEvents(rootId: string): Promise<{ id: string; kind: string; actorId: string | null; detail: unknown; createdAt: Date }[]> {
+  const rows = await prisma.auditLog.findMany({
+    where: { entityType: 'CoachProgram', entityId: rootId, action: { in: OWNER_AUDIT_ACTIONS } },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+    select: { id: true, userId: true, details: true, createdAt: true },
+  })
+  type Cols = { coachId?: string | null; ambassadorId?: string | null }
+  const parsed = rows.map((r) => {
+    let d: Cols & { previous?: Cols } = {}
+    try {
+      d = r.details ? (JSON.parse(r.details) as typeof d) : {}
+    } catch {
+      d = {}
+    }
+    return { row: r, to: { coachId: d.coachId ?? null, ambassadorId: d.ambassadorId ?? null }, from: { coachId: d.previous?.coachId ?? null, ambassadorId: d.previous?.ambassadorId ?? null } }
+  })
+  const coachIds = Array.from(new Set(parsed.flatMap((p) => [p.to.coachId, p.from.coachId]).filter((x): x is string => Boolean(x))))
+  const ambIds = Array.from(new Set(parsed.flatMap((p) => [p.to.ambassadorId, p.from.ambassadorId]).filter((x): x is string => Boolean(x))))
+  const [coaches, ambassadors] = await Promise.all([
+    coachIds.length ? prisma.coachProfile.findMany({ where: { id: { in: coachIds } }, select: { id: true, firstName: true, lastName: true } }) : [],
+    ambIds.length ? prisma.ambassador.findMany({ where: { id: { in: ambIds } }, select: { id: true, firstName: true, lastName: true } }) : [],
+  ])
+  const coachName = new Map(coaches.map((c) => [c.id, `${c.firstName} ${c.lastName}`.trim()]))
+  const ambName = new Map(ambassadors.map((a) => [a.id, `${a.firstName} ${a.lastName}`.trim()]))
+  const nameOf = (c: { coachId: string | null; ambassadorId: string | null }): string | null => {
+    if (c.coachId) return `${coachName.get(c.coachId) ?? 'a coach who has since been removed'} (coach)`
+    if (c.ambassadorId) return `${ambName.get(c.ambassadorId) ?? 'an ambassador who has since been removed'} (ambassador)`
+    return null
+  }
+  return parsed.map(({ row, to, from }) => ({
+    id: `audit-${row.id}`,
+    kind: 'OWNER_CHANGED',
+    actorId: row.userId,
+    detail: { from: nameOf(from), to: nameOf(to) },
+    createdAt: row.createdAt,
+  }))
+}
+
+/**
+ * Everything about one page, for the owner's screens and the team screen. Null when it does not exist.
+ * `ownerHistory` adds owner changes (from the audit log) to the history; the team screen asks for it.
+ */
+export async function pageDetail(programId: string, now = new Date(), opts: { ownerHistory?: boolean } = {}): Promise<PageDetail | null> {
   const ctx = await loadPageWithRoot(programId)
   if (!ctx) return null
   const { page, root, owner } = ctx
@@ -420,7 +469,7 @@ export async function pageDetail(programId: string, now = new Date()): Promise<P
   const facts = stageFactsFrom(page, root, owner)
   const team = teamView(facts)
 
-  const [siblings, versions, questions, events, used] = await Promise.all([
+  const [siblings, versions, questions, pageEvents, used, ownerEvents] = await Promise.all([
     prisma.coachProgram.findMany({
       where: { OR: [{ id: root.id }, { parentProgramId: root.id }] },
       include: PAGE_INCLUDE,
@@ -430,7 +479,9 @@ export async function pageDetail(programId: string, now = new Date()): Promise<P
     prisma.programInfoQuestion.findMany({ where: { programId }, orderBy: { createdAt: 'desc' } }),
     prisma.programPageEvent.findMany({ where: { programId }, orderBy: { createdAt: 'desc' }, take: 200 }),
     seatsUsedThisMonth(programId, now),
+    opts.ownerHistory ? ownerChangeEvents(root.id) : Promise.resolve([]),
   ])
+  const events = [...pageEvents, ...ownerEvents].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
   const names = await namesForUsers([...questions.map((q) => q.askedById), ...events.map((e) => e.actorId)])
 
   const answers = mergeAnswers(page.infoAnswers, root.sharedAnswers)

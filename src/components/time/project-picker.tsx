@@ -156,7 +156,7 @@ function Option({
       )}
     >
       <span className="truncate">{label}</span>
-      {selected && <Check className="h-4 w-4 text-primary-600" />}
+      {selected && <Check className="h-4 w-4 text-primary-700" />}
     </button>
   )
 }

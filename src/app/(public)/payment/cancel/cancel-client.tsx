@@ -29,7 +29,7 @@ export function PaymentCancelClient() {
           </p>
           <a
             href="mailto:support@stageoneinaction.com"
-            className="inline-flex items-center gap-2 text-primary-600 hover:text-primary-700"
+            className="inline-flex items-center gap-2 text-primary-700 hover:text-primary-800"
           >
             <Mail className="w-4 h-4" />
             support@stageoneinaction.com
@@ -39,7 +39,7 @@ export function PaymentCancelClient() {
         {token && (
           <button
             onClick={() => router.push(`/acceptance/${token}`)}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium"
+            className="inline-flex items-center gap-2 px-6 py-3 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors font-medium"
           >
             <ArrowLeft className="w-5 h-5" />
             Return to Payment

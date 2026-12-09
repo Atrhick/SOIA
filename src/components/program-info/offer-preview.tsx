@@ -46,7 +46,7 @@ export async function OfferPreview({ offerPage, page: info }: { offerPage: unkno
   }
   const signup = await previewSignup(info)
   return (
-    <div className="relative overflow-hidden bg-white [transform:translateZ(0)]" aria-label="Preview of the page" role="region">
+    <div className="relative overflow-hidden bg-white [transform:translateZ(0)]" aria-label="Page preview" role="region">
       <fieldset disabled className="m-0 min-w-0 border-0 p-0" aria-label="Sign-up form (switched off in the preview)">
         <OfferLanding signup={{ ...signup, embedded: true }} page={page} business={info.companyName || 'NowTRANSFORMED'} more={[]} preview />
       </fieldset>

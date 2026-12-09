@@ -329,7 +329,7 @@ export function AssessmentClient({ survey, isPreview = false }: Props) {
       <div>
         <h3 className="text-lg font-medium text-gray-900 mb-2">
           {question.questionText}
-          {question.isRequired && <span className="text-red-500 ml-1">*</span>}
+          {question.isRequired && <span className="text-red-600 ml-1">*</span>}
         </h3>
       </div>
 
@@ -504,7 +504,7 @@ export function AssessmentClient({ survey, isPreview = false }: Props) {
                   referrerName: '',
                 })
               }}
-              className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+              className="px-6 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
             >
               Preview Again
             </button>
@@ -532,7 +532,7 @@ export function AssessmentClient({ survey, isPreview = false }: Props) {
             </p>
             <button
               onClick={() => router.push(`/book/orientation${prospectId ? `?prospectId=${prospectId}` : ''}`)}
-              className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors inline-flex items-center gap-2"
+              className="px-6 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors inline-flex items-center gap-2"
             >
               Schedule Orientation
               <ChevronRight className="w-4 h-4" />
@@ -591,7 +591,7 @@ export function AssessmentClient({ survey, isPreview = false }: Props) {
           </div>
           <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
             <div
-              className="h-full bg-primary-600 rounded-full transition-all duration-300 ease-out"
+              className="h-full bg-primary-700 rounded-full transition-all duration-300 ease-out"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -618,7 +618,7 @@ export function AssessmentClient({ survey, isPreview = false }: Props) {
                   return (
                     <div key={field.name}>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {field.label} {field.required && <span className="text-red-500">*</span>}
+                        {field.label} {field.required && <span className="text-red-600">*</span>}
                       </label>
                       <div className="relative">
                         <Icon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
@@ -654,7 +654,7 @@ export function AssessmentClient({ survey, isPreview = false }: Props) {
               return (
                 <div key={field.name}>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {field.label} {field.required && <span className="text-red-500">*</span>}
+                    {field.label} {field.required && <span className="text-red-600">*</span>}
                   </label>
                   <div className="relative">
                     <Icon className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
@@ -723,7 +723,7 @@ export function AssessmentClient({ survey, isPreview = false }: Props) {
             disabled={currentStep === 0}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
               currentStep === 0
-                ? 'text-gray-400 cursor-not-allowed'
+                ? 'text-gray-500 cursor-not-allowed'
                 : 'text-gray-700 hover:bg-gray-100'
             }`}
           >
@@ -735,7 +735,7 @@ export function AssessmentClient({ survey, isPreview = false }: Props) {
             type="button"
             onClick={handleNext}
             disabled={isSubmitting}
-            className="flex items-center gap-2 px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-2 px-6 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting ? (
               <>

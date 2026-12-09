@@ -87,7 +87,7 @@ export default function ProfilePage() {
       )}
 
       {success && (
-        <div className="p-4 bg-green-50 text-green-600 rounded-lg">{success}</div>
+        <div className="p-4 bg-green-50 text-green-700 rounded-lg">{success}</div>
       )}
 
       {/* Photo Upload */}

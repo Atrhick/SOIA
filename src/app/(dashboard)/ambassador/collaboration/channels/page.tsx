@@ -18,8 +18,8 @@ export default async function AmbassadorChannelsPage() {
       <div className="flex items-center justify-center h-[60vh]">
         <div className="text-center">
           <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-gray-900">Channels</h2>
-          <p className="text-gray-500 mt-2">This feature is not currently enabled.</p>
+          <h1 className="text-xl font-semibold text-gray-900">Channels</h1>
+          <p className="text-gray-600 mt-2">This feature is not currently enabled.</p>
         </div>
       </div>
     )

@@ -34,7 +34,7 @@ export function ApproveBox({ role, programId, versionId, readOnly }: { role: Own
     }
   }
   return (
-    <section aria-labelledby="ok-h" className="flex flex-col gap-2.5 rounded-2xl border-2 border-violet-700 bg-white p-[18px]">
+    <section aria-labelledby="ok-h" className="flex flex-col gap-2.5 rounded-2xl border-2 border-primary-700 bg-white p-[18px]">
       <h2 id="ok-h" className="m-0 text-lg font-extrabold">All 3 parts look right?</h2>
       <button type="button" className={`${ui.primary} w-full`} onClick={approve} disabled={busy || readOnly}>
         {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Looks good, put it live

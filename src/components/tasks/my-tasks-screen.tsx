@@ -247,7 +247,7 @@ export function MyTasksScreen({ data, basePath, section }: { data: MyTasks; base
       {extra === 'given' ? (
         <GivenList tasks={data.given} today={data.today} onOpen={(id) => panel.open(id)} />
       ) : empty ? (
-        <EmptyState basePath={basePath} locked={locked} />
+        <EmptyState basePath={basePath} locked={locked} canTime={data.canTime} />
       ) : (
         <>
           {waitingOnly && <p className="text-sm text-gray-600">Showing tasks in To do and Doing that are waiting on someone.</p>}
@@ -259,7 +259,11 @@ export function MyTasksScreen({ data, basePath, section }: { data: MyTasks; base
                 : tab === 'DONE'
                   ? `Nothing finished in the last ${DONE_RECENT_DAYS} days. Tick a task when you finish it and it moves here.`
                   : tab === 'DOING'
-                    ? 'Nothing in Doing. Start the timer on a task, or open it and pick Doing.'
+                    ? locked
+                      ? 'Nothing in Doing.'
+                      : data.canTime
+                        ? 'Nothing in Doing. Start the timer on a task, or open it and pick Doing.'
+                        : 'Nothing in Doing. Open a task and pick Doing.'
                     : tab === 'OPEN'
                       ? locked
                         ? 'Nothing open right now.'
@@ -628,7 +632,7 @@ function TaskRow({
   )
 }
 
-function EmptyState({ basePath, locked }: { basePath: string; locked: boolean }) {
+function EmptyState({ basePath, locked, canTime }: { basePath: string; locked: boolean; canTime: boolean }) {
   return (
     <div className="flex flex-col items-center rounded-xl border border-gray-200 bg-white px-6 py-10 text-center">
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-700" aria-hidden>
@@ -637,18 +641,25 @@ function EmptyState({ basePath, locked }: { basePath: string; locked: boolean })
           <path d="M8.5 12l2.5 2.5 4.5-5" />
         </svg>
       </span>
-      <h2 className="mt-4 text-lg font-semibold text-gray-900">Nothing on your list yet</h2>
+      {/* Viewing as someone: always about them, in the third person. */}
+      <h2 className="mt-4 text-lg font-semibold text-gray-900">{locked ? 'Nothing on their list yet' : 'Nothing on your list yet'}</h2>
       <p className="mt-2 max-w-md text-[15px] text-gray-600">
         {locked
-          ? 'This person has no tasks yet.'
-          : 'Type your first task in the box above and press Enter, like a call to make or notes to prepare. Then you can start the timer on it with one tap.'}
+          ? 'They have no tasks yet.'
+          : canTime
+            ? 'Type your first task in the box above and press Enter, like a call to make or notes to prepare. Then you can start the timer on it with one tap.'
+            : 'Type your first task in the box above and press Enter, like a call to make or notes to prepare.'}
       </p>
       {!locked && (
         <Link href={`${basePath}/new`} className={cn(kit.secondary, 'mt-5 h-11 rounded-lg px-[18px] text-[15px]')}>
           <Plus className="h-4 w-4" aria-hidden /> Add a task with details
         </Link>
       )}
-      <p className="mt-5 max-w-md text-[13px] text-gray-600">When someone on the team gives you a task, it shows up here too, with their name on it.</p>
+      <p className="mt-5 max-w-md text-[13px] text-gray-600">
+        {locked
+          ? 'When someone on the team gives them a task, it shows up here too, with that person\'s name on it.'
+          : 'When someone on the team gives you a task, it shows up here too, with their name on it.'}
+      </p>
     </div>
   )
 }

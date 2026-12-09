@@ -21,7 +21,7 @@ type MeetingLinkCardProps = {
 
 const PROVIDER_CONFIG: Record<MeetingProvider, { name: string; color: string; bgColor: string }> = {
   ZOOM: { name: 'Zoom', color: 'text-blue-600', bgColor: 'bg-blue-100' },
-  GOOGLE_MEET: { name: 'Google Meet', color: 'text-green-600', bgColor: 'bg-green-100' },
+  GOOGLE_MEET: { name: 'Google Meet', color: 'text-green-700', bgColor: 'bg-green-100' },
   MICROSOFT_TEAMS: { name: 'Teams', color: 'text-purple-600', bgColor: 'bg-purple-100' },
   CUSTOM: { name: 'Meeting', color: 'text-gray-600', bgColor: 'bg-gray-100' },
 }
@@ -121,7 +121,7 @@ export function MeetingLinkCard({
             <Button
               size="sm"
               variant="ghost"
-              className="h-8 w-8 p-0 text-gray-400 hover:text-red-600"
+              className="h-8 w-8 p-0 text-gray-500 hover:text-red-600"
               onClick={() => onRemove(id)}
             >
               <Trash2 className="h-4 w-4" />
@@ -195,7 +195,7 @@ export function AddMeetingLinkForm({ onAdd }: AddMeetingLinkProps) {
           required
         />
         {detectedProvider && (
-          <p className="mt-1 text-xs text-green-600">
+          <p className="mt-1 text-xs text-green-700">
             Detected: {PROVIDER_CONFIG[detectedProvider].name}
           </p>
         )}

@@ -661,7 +661,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
               {questions.length} questions | {survey.submissionCount} submissions
             </span>
             {settingsSaved && (
-              <span className="text-sm text-green-600 flex items-center gap-1">
+              <span className="text-sm text-green-700 flex items-center gap-1">
                 <CheckCircle className="h-4 w-4" /> Saved
               </span>
             )}
@@ -901,7 +901,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                                   className="rounded text-blue-600 h-4 w-4"
                                 />
                                 <IconComponent className={`h-4 w-4 ${field.enabled ? 'text-gray-500' : 'text-gray-400'}`} />
-                                <span className={`text-sm font-medium ${field.enabled ? 'text-gray-700' : 'text-gray-400'}`}>
+                                <span className={`text-sm font-medium ${field.enabled ? 'text-gray-700' : 'text-gray-500'}`}>
                                   {field.label}
                                 </span>
                               </label>
@@ -911,7 +911,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                                     type="checkbox"
                                     checked={field.required}
                                     onChange={() => toggleContactField(field.name, 'required')}
-                                    className="rounded text-orange-500 h-4 w-4"
+                                    className="rounded text-orange-700 h-4 w-4"
                                   />
                                   <span className="text-xs text-gray-500">Required</span>
                                 </label>
@@ -1124,7 +1124,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                           type="checkbox"
                           checked={option.isCorrect}
                           onChange={(e) => updateOption(index, 'isCorrect', e.target.checked)}
-                          className="rounded text-green-600"
+                          className="rounded text-green-700"
                           title="Mark as correct answer"
                         />
                       )}
@@ -1140,7 +1140,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                         <button
                           type="button"
                           onClick={() => removeOption(index)}
-                          className="p-1 text-gray-400 hover:text-red-600"
+                          className="p-1 text-gray-500 hover:text-red-600"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -1334,7 +1334,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                       {page.description && (
                         <p className="text-sm text-purple-700 mt-0.5">{page.description}</p>
                       )}
-                      <p className="text-xs text-purple-500 mt-1">
+                      <p className="text-xs text-purple-600 mt-1">
                         {pageQuestions.length} question{pageQuestions.length !== 1 ? 's' : ''} on this page
                       </p>
                     </div>
@@ -1392,7 +1392,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                                 <Icon className="h-4 w-4 text-gray-400" />
                                 <span className="text-xs text-gray-500">{getQuestionTypeLabel(question.questionType)}</span>
                                 {question.isRequired && (
-                                  <span className="text-xs text-red-500">*</span>
+                                  <span className="text-xs text-red-600">*</span>
                                 )}
                               </div>
                               <p className="font-medium text-sm">{question.questionText}</p>
@@ -1421,7 +1421,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                                   e.stopPropagation()
                                   handleDuplicateQuestion(question.id)
                                 }}
-                                className="p-1 text-gray-400 hover:text-blue-600"
+                                className="p-1 text-gray-500 hover:text-blue-600"
                                 title="Duplicate"
                                 disabled={isSubmitting}
                               >
@@ -1432,7 +1432,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                                   e.stopPropagation()
                                   handleEditQuestion(question)
                                 }}
-                                className="p-1 text-gray-400 hover:text-blue-600"
+                                className="p-1 text-gray-500 hover:text-blue-600"
                               >
                                 <Edit2 className="h-4 w-4" />
                               </button>
@@ -1441,7 +1441,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                                   e.stopPropagation()
                                   handleDeleteQuestion(question.id)
                                 }}
-                                className="p-1 text-gray-400 hover:text-red-600"
+                                className="p-1 text-gray-500 hover:text-red-600"
                                 disabled={isSubmitting}
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -1478,7 +1478,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                             {question.questionType === 'LIKERT_SCALE' && question.likertConfig && (
                               <div className="flex items-center gap-2">
                                 <span className="text-xs text-gray-500">{question.likertConfig.minLabel}</span>
-                                <span className="text-xs text-gray-400">({question.likertConfig.minValue}-{question.likertConfig.maxValue})</span>
+                                <span className="text-xs text-gray-500">({question.likertConfig.minValue}-{question.likertConfig.maxValue})</span>
                                 <span className="text-xs text-gray-500">{question.likertConfig.maxLabel}</span>
                               </div>
                             )}
@@ -1565,7 +1565,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                           <Icon className="h-4 w-4 text-gray-400" />
                           <span className="text-xs text-gray-500">{getQuestionTypeLabel(question.questionType)}</span>
                           {question.isRequired && (
-                            <span className="text-xs text-red-500">*</span>
+                            <span className="text-xs text-red-600">*</span>
                           )}
                         </div>
                         <p className="font-medium">{question.questionText}</p>
@@ -1597,7 +1597,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                             e.stopPropagation()
                             handleDuplicateQuestion(question.id)
                           }}
-                          className="p-1 text-gray-400 hover:text-blue-600"
+                          className="p-1 text-gray-500 hover:text-blue-600"
                           title="Duplicate"
                           disabled={isSubmitting}
                         >
@@ -1608,7 +1608,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                             e.stopPropagation()
                             handleEditQuestion(question)
                           }}
-                          className="p-1 text-gray-400 hover:text-blue-600"
+                          className="p-1 text-gray-500 hover:text-blue-600"
                         >
                           <Edit2 className="h-4 w-4" />
                         </button>
@@ -1617,7 +1617,7 @@ export function SurveyEditorClient({ survey }: SurveyEditorClientProps) {
                             e.stopPropagation()
                             handleDeleteQuestion(question.id)
                           }}
-                          className="p-1 text-gray-400 hover:text-red-600"
+                          className="p-1 text-gray-500 hover:text-red-600"
                           disabled={isSubmitting}
                         >
                           <Trash2 className="h-4 w-4" />

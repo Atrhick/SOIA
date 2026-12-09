@@ -211,7 +211,7 @@ export function PhoneInput({
                 <span className="flex-1 text-sm">{country.name}</span>
                 <span className="text-sm text-gray-500">{country.dialCode}</span>
                 {selectedCountry.code === country.code && (
-                  <Check className="h-4 w-4 text-primary-600" />
+                  <Check className="h-4 w-4 text-primary-700" />
                 )}
               </button>
             ))}

@@ -136,7 +136,7 @@ export function SponsorshipClient({
           <CardContent className="py-4">
             <div className="flex items-center gap-4">
               <div className="p-3 bg-primary-100 rounded-lg">
-                <FileText className="h-6 w-6 text-primary-600" />
+                <FileText className="h-6 w-6 text-primary-700" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{stats.total}</p>
@@ -255,7 +255,7 @@ export function SponsorshipClient({
                     ))}
                   </select>
                   {ambassadors.length === 0 && (
-                    <p className="text-sm text-yellow-600 mt-1">
+                    <p className="text-sm text-yellow-700 mt-1">
                       You have no active ambassadors. Add an ambassador first.
                     </p>
                   )}
@@ -388,7 +388,7 @@ export function SponsorshipClient({
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3 text-sm">
                       <div>
                         <span className="text-gray-500">Requested:</span>{' '}
-                        <span className="font-medium text-green-600">
+                        <span className="font-medium text-green-700">
                           ${request.amountRequested.toFixed(2)}
                         </span>
                       </div>
@@ -418,7 +418,7 @@ export function SponsorshipClient({
                     )}
 
                     {request.decidedAt && (
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-gray-500">
                         Decision made on {new Date(request.decidedAt).toLocaleDateString()}
                       </p>
                     )}

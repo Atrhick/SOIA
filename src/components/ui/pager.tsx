@@ -39,14 +39,14 @@ export function Pager({ page, pageSize, total, basePath, params = {}, label = 'r
         <nav aria-label="Pages" className="flex items-center gap-1">
           {page > 1
             ? <Link href={href(page - 1)} className={`${btn} text-gray-700 hover:bg-gray-100`} aria-label="Previous page"><ChevronLeft className="h-4 w-4" /></Link>
-            : <span className={`${btn} text-gray-300`} aria-hidden="true"><ChevronLeft className="h-4 w-4" /></span>}
+            : <span className={`${btn} text-gray-500`} aria-hidden="true"><ChevronLeft className="h-4 w-4" /></span>}
           {nums.map((n, i) => n === '…'
-            ? <span key={`e${i}`} className="px-1 text-gray-400">…</span>
+            ? <span key={`e${i}`} className="px-1 text-gray-500">…</span>
             : <Link key={n} href={href(n)} aria-current={n === page ? 'page' : undefined}
                 className={`${btn} ${n === page ? 'bg-primary-700 text-white' : 'text-gray-700 hover:bg-gray-100'}`}>{n}</Link>)}
           {page < pages
             ? <Link href={href(page + 1)} className={`${btn} text-gray-700 hover:bg-gray-100`} aria-label="Next page"><ChevronRight className="h-4 w-4" /></Link>
-            : <span className={`${btn} text-gray-300`} aria-hidden="true"><ChevronRight className="h-4 w-4" /></span>}
+            : <span className={`${btn} text-gray-500`} aria-hidden="true"><ChevronRight className="h-4 w-4" /></span>}
         </nav>
       )}
     </div>

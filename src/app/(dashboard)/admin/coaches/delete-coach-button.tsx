@@ -71,7 +71,7 @@ export function DeleteCoachButton({ coachId, name }: { coachId: string; name: st
           e.stopPropagation()
           openDialog()
         }}
-        className="p-2 rounded-md text-gray-300 hover:text-red-600 hover:bg-red-50 transition-colors"
+        className="p-2 rounded-md text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors"
         aria-label={`Delete ${name}`}
         title={`Delete ${name}`}
       >

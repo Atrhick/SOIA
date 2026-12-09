@@ -137,8 +137,11 @@ export function BusinessIdeasClient({ businessIdeas }: BusinessIdeasClientProps)
       {/* Filters */}
       <div className="flex items-center gap-4">
         <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+          <label htmlFor="business-ideas-search" className="sr-only">Search business ideas by title or ambassador</label>
           <Input
+            id="business-ideas-search"
+            type="search"
             placeholder="Search by title or ambassador..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -194,7 +197,7 @@ export function BusinessIdeasClient({ businessIdeas }: BusinessIdeasClientProps)
                     </p>
                     <p className="text-sm text-gray-600 line-clamp-2">{idea.description}</p>
                     {idea.submittedAt && (
-                      <p className="text-xs text-gray-400 mt-2">
+                      <p className="text-xs text-gray-500 mt-2">
                         Submitted: {new Date(idea.submittedAt).toLocaleDateString()}
                       </p>
                     )}
@@ -235,7 +238,7 @@ export function BusinessIdeasClient({ businessIdeas }: BusinessIdeasClientProps)
                   <span className="text-gray-600">
                     By <span className="font-medium text-gray-900">{selectedIdea?.ambassador.firstName} {selectedIdea?.ambassador.lastName}</span>
                   </span>
-                  <span className="mx-2 text-gray-400">•</span>
+                  <span className="mx-2 text-gray-500">•</span>
                   <span className="text-gray-600">
                     Coach: <span className="font-medium text-gray-900">{selectedIdea?.ambassador.coach.firstName} {selectedIdea?.ambassador.coach.lastName}</span>
                   </span>
@@ -283,7 +286,7 @@ export function BusinessIdeasClient({ businessIdeas }: BusinessIdeasClientProps)
                   {selectedIdea.targetMarket ? (
                     <p className="text-gray-700 whitespace-pre-wrap leading-relaxed">{selectedIdea.targetMarket}</p>
                   ) : (
-                    <p className="text-gray-400 italic">Not provided</p>
+                    <p className="text-gray-500 italic">Not provided</p>
                   )}
                 </div>
 
@@ -296,7 +299,7 @@ export function BusinessIdeasClient({ businessIdeas }: BusinessIdeasClientProps)
                   {selectedIdea.resources ? (
                     <p className="text-gray-700 whitespace-pre-wrap leading-relaxed">{selectedIdea.resources}</p>
                   ) : (
-                    <p className="text-gray-400 italic">Not provided</p>
+                    <p className="text-gray-500 italic">Not provided</p>
                   )}
                 </div>
 
@@ -333,7 +336,7 @@ export function BusinessIdeasClient({ businessIdeas }: BusinessIdeasClientProps)
                       setReviewStatus('APPROVED')
                       setReviewDialogOpen(true)
                     }}
-                    className="flex-1 bg-primary-600 hover:bg-primary-700"
+                    className="flex-1 bg-primary-700 hover:bg-primary-800"
                   >
                     Review & Decide
                   </Button>
@@ -398,7 +401,7 @@ export function BusinessIdeasClient({ businessIdeas }: BusinessIdeasClientProps)
 
             <div className="space-y-2">
               <label className="text-sm font-medium">
-                Feedback {(reviewStatus !== 'APPROVED' && reviewStatus !== 'UNDER_REVIEW') && <span className="text-red-500">*</span>}
+                Feedback {(reviewStatus !== 'APPROVED' && reviewStatus !== 'UNDER_REVIEW') && <span className="text-red-600">*</span>}
               </label>
               <Textarea
                 value={feedback}
@@ -424,9 +427,9 @@ export function BusinessIdeasClient({ businessIdeas }: BusinessIdeasClientProps)
               disabled={isSubmitting || (reviewStatus !== 'APPROVED' && reviewStatus !== 'UNDER_REVIEW' && !feedback)}
               className={
                 reviewStatus === 'UNDER_REVIEW' ? 'bg-blue-600 hover:bg-blue-700' :
-                reviewStatus === 'APPROVED' ? 'bg-green-600 hover:bg-green-700' :
+                reviewStatus === 'APPROVED' ? 'bg-green-700 hover:bg-green-800' :
                 reviewStatus === 'REJECTED' ? 'bg-red-600 hover:bg-red-700' :
-                'bg-orange-600 hover:bg-orange-700'
+                'bg-orange-700 hover:bg-orange-800'
               }
             >
               {isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}

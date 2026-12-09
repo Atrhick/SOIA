@@ -9,6 +9,9 @@ import { StatsCard } from '@/components/ui/stats-card'
 import { AlertBanner } from '@/components/ui/alert-banner'
 import { WelcomeHeader, SectionHeader } from '@/components/ui/page-header'
 import { EmptyState, InlineEmptyState } from '@/components/ui/empty-state'
+import { NeedsYou } from '@/components/admin/needs-you'
+import { needsYouRows } from '@/lib/admin-home/needs-you'
+import { getNeedsYouCounts } from '@/lib/admin-home/needs-you-server'
 import {
   Users,
   UserCheck,
@@ -111,10 +114,11 @@ export default async function AdminDashboard() {
     redirect('/login')
   }
 
-  const [stats, upcomingEvents, recentActivity] = await Promise.all([
+  const [stats, upcomingEvents, recentActivity, needsYou] = await Promise.all([
     getDashboardStats(),
     getUpcomingEvents(),
     getRecentActivity(),
+    getNeedsYouCounts(),
   ])
 
   // Build alerts array
@@ -169,6 +173,9 @@ export default async function AdminDashboard() {
         </div>
       )}
 
+      {/* What is waiting on the admin team */}
+      <NeedsYou rows={needsYouRows(needsYou)} />
+
       {/* Stats Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatsCard
@@ -182,7 +189,19 @@ export default async function AdminDashboard() {
             variant: 'secondary',
             href: '/admin/coaches',
           }}
-        />
+        >
+          {/* What "active" counts: coachStatus ACTIVE_COACH, set by onboarding.ts once every required
+              onboarding step is approved and the coach has 2 approved ambassadors. */}
+          <p className="mt-2 text-sm text-gray-600">
+            Active = finished onboarding (every required step approved and 2 approved ambassadors).{' '}
+            <Link
+              href="/admin/coaches?filter=active"
+              className="inline-flex min-h-[44px] items-center font-medium text-primary-700 hover:underline"
+            >
+              See active coaches
+            </Link>
+          </p>
+        </StatsCard>
 
         <StatsCard
           title="Total Ambassadors"
@@ -247,7 +266,7 @@ export default async function AdminDashboard() {
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="h-10 w-10 shrink-0 rounded-lg bg-primary-50 flex items-center justify-center">
-                        <Calendar className="h-5 w-5 text-primary-600" />
+                        <Calendar className="h-5 w-5 text-primary-700" />
                       </div>
                       <div className="min-w-0">
                         <p className="truncate font-medium text-gray-900">{event.name}</p>
@@ -255,7 +274,7 @@ export default async function AdminDashboard() {
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="text-sm font-semibold text-primary-600">
+                      <p className="text-sm font-semibold text-primary-700">
                         {new Date(event.startDate).toLocaleDateString('en-US', {
                           month: 'short',
                           day: 'numeric',
@@ -301,7 +320,7 @@ export default async function AdminDashboard() {
                     className="flex items-center justify-between gap-3 p-3 rounded-lg border border-gray-100 hover:border-gray-200 hover:bg-gray-50 transition-all duration-150"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center shadow-sm">
+                      <div className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-br from-primary-700 to-primary-800 flex items-center justify-center shadow-sm">
                         <span className="text-sm font-semibold text-white">
                           {(coach.firstName?.[0] || '?').toUpperCase()}{(coach.lastName?.[0] || '?').toUpperCase()}
                         </span>

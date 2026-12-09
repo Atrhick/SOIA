@@ -163,7 +163,7 @@ export function AssociatesClient({
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2">
-            <Handshake className="h-6 w-6 text-primary-600" />
+            <Handshake className="h-6 w-6 text-primary-700" />
             Associates
           </h1>
           <p className="text-gray-500 mt-1">
@@ -484,7 +484,7 @@ function FilterTab({
       onClick={onClick}
       className={
         active
-          ? 'rounded-full bg-primary-600 text-white px-3.5 py-1.5 text-sm font-medium'
+          ? 'rounded-full bg-primary-700 text-white px-3.5 py-1.5 text-sm font-medium'
           : 'rounded-full bg-white border border-gray-300 text-gray-700 px-3.5 py-1.5 text-sm hover:bg-gray-50'
       }
     >

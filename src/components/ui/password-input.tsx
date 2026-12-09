@@ -153,7 +153,7 @@ export function PasswordInput({
               type="button"
               onClick={handleGenerate}
               disabled={disabled}
-              className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+              className="p-1.5 text-gray-500 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
               title="Generate secure password"
             >
               <RefreshCw className="h-4 w-4" />
@@ -163,7 +163,7 @@ export function PasswordInput({
             <button
               type="button"
               onClick={handleCopy}
-              className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+              className="p-1.5 text-gray-500 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
               title="Copy password"
             >
               {copied ? (
@@ -177,7 +177,7 @@ export function PasswordInput({
             type="button"
             onClick={() => setShowPassword(!showPassword)}
             disabled={disabled}
-            className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+            className="p-1.5 text-gray-500 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
             title={showPassword ? 'Hide password' : 'Show password'}
           >
             {showPassword ? (
@@ -208,9 +208,9 @@ export function PasswordInput({
               className={cn(
                 'text-xs font-medium',
                 strength.score === 1 && 'text-red-600',
-                strength.score === 2 && 'text-orange-600',
-                strength.score === 3 && 'text-yellow-600',
-                strength.score === 4 && 'text-green-600'
+                strength.score === 2 && 'text-orange-700',
+                strength.score === 3 && 'text-yellow-700',
+                strength.score === 4 && 'text-green-700'
               )}
             >
               Password strength: {strength.label}
@@ -242,7 +242,7 @@ export function PasswordInput({
                     key={index}
                     className={cn(
                       'flex items-center gap-2 text-xs',
-                      req.met ? 'text-green-600' : 'text-gray-500'
+                      req.met ? 'text-green-700' : 'text-gray-500'
                     )}
                   >
                     {req.met ? (

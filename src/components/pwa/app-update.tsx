@@ -79,7 +79,7 @@ export function AppUpdateWatcher() {
           type="button"
           onClick={() => setHidden(true)}
           aria-label="Not now"
-          className="inline-flex h-12 w-12 items-center justify-center rounded-lg text-gray-300 hover:bg-white/10"
+          className="inline-flex h-12 w-12 items-center justify-center rounded-lg text-gray-500 hover:bg-white/10"
         >
           <X className="h-5 w-5" />
         </button>

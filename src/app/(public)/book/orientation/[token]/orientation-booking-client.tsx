@@ -489,7 +489,7 @@ export function OrientationBookingClient({ calendar, prospect, token }: Orientat
           {/* Calendar grid */}
           {isLoadingDates ? (
             <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
+              <Loader2 className="w-8 h-8 animate-spin text-primary-700" />
               <span className="ml-2 text-gray-500">Loading available dates...</span>
             </div>
           ) : (
@@ -512,7 +512,7 @@ export function OrientationBookingClient({ calendar, prospect, token }: Orientat
                     className={`
                       aspect-square flex items-center justify-center rounded-lg text-sm font-medium transition-all
                       ${isSelected
-                        ? 'bg-primary-600 text-white'
+                        ? 'bg-primary-700 text-white'
                         : isSelectable
                           ? 'hover:bg-primary-50 text-gray-900 bg-green-50'
                           : isPast
@@ -532,7 +532,7 @@ export function OrientationBookingClient({ calendar, prospect, token }: Orientat
           {/* Legend */}
           <div className="mt-6 flex items-center gap-4 text-sm text-gray-600">
             <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-primary-600"></div>
+              <div className="w-3 h-3 rounded-full bg-primary-700"></div>
               <span>Selected</span>
             </div>
             <div className="flex items-center gap-2">
@@ -574,7 +574,7 @@ export function OrientationBookingClient({ calendar, prospect, token }: Orientat
 
               {isLoadingSlots ? (
                 <div className="text-center py-8">
-                  <Loader2 className="w-8 h-8 animate-spin text-primary-600 mx-auto" />
+                  <Loader2 className="w-8 h-8 animate-spin text-primary-700 mx-auto" />
                   <p className="text-gray-500 mt-2">Loading available times...</p>
                 </div>
               ) : availableSlots.length === 0 ? (
@@ -601,7 +601,7 @@ export function OrientationBookingClient({ calendar, prospect, token }: Orientat
                           className={`
                             px-4 py-3 rounded-lg border-2 text-sm font-medium transition-all
                             ${!slot.available
-                              ? 'border-gray-200 text-gray-400 cursor-not-allowed bg-gray-50'
+                              ? 'border-gray-200 text-gray-500 cursor-not-allowed bg-gray-50'
                               : selectedSlot?.id === slot.id
                                 ? 'border-primary-600 bg-primary-50 text-primary-700'
                                 : 'border-gray-200 hover:border-primary-300 text-gray-900'
@@ -694,7 +694,7 @@ export function OrientationBookingClient({ calendar, prospect, token }: Orientat
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="w-full py-3 px-4 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                        className="w-full py-3 px-4 bg-primary-700 text-white font-medium rounded-lg hover:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                       >
                         {isSubmitting ? (
                           <>

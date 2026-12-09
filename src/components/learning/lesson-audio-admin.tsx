@@ -71,7 +71,7 @@ export function LessonAudioAdmin({ lessonId }: { lessonId: string }) {
         type="button"
         onClick={make}
         disabled={working}
-        className="ml-auto inline-flex items-center gap-1 rounded bg-primary-600 px-2 py-1 text-xs font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+        className="ml-auto inline-flex items-center gap-1 rounded bg-primary-700 px-2 py-1 text-xs font-medium text-white hover:bg-primary-800 disabled:opacity-50"
       >
         {working && <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}
         {audio?.status === 'READY' || audio?.status === 'FAILED' ? 'Remake audio' : 'Make audio'}

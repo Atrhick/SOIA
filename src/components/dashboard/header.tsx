@@ -128,7 +128,7 @@ export function Header({ user }: HeaderProps) {
       <header className="fixed top-0 left-0 right-0 z-30 bg-white border-b border-gray-200 lg:left-64">
         {/* Impersonation Banner */}
         {user.isImpersonating && (
-          <div className="bg-amber-500 text-white px-4 py-1.5">
+          <div className="bg-amber-400 text-amber-950 px-4 py-1.5">
             <div className="flex items-center justify-center gap-3">
               <Shield className="w-4 h-4 shrink-0" />
               <span className="min-w-0 truncate text-sm font-medium" title={user.email}>
@@ -139,7 +139,7 @@ export function Header({ user }: HeaderProps) {
                 size="sm"
                 variant="secondary"
                 onClick={handleStopImpersonating}
-                className="h-6 px-2 text-xs bg-white text-amber-600 hover:bg-amber-50"
+                className="h-6 px-2 text-xs bg-white text-amber-900 hover:bg-amber-50"
               >
                 <ArrowLeftRight className="w-3 h-3 mr-1" />
                 Switch Back
@@ -175,7 +175,7 @@ export function Header({ user }: HeaderProps) {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="flex items-center gap-2 border-l pl-4">
                   <div className="h-8 w-8 rounded-full bg-primary-100 flex items-center justify-center">
-                    <User className="h-4 w-4 text-primary-600" />
+                    <User className="h-4 w-4 text-primary-700" />
                   </div>
                   <div className="hidden sm:block text-left">
                     <p className="text-sm font-medium text-gray-900">{user.name || user.email}</p>
@@ -198,7 +198,7 @@ export function Header({ user }: HeaderProps) {
                     </div>
                     <DropdownMenuItem
                       onClick={handleStopImpersonating}
-                      className="cursor-pointer text-amber-600"
+                      className="cursor-pointer text-amber-700"
                     >
                       <ArrowLeftRight className="mr-2 h-4 w-4" />
                       <span>Switch Back to Admin</span>

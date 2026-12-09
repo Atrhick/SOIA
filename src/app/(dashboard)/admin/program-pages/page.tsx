@@ -6,7 +6,7 @@ import { TEAM_QUEUE_PATH } from '@/lib/program-info/paths'
 import { QueueScreen } from '@/components/program-info/team/queue-screen'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'Program pages' }
+export const metadata: Metadata = { title: 'Program page queue' }
 
 /** The team's queue of program pages (Team mockup). */
 export default async function ProgramPagesQueuePage({ searchParams }: { searchParams: { show?: string | string[] } }) {

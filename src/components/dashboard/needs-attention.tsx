@@ -86,7 +86,7 @@ export function TargetBar({
         <p className="text-sm text-gray-600">{label}</p>
         <p className="text-sm font-medium text-gray-900 tabular-nums">
           {hasTarget ? `${actual} / ${target}` : actual}
-          {unit ? <span className="text-gray-400 font-normal"> {unit}</span> : null}
+          {unit ? <span className="text-gray-500 font-normal"> {unit}</span> : null}
         </p>
       </div>
       {hasTarget ? (
@@ -97,7 +97,7 @@ export function TargetBar({
           />
         </div>
       ) : (
-        <p className="text-xs text-gray-400 mt-1">No monthly target set</p>
+        <p className="text-xs text-gray-500 mt-1">No monthly target set</p>
       )}
     </div>
   )

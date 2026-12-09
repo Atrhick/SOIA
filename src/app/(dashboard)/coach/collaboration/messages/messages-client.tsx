@@ -56,6 +56,8 @@ type DirectMessage = {
 
 type DMConversation = {
   id: string
+  /** False when the under-18 rule closes this conversation: history stays, no new messages. */
+  canSend?: boolean
   participants: {
     userId: string
     name: string
@@ -138,6 +140,11 @@ export function MessagesClient({
     setIsSubmitting(true)
     try {
       const result = await sendDirectMessage(selectedDM.id, newDMContent)
+      if (!result.success) {
+        // Refused (e.g. the under-18 rule closed this conversation): reload it so the screen shows why.
+        const current = await getDirectMessageHistory(selectedDM.id)
+        if (current.conversation) setSelectedDM(current.conversation as DMConversation)
+      }
       if (result.success) {
         const refreshed = await getDirectMessageHistory(selectedDM.id)
         if (refreshed.conversation) {
@@ -196,7 +203,12 @@ export function MessagesClient({
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* Message Input */}
+            {/* Message Input (hidden when the under-18 rule closes the conversation) */}
+            {selectedDM.canSend === false ? (
+              <p role="status" className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                Messages with this person are turned off
+              </p>
+            ) : (
             <div className="flex gap-2">
               <Textarea
                 value={newDMContent}
@@ -222,6 +234,7 @@ export function MessagesClient({
                 )}
               </Button>
             </div>
+            )}
 
             {/* Messages */}
             <div className="space-y-3 mt-6 max-h-[500px] overflow-y-auto">
@@ -266,7 +279,7 @@ export function MessagesClient({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Direct Messages</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Messages</h1>
           <p className="text-gray-600">
             Private conversations with team members
           </p>
@@ -357,7 +370,7 @@ export function MessagesClient({
             <div className="space-y-2">
               <label className="text-sm font-medium">Select a person</label>
               <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Select a person">
                   <SelectValue placeholder="Choose someone to message..." />
                 </SelectTrigger>
                 <SelectContent>

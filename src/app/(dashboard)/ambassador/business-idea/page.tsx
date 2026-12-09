@@ -67,7 +67,7 @@ export default function BusinessIdeaPage() {
           color: 'bg-green-100 text-green-700 border-green-200',
           bgColor: 'bg-green-50 border-green-200',
           icon: CheckCircle2,
-          iconColor: 'text-green-500',
+          iconColor: 'text-green-700',
           label: 'Approved',
           description: 'Your business idea has been approved! You can now move forward with your plan.',
         }
@@ -77,7 +77,7 @@ export default function BusinessIdeaPage() {
           color: 'bg-yellow-100 text-yellow-700 border-yellow-200',
           bgColor: 'bg-yellow-50 border-yellow-200',
           icon: Clock,
-          iconColor: 'text-yellow-500',
+          iconColor: 'text-yellow-700',
           label: status === 'SUBMITTED' ? 'Submitted' : 'Under Review',
           description: 'Your business idea is being reviewed by your coach. You will receive feedback soon.',
         }
@@ -86,7 +86,7 @@ export default function BusinessIdeaPage() {
           color: 'bg-orange-100 text-orange-700 border-orange-200',
           bgColor: 'bg-orange-50 border-orange-200',
           icon: AlertCircle,
-          iconColor: 'text-orange-500',
+          iconColor: 'text-orange-700',
           label: 'Needs Revision',
           description: 'Your coach has provided feedback. Please review and update your business idea.',
         }
@@ -95,7 +95,7 @@ export default function BusinessIdeaPage() {
           color: 'bg-red-100 text-red-700 border-red-200',
           bgColor: 'bg-red-50 border-red-200',
           icon: AlertCircle,
-          iconColor: 'text-red-500',
+          iconColor: 'text-red-600',
           label: 'Rejected',
           description: 'Your business idea was not approved. Please review the feedback and try a different approach.',
         }
@@ -150,7 +150,7 @@ export default function BusinessIdeaPage() {
                 Every great business starts with an idea. Share yours and get feedback from your coach to help you succeed.
               </p>
               <Link href="/ambassador/business-idea/edit">
-                <Button className="bg-amber-500 hover:bg-amber-600">
+                <Button className="bg-amber-700 hover:bg-amber-800">
                   <Plus className="w-4 h-4 mr-2" />
                   Create Business Idea
                 </Button>
@@ -167,19 +167,19 @@ export default function BusinessIdeaPage() {
           <CardContent>
             <ul className="space-y-3 text-sm text-gray-600">
               <li className="flex items-start gap-2">
-                <span className="text-amber-500 font-bold">1.</span>
+                <span className="text-amber-700 font-bold">1.</span>
                 <span><strong>Solve a problem:</strong> Think about challenges you or people around you face.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-amber-500 font-bold">2.</span>
+                <span className="text-amber-700 font-bold">2.</span>
                 <span><strong>Know your customer:</strong> Be specific about who would buy from you.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-amber-500 font-bold">3.</span>
+                <span className="text-amber-700 font-bold">3.</span>
                 <span><strong>Start small:</strong> You don&apos;t need a huge idea. Many successful businesses started simple.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-amber-500 font-bold">4.</span>
+                <span className="text-amber-700 font-bold">4.</span>
                 <span><strong>Be passionate:</strong> Choose something you care about.</span>
               </li>
             </ul>
@@ -232,7 +232,7 @@ export default function BusinessIdeaPage() {
               <Link href="/ambassador/business-idea/edit">
                 <Button
                   variant={canEdit ? 'default' : 'outline'}
-                  className={canEdit ? 'bg-amber-500 hover:bg-amber-600' : ''}
+                  className={canEdit ? 'bg-amber-700 hover:bg-amber-800' : ''}
                 >
                   {canEdit ? (
                     <>
@@ -288,7 +288,7 @@ export default function BusinessIdeaPage() {
           <div className="mt-4 pt-4 border-t">
             <Link
               href="/ambassador/business-idea/edit"
-              className="text-amber-600 hover:text-amber-700 text-sm font-medium flex items-center gap-1"
+              className="text-amber-700 hover:text-amber-700 text-sm font-medium flex items-center gap-1"
             >
               View full details
               <ArrowRight className="w-4 h-4" />
@@ -321,7 +321,7 @@ export default function BusinessIdeaPage() {
             {status === 'NEEDS_REVISION' && (
               <div className="mt-4">
                 <Link href="/ambassador/business-idea/edit">
-                  <Button className="bg-amber-500 hover:bg-amber-600">
+                  <Button className="bg-amber-700 hover:bg-amber-800">
                     <Edit3 className="w-4 h-4 mr-2" />
                     Revise Your Idea
                   </Button>
@@ -348,7 +348,7 @@ export default function BusinessIdeaPage() {
                   Continue your onboarding journey to learn more about turning your idea into reality.
                 </p>
                 <Link href="/ambassador/onboarding">
-                  <Button className="bg-green-600 hover:bg-green-700">
+                  <Button className="bg-green-700 hover:bg-green-800">
                     Continue Onboarding
                     <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>

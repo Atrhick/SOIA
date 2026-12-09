@@ -242,7 +242,7 @@ export function AdminResourceCentersClient({
                             </span>
                           </div>
                         </div>
-                        <button className="text-gray-400">
+                        <button className="text-gray-500">
                           {expandedApplication === app.id ? (
                             <ChevronUp className="h-5 w-5" />
                           ) : (
@@ -303,7 +303,7 @@ export function AdminResourceCentersClient({
                               <button
                                 onClick={() => handleReview(app.id, 'APPROVED')}
                                 disabled={isSubmitting}
-                                className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50"
+                                className="px-4 py-2 bg-green-700 text-white rounded-lg text-sm font-medium hover:bg-green-800 disabled:opacity-50"
                               >
                                 Approve
                               </button>
@@ -375,7 +375,7 @@ export function AdminResourceCentersClient({
                             )}
                           </div>
                         </div>
-                        <button className="text-gray-400">
+                        <button className="text-gray-500">
                           {expandedApplication === app.id ? (
                             <ChevronUp className="h-5 w-5" />
                           ) : (
@@ -458,7 +458,7 @@ export function AdminResourceCentersClient({
                         <p className="text-xs text-gray-500">Classes</p>
                       </div>
                       <div>
-                        <p className="text-2xl font-bold text-green-600">
+                        <p className="text-2xl font-bold text-green-700">
                           {center.stats.totalParticipants}
                         </p>
                         <p className="text-xs text-gray-500">Participants</p>

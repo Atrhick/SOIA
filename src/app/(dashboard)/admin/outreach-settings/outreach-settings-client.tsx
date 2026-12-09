@@ -71,13 +71,13 @@ export function ProgramOfferTable({ programs, emptyText }: { programs: OfferProg
                         </p>
                         {who && <p className="text-xs text-gray-500">Changed by {who}</p>}
                       </>
-                    ) : <span className="text-gray-400">Not set</span>}
+                    ) : <span className="text-gray-500">Not set</span>}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     {on ? (
                       <span className="flex items-center gap-2">
                         <span className="h-1.5 w-16 overflow-hidden rounded-full bg-gray-200" aria-hidden="true">
-                          <span className={`block h-full rounded-full ${left === 0 ? 'bg-amber-500' : 'bg-primary-600'}`} style={{ width: `${Math.min(100, (p.usedThisMonth / (p.seatsPerMonth || 1)) * 100)}%` }} />
+                          <span className={`block h-full rounded-full ${left === 0 ? 'bg-amber-500' : 'bg-primary-700'}`} style={{ width: `${Math.min(100, (p.usedThisMonth / (p.seatsPerMonth || 1)) * 100)}%` }} />
                         </span>
                         <span className={left === 0 ? 'font-semibold text-amber-800' : 'text-gray-900'}>{p.usedThisMonth} offered · {left} of {p.seatsPerMonth} left</span>
                       </span>

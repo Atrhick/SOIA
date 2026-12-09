@@ -535,7 +535,7 @@ export function BusinessExcellenceClient({
                         {item.actual} / {item.target || '—'}
                       </span>
                       {item.target > 0 && (
-                        <span className={item.progress >= 100 ? 'text-green-600' : 'text-blue-600'}>
+                        <span className={item.progress >= 100 ? 'text-green-700' : 'text-blue-600'}>
                           {item.progress}%
                         </span>
                       )}
@@ -550,7 +550,7 @@ export function BusinessExcellenceClient({
                         />
                       </div>
                     ) : (
-                      <p className="text-xs text-gray-400">No target set</p>
+                      <p className="text-xs text-gray-500">No target set</p>
                     )}
                   </div>
                 )
@@ -584,7 +584,7 @@ export function BusinessExcellenceClient({
                         </span>
                         <button
                           onClick={() => handleDeleteLog(log.id)}
-                          className="p-1 text-gray-400 hover:text-red-600"
+                          className="p-1 text-gray-500 hover:text-red-600"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>

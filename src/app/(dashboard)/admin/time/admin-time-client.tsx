@@ -102,7 +102,7 @@ export function AdminTimeClient({ data }: { data: Timesheet }) {
               <ChevronRight className="h-4 w-4" />
             </Link>
           ) : (
-            <span className="flex h-10 w-10 items-center justify-center text-gray-300" aria-hidden="true">
+            <span className="flex h-10 w-10 items-center justify-center text-gray-500" aria-hidden="true">
               <ChevronRight className="h-4 w-4" />
             </span>
           )}
@@ -124,7 +124,7 @@ export function AdminTimeClient({ data }: { data: Timesheet }) {
             </button>
           ))}
         </div>
-        <Button variant="outline" className="h-10" onClick={exportCsv} disabled={weekEntries.length === 0}>
+        <Button variant="outline" className="h-10 sm:h-10" onClick={exportCsv} disabled={weekEntries.length === 0}>
           <Download className="mr-1.5 h-4 w-4" />
           Export CSV
         </Button>
@@ -219,7 +219,7 @@ export function AdminTimeClient({ data }: { data: Timesheet }) {
                             ) : minutes > 0 ? (
                               formatHM(minutes)
                             ) : (
-                              <span className="text-gray-300">–</span>
+                              <span className="text-gray-500">–</span>
                             )}
                           </td>
                         )
@@ -494,7 +494,7 @@ function ProjectsView({
           maxLength={100}
           className="h-10 min-w-0 flex-[1_1_280px] rounded-md border border-gray-300 bg-white px-3 text-sm"
         />
-        <Button type="submit" className="h-10" disabled={pending || !newName.trim()}>
+        <Button type="submit" className="h-10 sm:h-10" disabled={pending || !newName.trim()}>
           <Plus className="mr-1.5 h-4 w-4" />
           Add shared project
         </Button>

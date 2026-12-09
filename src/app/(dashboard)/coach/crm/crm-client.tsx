@@ -102,7 +102,7 @@ export function CrmClient({
               onClick={() => router.push(`/coach/crm?filter=${f.key}`)}
               className={
                 active
-                  ? 'rounded-full bg-primary-600 text-white px-3.5 py-1.5 text-sm font-medium'
+                  ? 'rounded-full bg-primary-700 text-white px-3.5 py-1.5 text-sm font-medium'
                   : 'rounded-full bg-white border border-gray-300 text-gray-700 px-3.5 py-1.5 text-sm hover:bg-gray-50'
               }
             >
@@ -170,9 +170,9 @@ export function CrmClient({
                             {due.text}
                           </p>
                         ) : (
-                          <p className="text-sm text-gray-400">No follow-up set</p>
+                          <p className="text-sm text-gray-500">No follow-up set</p>
                         )}
-                        <p className="text-xs text-gray-400 mt-0.5">
+                        <p className="text-xs text-gray-500 mt-0.5">
                           {c.activityCount === 0
                             ? 'No contact yet'
                             : `${c.activityCount} interaction${c.activityCount === 1 ? '' : 's'}`}

@@ -128,7 +128,7 @@ export default async function CoachesPage({ searchParams }: PageProps) {
             <Link key={f.key} href={href(f.key)} aria-current={filter === f.key ? 'page' : undefined}
               className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold ${filter === f.key ? 'border-primary-700 bg-primary-700 text-white' : 'border-gray-300 bg-white text-gray-700 hover:border-gray-400'}`}>
               {f.label}
-              <span className={`rounded-full px-1.5 text-xs ${filter === f.key ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'}`}>{counts[f.key]}</span>
+              <span className={`rounded-full px-1.5 text-xs ${filter === f.key ? 'bg-primary-900 text-white' : 'bg-gray-100 text-gray-600'}`}>{counts[f.key]}</span>
             </Link>
           ))}
         </nav>
@@ -194,7 +194,7 @@ export default async function CoachesPage({ searchParams }: PageProps) {
                       <td className="hidden lg:table-cell px-4 py-3 text-gray-600">{coach.region || coach.country || '–'}</td>
                       <td className="px-2 py-3">
                         <span className="flex items-center justify-end gap-1">
-                          <Link href={`/admin/coaches/${coach.id}`} className="rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label={`Open ${name}`}>
+                          <Link href={`/admin/coaches/${coach.id}`} className="rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700" aria-label={`Open ${name}`}>
                             <ChevronRight className="h-4 w-4" />
                           </Link>
                           <DeleteCoachButton coachId={coach.id} name={name} />

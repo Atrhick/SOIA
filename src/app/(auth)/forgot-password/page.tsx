@@ -101,7 +101,7 @@ export default function ForgotPasswordPage() {
               <label
                 htmlFor="email"
                 className={`block text-sm font-medium mb-2 transition-colors duration-200 ${
-                  focusedField === 'email' ? 'text-primary-600' : 'text-gray-700'
+                  focusedField === 'email' ? 'text-primary-700' : 'text-gray-700'
                 }`}
               >
                 Email Address
@@ -134,7 +134,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={isLoading || !email}
-                className="relative w-full h-12 bg-gradient-to-r from-primary-600 to-primary-700 text-white font-semibold rounded-xl shadow-lg shadow-primary-500/30 overflow-hidden group transition-all duration-300 hover:shadow-xl hover:shadow-primary-500/40 hover:scale-[1.02] disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100"
+                className="relative w-full h-12 bg-gradient-to-r from-primary-700 to-primary-800 text-white font-semibold rounded-xl shadow-lg shadow-primary-500/30 overflow-hidden group transition-all duration-300 hover:shadow-xl hover:shadow-primary-500/40 hover:scale-[1.02] disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100"
               >
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
                 <span className="relative flex items-center justify-center gap-2">
@@ -162,7 +162,7 @@ export default function ForgotPasswordPage() {
             <div className="text-center">
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700 transition-colors group"
+                className="inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:text-primary-800 transition-colors group"
               >
                 <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
                 <span>Back to Login</span>

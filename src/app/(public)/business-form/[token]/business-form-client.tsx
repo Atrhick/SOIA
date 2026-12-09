@@ -339,7 +339,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
           </p>
           <button
             onClick={() => router.push('/')}
-            className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+            className="px-6 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
           >
             Return Home
           </button>
@@ -372,7 +372,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
         </div>
         <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
           <div
-            className="h-full bg-primary-600 transition-all duration-300"
+            className="h-full bg-primary-700 transition-all duration-300"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -387,7 +387,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
               <div
                 key={step.id}
                 className={`flex flex-col items-center ${
-                  isActive ? 'text-primary-600' : isCompleted ? 'text-green-600' : 'text-gray-400'
+                  isActive ? 'text-primary-700' : isCompleted ? 'text-green-700' : 'text-gray-500'
                 }`}
               >
                 <div
@@ -420,7 +420,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
             <div>
               <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
                 <Building2 className="w-4 h-4" />
-                Company/Business Name <span className="text-red-500">*</span>
+                Company/Business Name <span className="text-red-600">*</span>
               </label>
               <input
                 type="text"
@@ -447,7 +447,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
             <div>
               <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
                 <User className="w-4 h-4" />
-                Professional Bio <span className="text-red-500">*</span>
+                Professional Bio <span className="text-red-600">*</span>
               </label>
               <textarea
                 value={formData.bio}
@@ -462,7 +462,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
 
             <div>
               <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
-                Business Type <span className="text-red-500">*</span>
+                Business Type <span className="text-red-600">*</span>
               </label>
               <select
                 value={formData.businessType}
@@ -484,7 +484,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
             {formData.businessType === 'Other' && (
               <div>
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
-                  Please specify your business type <span className="text-red-500">*</span>
+                  Please specify your business type <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -521,7 +521,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
                   type="checkbox"
                   checked={formData.needsWebsiteHelp}
                   onChange={(e) => handleChange('needsWebsiteHelp', e.target.checked)}
-                  className="w-5 h-5 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                  className="w-5 h-5 text-primary-700 border-gray-300 rounded focus:ring-primary-500"
                 />
                 <span className="text-sm text-gray-700">
                   I need help creating or improving my website
@@ -606,7 +606,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
                     <button
                       type="button"
                       onClick={() => removeServicePackage(pkg.id)}
-                      className="text-red-500 hover:text-red-700 p-1"
+                      className="text-red-600 hover:text-red-700 p-1"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -616,7 +616,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm text-gray-600 mb-1 block">
-                      Package Name <span className="text-red-500">*</span>
+                      Package Name <span className="text-red-600">*</span>
                     </label>
                     <input
                       type="text"
@@ -628,7 +628,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
                   </div>
                   <div>
                     <label className="text-sm text-gray-600 mb-1 block">
-                      Price <span className="text-red-500">*</span>
+                      Price <span className="text-red-600">*</span>
                     </label>
                     <input
                       type="text"
@@ -666,7 +666,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
             <button
               type="button"
               onClick={addServicePackage}
-              className="flex items-center gap-2 px-4 py-2 text-primary-600 hover:text-primary-700 font-medium"
+              className="flex items-center gap-2 px-4 py-2 text-primary-700 hover:text-primary-800 font-medium"
             >
               <Plus className="w-4 h-4" />
               Add Another Package
@@ -680,7 +680,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
             <div>
               <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
                 <Users className="w-4 h-4" />
-                Ideal Client Description <span className="text-red-500">*</span>
+                Ideal Client Description <span className="text-red-600">*</span>
               </label>
               <textarea
                 value={formData.idealClient}
@@ -694,7 +694,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
             <div>
               <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
                 <Target className="w-4 h-4" />
-                What Makes You Unique? <span className="text-red-500">*</span>
+                What Makes You Unique? <span className="text-red-600">*</span>
               </label>
               <textarea
                 value={formData.uniqueValue}
@@ -726,7 +726,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
               <div>
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
                   <TrendingUp className="w-4 h-4" />
-                  3-Year Revenue Goal <span className="text-red-500">*</span>
+                  3-Year Revenue Goal <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -738,7 +738,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
               </div>
               <div>
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
-                  3-Year Client Goal <span className="text-red-500">*</span>
+                  3-Year Client Goal <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -753,7 +753,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
             <div>
               <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
                 <Eye className="w-4 h-4" />
-                Vision Statement <span className="text-red-500">*</span>
+                Vision Statement <span className="text-red-600">*</span>
               </label>
               <textarea
                 value={formData.visionStatement}
@@ -767,7 +767,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
             <div>
               <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
                 <Target className="w-4 h-4" />
-                Mission Statement <span className="text-red-500">*</span>
+                Mission Statement <span className="text-red-600">*</span>
               </label>
               <textarea
                 value={formData.missionStatement}
@@ -816,7 +816,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
               <button
                 type="button"
                 onClick={handleNext}
-                className="flex items-center gap-2 px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+                className="flex items-center gap-2 px-6 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
               >
                 Next
                 <ChevronRight className="w-4 h-4" />
@@ -826,7 +826,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
                 type="button"
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="flex items-center gap-2 px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50"
+                className="flex items-center gap-2 px-6 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 transition-colors disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>
@@ -876,7 +876,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
               <div className="space-y-3">
                 <button
                   onClick={() => setShowExitDialog(false)}
-                  className="w-full px-4 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium"
+                  className="w-full px-4 py-3 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors font-medium"
                 >
                   Continue Editing
                 </button>
@@ -891,7 +891,7 @@ export function BusinessFormClient({ prospect, token, initialDraft, lastSavedAt:
                   Copy Link for Later
                 </button>
               </div>
-              <p className="text-xs text-gray-400 mt-4">
+              <p className="text-xs text-gray-500 mt-4">
                 Bookmark this page or save the link to return to your form.
               </p>
             </div>

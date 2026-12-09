@@ -48,7 +48,7 @@ export function NotificationsCard() {
           <p id="nt-push-title" className="font-semibold text-gray-900">Turn on notifications?</p>
           <p className="mt-0.5 text-sm text-gray-600">Get a heads-up on this phone when someone fills out your form or a call changes.</p>
         </div>
-        <button type="button" onClick={close} aria-label="Not now" className="-m-1 rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"><X className="h-5 w-5" /></button>
+        <button type="button" onClick={close} aria-label="Not now" className="-m-1 rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600"><X className="h-5 w-5" /></button>
       </div>
       {msg && <p className="mt-3 text-sm text-gray-700" role="status">{msg}</p>}
       <div className="mt-3 flex justify-end gap-2">

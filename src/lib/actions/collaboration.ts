@@ -7,6 +7,11 @@ import { z } from 'zod'
 import { STAFF_ROLES } from '@/lib/roles'
 import { checkGuardians } from '@/lib/messaging/guardians-server'
 import { markDirectMessageNoticesRead, notifyDirectMessage } from '@/lib/messaging/notify-message'
+import { parentMayMessage, PARENT_MESSAGE_REFUSED } from '@/lib/messaging/parent-contacts'
+import { dmDisplayName, dmEmail } from '@/lib/messaging/display-name'
+import { parentChildLinks, parentContacts } from '@/lib/messaging/parent-contacts-server'
+import { MINOR_DM_OFF, MINOR_DM_REFUSED } from '@/lib/messaging/minor-dm'
+import { activeAdminIds, directThreadOpen, minorLinks, minorThreadAllowed } from '@/lib/messaging/minor-dm-server'
 
 /** Parents see only the channels and conversations they were added to; everyone else goes by the channel's roles, plus any private channel they are a member of. */
 async function canUseChannel(
@@ -318,6 +323,10 @@ export async function createPost(formData: FormData) {
     if (!(await canUseChannel(session.user, channel))) {
       return { error: 'Access denied' }
     }
+    // Safeguarding: no new messages in a private conversation that breaks the under-18 rule.
+    if (channel.type === 'DIRECT_MESSAGE' && !(await directThreadOpen(channel.id))) {
+      return { error: MINOR_DM_OFF }
+    }
 
     const post = await prisma.channelPost.create({
       data: {
@@ -368,6 +377,9 @@ export async function createReply(formData: FormData) {
         }))
     if (!allowed) {
       return { error: 'Access denied' }
+    }
+    if (post.channel.type === 'DIRECT_MESSAGE' && !(await directThreadOpen(post.channel.id))) {
+      return { error: MINOR_DM_OFF }
     }
 
     const reply = await prisma.channelPostReply.create({
@@ -681,6 +693,8 @@ export async function getDirectMessages() {
         role: true,
         coachProfile: { select: { firstName: true, lastName: true } },
         ambassadorProfile: { select: { firstName: true, lastName: true } },
+        associateProfile: { select: { firstName: true, lastName: true } },
+        discoveryHost: { select: { displayName: true } },
       }
     })
 
@@ -694,15 +708,11 @@ export async function getDirectMessages() {
           .map(m => {
             const user = userMap.get(m.userId)
             if (!user) return null
-            const name = user.coachProfile
-              ? `${user.coachProfile.firstName} ${user.coachProfile.lastName}`
-              : user.ambassadorProfile
-                ? `${user.ambassadorProfile.firstName} ${user.ambassadorProfile.lastName}`
-                : user.email
+            // A parent never sees a staff email (dmDisplayName / dmEmail).
             return {
               userId: m.userId,
-              name,
-              email: user.email,
+              name: dmDisplayName(user, session.user.role),
+              email: dmEmail(user, session.user.role, false),
               role: user.role,
             }
           })
@@ -739,12 +749,29 @@ export async function getOrCreateDirectMessage(otherUserId: string) {
   }
 
   try {
+    // Safeguarding: a parent may start a conversation only with their own child's coach or the admin team.
+    if (session.user.role === 'PARENT') {
+      const [children, target] = await Promise.all([
+        parentChildLinks(session.user.id),
+        prisma.user.findUnique({ where: { id: otherUserId }, select: { id: true, role: true, status: true } }),
+      ])
+      if (!target || !parentMayMessage(session.user.id, children, target)) {
+        return { error: PARENT_MESSAGE_REFUSED }
+      }
+    }
+
     // An adult never messages an under-18 ambassador alone: their parent joins the conversation.
     const guardians = await checkGuardians([session.user.id, otherUserId])
     if (!guardians.ok) {
       return { error: guardians.error }
     }
     const memberIds = guardians.memberIds
+
+    // Safeguarding: an under-18 ambassador talks privately only with their current coach and active admins
+    // (plus the parent added above). Read from the database on every request, so a coach change applies at once.
+    if (!(await minorThreadAllowed(memberIds))) {
+      return { error: MINOR_DM_REFUSED }
+    }
 
     // Check if a DM already exists with exactly these people
     const existingDM = await prisma.collaborationChannel.findFirst({
@@ -811,6 +838,10 @@ export async function sendDirectMessage(channelId: string, content: string) {
 
     if (!dm) {
       return { error: 'Conversation not found or access denied' }
+    }
+    // Safeguarding: an old conversation that breaks the under-18 rule keeps its history but takes no new messages.
+    if (!(await directThreadOpen(channelId))) {
+      return { error: MINOR_DM_OFF }
     }
 
     // Create message (using post model)
@@ -889,6 +920,8 @@ export async function getDirectMessageHistory(channelId: string) {
         role: true,
         coachProfile: { select: { firstName: true, lastName: true } },
         ambassadorProfile: { select: { firstName: true, lastName: true } },
+        associateProfile: { select: { firstName: true, lastName: true } },
+        discoveryHost: { select: { displayName: true } },
       }
     })
 
@@ -897,20 +930,19 @@ export async function getDirectMessageHistory(channelId: string) {
     const getUserName = (userId: string) => {
       const user = userMap.get(userId)
       if (!user) return 'Unknown'
-      return user.coachProfile
-        ? `${user.coachProfile.firstName} ${user.coachProfile.lastName}`
-        : user.ambassadorProfile
-          ? `${user.ambassadorProfile.firstName} ${user.ambassadorProfile.lastName}`
-          : user.email
+      return dmDisplayName(user, session.user.role)
     }
+
+    const canSend = await minorThreadAllowed(dm.members.map((m) => m.userId))
 
     return {
       conversation: {
         id: dm.id,
+        canSend,
         participants: dm.members.map(m => ({
           userId: m.userId,
           name: getUserName(m.userId),
-          email: userMap.get(m.userId)?.email || '',
+          email: dmEmail({ email: userMap.get(m.userId)?.email || '' }, session.user.role, m.userId === session.user.id),
           role: userMap.get(m.userId)?.role || '',
           isCurrentUser: m.userId === session.user.id,
         })),
@@ -971,16 +1003,23 @@ export async function getUsersForDM() {
         where: { userId: session.user.id },
         include: { coach: { select: { userId: true } } }
       })
+      // An under-18 ambassador sees only their current coach and active admins.
+      const minor = (await minorLinks([session.user.id])).length > 0
 
       whereClause = {
         OR: [
-          { role: 'ADMIN' },
+          ...(minor
+            ? [{ role: 'ADMIN', status: 'ACTIVE' }, { extraRoles: { has: 'ADMIN' }, status: 'ACTIVE' }]
+            : [{ role: 'ADMIN' }]),
           ...(ambassador?.coach?.userId ? [{ id: ambassador.coach.userId }] : [])
         ],
         id: { not: session.user.id }
       }
+    } else if (session.user.role === 'PARENT') {
+      // Parents: only their own child's coach and the admin team (same rule as getOrCreateDirectMessage).
+      return { users: await parentContacts(session.user.id) }
     } else {
-      // Any other role (PARENT, SUB_ADMIN, associate roles) has no DM directory.
+      // Any other role (SUB_ADMIN, associate roles) has no DM directory.
       // Without this branch whereClause stays {} and findMany returns every user.
       return { users: [] }
     }
@@ -997,8 +1036,15 @@ export async function getUsersForDM() {
       orderBy: { email: 'asc' }
     })
 
+    // Safeguarding: nobody's list shows an under-18 ambassador unless they are that minor's coach or an active admin.
+    const minors = await minorLinks(users.map((u) => u.id))
+    const viewerIsAdmin = minors.length > 0 && (await activeAdminIds([session.user.id])).has(session.user.id)
+    const hidden = new Set(
+      minors.filter((m) => !viewerIsAdmin && m.coachUserId !== session.user.id).map((m) => m.userId)
+    )
+
     return {
-      users: users.map(u => ({
+      users: users.filter((u) => !hidden.has(u.id)).map(u => ({
         id: u.id,
         email: u.email,
         role: u.role,
@@ -1539,6 +1585,9 @@ export async function updatePost(postId: string, content: string) {
     if (post.authorId !== session.user.id && session.user.role !== 'ADMIN') {
       return { error: 'Unauthorized' }
     }
+    if (!(await directThreadOpen(post.channelId))) {
+      return { error: MINOR_DM_OFF }
+    }
 
     const updated = await prisma.channelPost.update({
       where: { id: postId },
@@ -1578,6 +1627,7 @@ export async function updateReply(replyId: string, content: string) {
   try {
     const reply = await prisma.channelPostReply.findUnique({
       where: { id: replyId },
+      include: { post: { select: { channelId: true } } },
     })
 
     if (!reply) {
@@ -1587,6 +1637,9 @@ export async function updateReply(replyId: string, content: string) {
     // Only author or admin can edit
     if (reply.authorId !== session.user.id && session.user.role !== 'ADMIN') {
       return { error: 'Unauthorized' }
+    }
+    if (!(await directThreadOpen(reply.post.channelId))) {
+      return { error: MINOR_DM_OFF }
     }
 
     const updated = await prisma.channelPostReply.update({

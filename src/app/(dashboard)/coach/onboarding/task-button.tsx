@@ -35,7 +35,7 @@ export function OnboardingTaskButton({ taskId, taskLabel }: OnboardingTaskButton
 
   if (confirmed) {
     return (
-      <Button size="sm" variant="outline" disabled className="text-green-600">
+      <Button size="sm" variant="outline" disabled className="text-green-700">
         <Check className="mr-2 h-4 w-4" />
         Confirmed
       </Button>

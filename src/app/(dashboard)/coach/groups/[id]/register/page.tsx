@@ -83,7 +83,7 @@ export default async function GroupRegisterPage({
             key={s.id}
             href={`/coach/groups/${group.id}/register?session=${s.id}`}
             className={`min-h-[40px] rounded-full border px-3 py-2 text-sm ${
-              s.id === current.id ? 'border-primary-600 bg-primary-600 text-white' : 'bg-white text-gray-700'
+              s.id === current.id ? 'border-primary-600 bg-primary-700 text-white' : 'bg-white text-gray-700'
             }`}
           >
             Week {s.weekNo ?? '-'}

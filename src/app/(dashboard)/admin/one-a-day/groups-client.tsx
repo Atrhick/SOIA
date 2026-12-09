@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Mail, Search } from 'lucide-react'
 import { ClientPager, usePaged } from '@/components/ui/client-pager'
@@ -46,6 +46,8 @@ export function NudgeList({ data, canAct, needsHelpDays }: { data: AdminGroupsDa
   const [q, setQ] = useState('')
   const [who, setWho] = useState<Who>('all')
   const [confirmAll, setConfirmAll] = useState(false)
+  // Set synchronously, so a double tap can't send twice before the disabled state renders.
+  const inFlight = useRef(false)
 
   const everyone = useMemo(() => data.groups.flatMap((g) => g.members).filter((m) => m.needsHelp)
     .sort((a, b) => (a.daysQuiet === null ? 1 : 0) - (b.daysQuiet === null ? 1 : 0) || (b.daysQuiet ?? 0) - (a.daysQuiet ?? 0) || a.name.localeCompare(b.name)), [data])
@@ -59,6 +61,8 @@ export function NudgeList({ data, canAct, needsHelpDays }: { data: AdminGroupsDa
   if (!data.current) return null
 
   async function checkIn(m: AdminGroupMember) {
+    if (inFlight.current || sent.has(m.userId)) return
+    inFlight.current = true
     setBusy(m.userId); setError(null); setNotice(null)
     try {
       const r = await sendOutreachCheckIn(m.userId)
@@ -67,11 +71,14 @@ export function NudgeList({ data, canAct, needsHelpDays }: { data: AdminGroupsDa
     } catch {
       setError('Something went wrong. Please try again.')
     } finally {
+      inFlight.current = false
       setBusy(null)
     }
   }
 
   async function checkInAll() {
+    if (inFlight.current) return
+    inFlight.current = true
     setBusy('all'); setError(null); setNotice(null)
     try {
       const r = await sendOutreachCheckInBulk(pending.map((m) => m.userId))
@@ -80,6 +87,7 @@ export function NudgeList({ data, canAct, needsHelpDays }: { data: AdminGroupsDa
     } catch {
       setError('Something went wrong. Please try again.')
     } finally {
+      inFlight.current = false
       setBusy(null)
     }
   }
@@ -87,7 +95,7 @@ export function NudgeList({ data, canAct, needsHelpDays }: { data: AdminGroupsDa
   const tab = (k: Who, label: string) => (
     <button type="button" onClick={() => { setWho(k); paged.setPage(1) }} aria-pressed={who === k}
       className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold ${focus} ${who === k ? 'border-primary-700 bg-primary-700 text-white' : 'border-gray-300 text-gray-700 hover:border-gray-400'}`}>
-      {label}<span className={`rounded-full px-1.5 text-xs ${who === k ? 'bg-white/20' : 'bg-gray-100 text-gray-600'}`}>{counts[k]}</span>
+      {label}<span className={`rounded-full px-1.5 text-xs ${who === k ? 'bg-primary-900 text-white' : 'bg-gray-100 text-gray-600'}`}>{counts[k]}</span>
     </button>
   )
 

@@ -69,10 +69,19 @@ export function StatusBox({ messageId, status, hasAssignee }: { messageId: strin
     setB({ ok: true, text: 'Status changed. The sender has been told.' })
     router.refresh()
   }
-  const label = (s: (typeof TEAM_STATUS_CHOICES)[number]) => (s === 'ASSIGNED' ? (status === 'DONE' ? 'Open again' : 'No longer waiting') : s === 'DONE' ? 'Mark done' : TEAM_STATUS_LABEL[s])
+  // Every status change emails the sender (notifySupport 'STATUS'), so each button says so.
+  const label = (s: (typeof TEAM_STATUS_CHOICES)[number]) =>
+    s === 'ASSIGNED'
+      ? (status === 'DONE' ? 'Open again and email them' : 'No longer waiting: email them')
+      : s === 'DONE'
+        ? 'Mark done and email them'
+        : s === 'WAITING_ON_SENDER'
+          ? 'Waiting on sender: email them'
+          : TEAM_STATUS_LABEL[s]
   return (
     <div className="space-y-2">
       <p className={kit.label}>Status</p>
+      <p className={kit.hint}>Changing the status emails the sender and tells them in the app.</p>
       <div className="flex flex-wrap gap-2">
         {TEAM_STATUS_CHOICES.filter((s) => s !== status && (hasAssignee || s === 'DONE')).map((s) => (
           <button key={s} type="button" className={kit.secondary} disabled={!!busy} onClick={() => go(s)}>

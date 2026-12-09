@@ -102,7 +102,7 @@ export default async function AmbassadorDashboardPage() {
   return (
     <div className="space-y-8">
       {/* Welcome Section - Amber themed */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-amber-500 to-orange-500 rounded-2xl p-6 text-white shadow-lg">
+      <div className="relative overflow-hidden bg-gradient-to-r from-amber-700 to-orange-700 rounded-2xl p-6 text-white shadow-lg">
         <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjEuNSIgZmlsbD0icmdiYSgyNTUsMjU1LDI1NSwwLjEpIi8+PC9nPjwvc3ZnPg==')] opacity-50"></div>
         <div className="relative">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -110,7 +110,7 @@ export default async function AmbassadorDashboardPage() {
               <h1 className="text-2xl font-bold">
                 {getGreeting()}, {ambassador.firstName}!
               </h1>
-              <p className="mt-1 text-amber-100 flex items-center gap-2">
+              <p className="mt-1 text-amber-50 flex items-center gap-2">
                 <User className="h-4 w-4" />
                 Your coach: {ambassador.coach.firstName} {ambassador.coach.lastName}
               </p>
@@ -150,7 +150,7 @@ export default async function AmbassadorDashboardPage() {
                 <span className="text-sm font-medium text-gray-700">
                   {completedTasks.length} of {requiredTasks.length} tasks completed
                 </span>
-                <span className="text-lg font-bold text-amber-600">{progressPercentage}%</span>
+                <span className="text-lg font-bold text-amber-700">{progressPercentage}%</span>
               </div>
               <Progress value={progressPercentage} className="h-2.5" />
             </div>
@@ -315,7 +315,7 @@ export default async function AmbassadorDashboardPage() {
             <Link href="/ambassador/time" className="quick-action group">
               <Clock className="h-6 w-6 text-gray-400 quick-action-icon mb-2 group-hover:text-amber-600" />
               <span className="text-sm font-medium text-gray-700 group-hover:text-amber-700">
-                Time Clock
+                Time
               </span>
             </Link>
             <Link href="/ambassador/collaboration" className="quick-action group">

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { saveMyHostSettings } from '@/lib/actions/discovery-admin'
 import { TimeZoneSelect } from './time-zone-select'
+import { confirmWaitingEmails } from './confirm-waiting-emails'
 
 const input = 'w-full h-10 rounded-lg border border-gray-300 px-3 text-sm'
 
@@ -19,6 +20,8 @@ export function MyHostSettings({ timezone, meetingUrl, ageLabels, active }: { ti
   async function save(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true); setMsg(null)
+    // A new time zone can open times for people waiting for one: say how many and ask first.
+    if (!(await confirmWaitingEmails({}))) { setBusy(false); return }
     const r = await saveMyHostSettings({ timezone: tz, meetingUrl: url })
     setBusy(false)
     if ('error' in r) setMsg({ ok: false, text: r.error })

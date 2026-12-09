@@ -367,7 +367,7 @@ export function TimeScreen({ data }: { data: MyTime }) {
               {dayMinutes.map((m, i) => (
                 <div
                   key={days[i]}
-                  className={cn('rounded', m === 0 ? 'bg-gray-200' : days[i] === todayKey ? 'bg-primary-600' : 'bg-primary-400')}
+                  className={cn('rounded', m === 0 ? 'bg-gray-200' : days[i] === todayKey ? 'bg-primary-700' : 'bg-primary-400')}
                   style={{ height: m === 0 ? 2 : `${Math.max(6, (m / maxDay) * 100)}%` }}
                 />
               ))}
@@ -398,7 +398,7 @@ export function TimeScreen({ data }: { data: MyTime }) {
                     <span className="font-mono font-semibold">{formatMinutes(minutes)}</span>
                   </div>
                   <div className="mt-1.5 h-1.5 rounded bg-gray-100">
-                    <div className="h-1.5 rounded bg-primary-600" style={{ width: `${(minutes / Math.max(1, weekMinutes)) * 100}%` }} />
+                    <div className="h-1.5 rounded bg-primary-700" style={{ width: `${(minutes / Math.max(1, weekMinutes)) * 100}%` }} />
                   </div>
                 </div>
               ))}

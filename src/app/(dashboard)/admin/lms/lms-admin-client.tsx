@@ -173,8 +173,8 @@ export function LMSAdminClient({ courses, stats }: LMSAdminClientProps) {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">LMS Courses</h1>
-          <p className="text-gray-600">Create and manage learning courses for coaches and ambassadors</p>
+          <h1 className="text-2xl font-bold text-gray-900">Learning</h1>
+          <p className="text-gray-600">Create and manage the courses coaches and ambassadors take</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -386,17 +386,22 @@ export function LMSAdminClient({ courses, stats }: LMSAdminClientProps) {
                     <div className="flex items-center justify-end gap-1 relative">
                       <Link
                         href={`/admin/lms/${course.id}`}
-                        className="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded"
+                        className="p-2 text-gray-600 hover:text-blue-700 hover:bg-blue-50 rounded"
                         title="Edit"
+                        aria-label={`Edit ${course.title}`}
                       >
-                        <Pencil className="h-4 w-4" />
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
                       </Link>
                       <button
                         onClick={() => setOpenMenu(openMenu === course.id ? null : course.id)}
-                        className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded"
+                        className="p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded"
                         disabled={isSubmitting}
+                        title="More actions"
+                        aria-label={`More actions for ${course.title}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openMenu === course.id}
                       >
-                        <MoreVertical className="h-4 w-4" />
+                        <MoreVertical className="h-4 w-4" aria-hidden="true" />
                       </button>
 
                       {/* Dropdown Menu */}

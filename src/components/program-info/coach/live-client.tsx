@@ -32,7 +32,7 @@ export function ShareLink({ path }: { path: string }) {
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-stretch">
         <div className="min-w-0 break-all rounded-xl border border-gray-300 bg-gray-50 px-3.5 py-3 text-[15px] lg:flex-1 lg:truncate lg:break-normal" title={shown}>{shown || path}</div>
         <div className="grid grid-cols-2 gap-2.5 lg:flex">
-          <button type="button" onClick={copy} className={`${copied ? 'bg-green-700 hover:bg-green-800' : 'bg-violet-700 hover:bg-violet-800'} inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-5 text-base font-bold text-white ${ui.ring}`}>
+          <button type="button" onClick={copy} className={`${copied ? 'bg-green-700 hover:bg-green-800' : 'bg-primary-700 hover:bg-primary-800'} inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-5 text-base font-bold text-white ${ui.ring}`}>
             {copied && <CheckIcon />}{copied ? 'Copied' : 'Copy link'}
           </button>
           <a href={path} target="_blank" rel="noreferrer" className={`${ui.secondary} min-h-[48px] text-base`}>View page</a>

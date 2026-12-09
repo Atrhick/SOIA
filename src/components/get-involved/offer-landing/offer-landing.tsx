@@ -44,6 +44,9 @@ export function OfferLanding({ signup, page, business, more, preview = false }: 
   const t = page.theme ?? DEFAULT_OFFER_THEME
   // The page's colours, as CSS variables; the embedded sign-up form picks them up too (offer-landing.module.css).
   const Main = preview ? 'div' : 'main'
+  // The page's one H1 is the hook. Inside a back-office screen (preview) the screen has its own H1, so the
+  // hook drops to H2 there; the public page keeps its H1.
+  const HeroHeading = preview ? 'h2' : 'h1'
   // A page with its own colours uses them for the sponsorship box and handwritten notes too; pages on the
   // standard colours keep the warm amber for those.
   const own = !!page.theme
@@ -68,7 +71,7 @@ export function OfferLanding({ signup, page, business, more, preview = false }: 
           <div className="mx-auto flex max-w-[1120px] flex-wrap items-start gap-10 px-5 pb-14 pt-12">
             <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-[18px]">
               {page.eyebrow && <p className={`m-0 ${eyebrowCls}`}>{page.eyebrow}</p>}
-              <h1 id="hero-h" className="m-0 text-[clamp(34px,5vw,52px)] font-extrabold leading-[1.08] tracking-[-0.02em]">{page.hook}</h1>
+              <HeroHeading id="hero-h" className="m-0 text-[clamp(34px,5vw,52px)] font-extrabold leading-[1.08] tracking-[-0.02em]">{page.hook}</HeroHeading>
               <p className="m-0 text-[19px] leading-[1.55] text-slate-700">{page.intro}</p>
               {page.bullets.length > 0 && (
                 <ul className="m-0 flex list-none flex-col gap-3 p-0 text-[17px] leading-normal">

@@ -65,7 +65,7 @@ function Toast({
       'fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg',
       'animate-in slide-in-from-bottom-5 fade-in duration-300',
       type === 'success'
-        ? 'bg-green-600 text-white'
+        ? 'bg-green-700 text-white'
         : 'bg-red-600 text-white'
     )}>
       {type === 'success' ? (
@@ -203,7 +203,7 @@ export default function BusinessIdeaEditPage() {
         return {
           color: 'bg-green-100 text-green-700 border-green-200',
           icon: CheckCircle2,
-          iconColor: 'text-green-500',
+          iconColor: 'text-green-700',
           label: 'Approved',
         }
       case 'SUBMITTED':
@@ -211,21 +211,21 @@ export default function BusinessIdeaEditPage() {
         return {
           color: 'bg-yellow-100 text-yellow-700 border-yellow-200',
           icon: Clock,
-          iconColor: 'text-yellow-500',
+          iconColor: 'text-yellow-700',
           label: status === 'SUBMITTED' ? 'Submitted' : 'Under Review',
         }
       case 'NEEDS_REVISION':
         return {
           color: 'bg-orange-100 text-orange-700 border-orange-200',
           icon: AlertCircle,
-          iconColor: 'text-orange-500',
+          iconColor: 'text-orange-700',
           label: 'Needs Revision',
         }
       case 'REJECTED':
         return {
           color: 'bg-red-100 text-red-700 border-red-200',
           icon: AlertCircle,
-          iconColor: 'text-red-500',
+          iconColor: 'text-red-600',
           label: 'Rejected',
         }
       default:
@@ -402,7 +402,7 @@ export default function BusinessIdeaEditPage() {
                   disabled={isSaving || isSubmitting}
                   className={cn(
                     'min-w-[140px] transition-all duration-300',
-                    saveSuccess && 'bg-green-600 hover:bg-green-600 text-white border-green-600'
+                    saveSuccess && 'bg-green-700 hover:bg-green-800 text-white border-green-700'
                   )}
                 >
                   {isSaving ? (
@@ -426,7 +426,7 @@ export default function BusinessIdeaEditPage() {
                   type="button"
                   onClick={handleSubmit}
                   disabled={isSaving || isSubmitting || !title || !description}
-                  className="min-w-[180px] bg-amber-500 hover:bg-amber-600"
+                  className="min-w-[180px] bg-amber-700 hover:bg-amber-800"
                 >
                   {isSubmitting ? (
                     <>
@@ -473,19 +473,19 @@ export default function BusinessIdeaEditPage() {
           <CardContent>
             <ul className="space-y-3 text-sm text-gray-600">
               <li className="flex items-start gap-2">
-                <span className="text-amber-500 font-bold">1.</span>
+                <span className="text-amber-700 font-bold">1.</span>
                 <span><strong>Solve a problem:</strong> Think about challenges you or people around you face. Great businesses solve real problems.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-amber-500 font-bold">2.</span>
+                <span className="text-amber-700 font-bold">2.</span>
                 <span><strong>Know your customer:</strong> Be specific about who would buy from you. The more you understand them, the better.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-amber-500 font-bold">3.</span>
+                <span className="text-amber-700 font-bold">3.</span>
                 <span><strong>Start small:</strong> You don&apos;t need a huge idea. Many successful businesses started with a simple concept.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-amber-500 font-bold">4.</span>
+                <span className="text-amber-700 font-bold">4.</span>
                 <span><strong>Be passionate:</strong> Choose something you care about. Your enthusiasm will show and help you succeed.</span>
               </li>
             </ul>

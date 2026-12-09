@@ -193,7 +193,7 @@ export function SurveyResultsClient({
         <button
           onClick={handleExport}
           disabled={isExporting || stats.totalSubmissions === 0}
-          className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
+          className="flex items-center gap-2 px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 disabled:opacity-50"
         >
           <Download className="h-4 w-4" />
           {isExporting ? 'Exporting...' : 'Export CSV'}
@@ -361,7 +361,7 @@ export function SurveyResultsClient({
               </div>
               <div className="mt-4 text-center">
                 <p className="text-lg font-semibold">
-                  Pass Rate: <span className="text-green-600">{stats.quizStats.passRate.toFixed(1)}%</span>
+                  Pass Rate: <span className="text-green-700">{stats.quizStats.passRate.toFixed(1)}%</span>
                 </p>
                 <p className="text-sm text-gray-500">
                   (Passing score: {survey.passingScore}%)
@@ -377,7 +377,7 @@ export function SurveyResultsClient({
               <div className="text-center py-8">
                 <p className="text-4xl font-bold text-blue-600">{stats.quizStats.averageScore.toFixed(1)}%</p>
                 <p className="text-gray-500 mt-2">Average Score</p>
-                <p className="text-sm text-gray-400 mt-4">
+                <p className="text-sm text-gray-500 mt-4">
                   {stats.totalSubmissions} submission{stats.totalSubmissions !== 1 ? 's' : ''}
                 </p>
               </div>
@@ -392,7 +392,7 @@ export function SurveyResultsClient({
                 <p className="text-gray-500">
                   This quiz is in practice mode. Scores are not calculated or tracked.
                 </p>
-                <p className="text-sm text-gray-400 mt-2">
+                <p className="text-sm text-gray-500 mt-2">
                   Users can take this quiz for learning purposes without being evaluated.
                 </p>
               </div>
@@ -521,14 +521,14 @@ export function SurveyResultsClient({
                           <div className="text-right">
                             <p className="font-medium">{response.score.toFixed(0)}%</p>
                             {survey.scoreMode === 'PASS_FAIL' && (
-                              <p className={`text-sm ${response.passed ? 'text-green-600' : 'text-red-600'}`}>
+                              <p className={`text-sm ${response.passed ? 'text-green-700' : 'text-red-600'}`}>
                                 {response.passed ? 'Passed' : 'Failed'}
                               </p>
                             )}
                           </div>
                         )}
                         {survey.type === 'QUIZ' && survey.scoreMode === 'NO_SCORING' && (
-                          <span className="text-sm text-gray-400">Practice</span>
+                          <span className="text-sm text-gray-500">Practice</span>
                         )}
                         {expandedResponse === response.id ? (
                           <ChevronUp className="h-5 w-5 text-gray-400" />

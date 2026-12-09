@@ -363,7 +363,7 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
                 <AlertTriangle className="h-5 w-5" />
                 <h3 className="text-sm font-semibold">Parent/Guardian Information Required</h3>
               </div>
-              <p className="text-sm text-amber-600">
+              <p className="text-sm text-amber-700">
                 This ambassador is under 18 years old. Parent/guardian consent and information is required.
                 The parent/guardian will receive their own login to monitor the account.
               </p>
@@ -399,7 +399,7 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
                   placeholder="name@example.com"
                   required={requiresParentalConsent}
                 />
-                <p className="text-xs text-amber-600">
+                <p className="text-xs text-amber-700">
                   A login will be created for the parent to monitor their child&apos;s account.
                 </p>
               </div>
@@ -453,7 +453,7 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
                   <div key={feature.id} className="p-3 flex items-center justify-between">
                     <div className="flex-1">
                       <span className="font-medium text-sm">{info.label}</span>
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-gray-500">
                         Role default: {roleDefault ? 'Allowed' : 'Not allowed'}
                       </p>
                     </div>
@@ -598,9 +598,11 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
                         <Button
                           size="sm"
                           variant="outline"
-                          className="text-green-600 border-green-200 hover:bg-green-50"
+                          className="text-green-700 border-green-200 hover:bg-green-50"
                           onClick={() => handleStatusChange(ambassador.id, 'APPROVED')}
                           disabled={loadingId === ambassador.id}
+                          aria-label={`Approve ${ambassador.firstName} ${ambassador.lastName}`}
+                          title="Approve"
                         >
                           <Check className="h-4 w-4" />
                         </Button>
@@ -610,6 +612,8 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
                           className="text-red-600 border-red-200 hover:bg-red-50"
                           onClick={() => handleStatusChange(ambassador.id, 'ON_HOLD')}
                           disabled={loadingId === ambassador.id}
+                          aria-label={`Put ${ambassador.firstName} ${ambassador.lastName} on hold`}
+                          title="Put on hold"
                         >
                           <X className="h-4 w-4" />
                         </Button>
@@ -625,6 +629,7 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
                           )
                         }
                         disabled={loadingId === ambassador.id}
+                        aria-label={`Status of ${ambassador.firstName} ${ambassador.lastName}`}
                         className="text-sm border rounded px-2 py-1"
                       >
                         {statusOptions.map((option) => (

@@ -423,7 +423,7 @@ export function LessonAudioPlayer({ lessonId, audio, startAt = 0, alreadyComplet
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-gray-900">
-            <Headphones className="h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
+            <Headphones className="h-4 w-4 shrink-0 text-primary-700" aria-hidden="true" />
             <span className="truncate">Listen to this lesson</span>
           </div>
           <label className="flex items-center gap-1 text-sm text-gray-600">
@@ -524,7 +524,7 @@ export function LessonAudioPlayer({ lessonId, audio, startAt = 0, alreadyComplet
             type="button"
             onClick={toggle}
             aria-label={playing ? 'Pause' : time > 1 ? 'Resume' : 'Play'}
-            className="mx-1 flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-600 text-white shadow hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+            className="mx-1 flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-700 text-white shadow hover:bg-primary-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
           >
             <PlayIcon className="h-6 w-6" aria-hidden="true" />
           </button>
@@ -600,14 +600,14 @@ export function LessonAudioPlayer({ lessonId, audio, startAt = 0, alreadyComplet
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
           <div className="h-1 w-full bg-gray-100" aria-hidden="true">
-            <div className="h-1 bg-primary-600" style={{ width: `${Math.min(100, (time / max) * 100)}%` }} />
+            <div className="h-1 bg-primary-700" style={{ width: `${Math.min(100, (time / max) * 100)}%` }} />
           </div>
           <div className="mx-auto flex max-w-5xl items-center gap-1 px-2 py-1.5 sm:gap-2 sm:px-4">
             <button
               type="button"
               onClick={toggle}
               aria-label={playing ? 'Pause' : 'Play'}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-600 text-white hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-700 text-white hover:bg-primary-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
             >
               <PlayIcon className="h-5 w-5" aria-hidden="true" />
             </button>

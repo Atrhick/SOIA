@@ -657,7 +657,7 @@ export function CourseEditorClient({ course, availableSurveys, otherCourses = []
             <button
               onClick={handlePublish}
               disabled={isSubmitting}
-              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 disabled:opacity-50"
             >
               <Play className="h-4 w-4" />
               Publish
@@ -666,7 +666,7 @@ export function CourseEditorClient({ course, availableSurveys, otherCourses = []
             <button
               onClick={handleUnpublish}
               disabled={isSubmitting}
-              className="flex items-center gap-2 px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 bg-yellow-700 text-white rounded-lg hover:bg-yellow-800 disabled:opacity-50"
             >
               Unpublish
             </button>
@@ -678,7 +678,7 @@ export function CourseEditorClient({ course, availableSurveys, otherCourses = []
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 flex items-center justify-between">
           {error}
-          <button onClick={() => setError('')} className="text-red-500 hover:text-red-700">
+          <button onClick={() => setError('')} className="text-red-600 hover:text-red-700">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -805,7 +805,7 @@ export function CourseEditorClient({ course, availableSurveys, otherCourses = []
                     ) : (
                       <>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-medium text-gray-400 bg-gray-100 px-2 py-0.5 rounded">
+                          <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded">
                             Module {moduleIndex + 1}
                           </span>
                           <span className="font-medium text-gray-900">{module.title}</span>
@@ -941,7 +941,7 @@ export function CourseEditorClient({ course, availableSurveys, otherCourses = []
                                     {lesson.estimatedDuration}m
                                   </span>
                                 )}
-                                <span className="text-xs text-gray-400">
+                                <span className="text-xs text-gray-500">
                                   ({lesson.contentBlocks.length} block
                                   {lesson.contentBlocks.length !== 1 ? 's' : ''})
                                 </span>
@@ -1030,7 +1030,7 @@ export function CourseEditorClient({ course, availableSurveys, otherCourses = []
                                         <span className="text-sm text-gray-700">
                                           {block.title || contentTypeLabels[block.type]}
                                         </span>
-                                        <span className="text-xs text-gray-400 ml-2">
+                                        <span className="text-xs text-gray-500 ml-2">
                                           {contentTypeLabels[block.type]}
                                         </span>
                                       </div>
@@ -1146,7 +1146,7 @@ export function CourseEditorClient({ course, availableSurveys, otherCourses = []
                             <button
                               onClick={() => handleAddLesson(module.id)}
                               disabled={isSubmitting}
-                              className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50"
+                              className="px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 disabled:opacity-50"
                             >
                               {isSubmitting ? 'Adding...' : 'Add Lesson'}
                             </button>

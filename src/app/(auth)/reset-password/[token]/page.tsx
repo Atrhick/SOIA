@@ -25,7 +25,7 @@ export default async function ResetPasswordPage({ params }: Props) {
             <div className="mt-8">
               <Link
                 href="/forgot-password"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white font-semibold rounded-xl transition-all duration-300 hover:bg-primary-700"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-primary-700 text-white font-semibold rounded-xl transition-all duration-300 hover:bg-primary-800"
               >
                 Request a new link
               </Link>

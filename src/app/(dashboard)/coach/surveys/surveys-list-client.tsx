@@ -184,7 +184,7 @@ function SurveyCard({ survey, basePath }: { survey: Survey; basePath: string }) 
                     </span>
                   </>
                 ) : (
-                  <span className="flex items-center gap-1 text-green-600">
+                  <span className="flex items-center gap-1 text-green-700">
                     <CheckCircle className="h-4 w-4" />
                     Completed
                   </span>

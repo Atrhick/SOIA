@@ -195,7 +195,7 @@ export function EditAmbassadorDialog({
                 required={hasLogin}
               />
               {emailChanged && (
-                <p className="text-xs text-amber-600">
+                <p className="text-xs text-amber-700">
                   This is also their sign-in email. After saving, they must sign in with the new
                   address. Let them know.
                 </p>

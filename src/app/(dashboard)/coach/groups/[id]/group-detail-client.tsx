@@ -104,7 +104,7 @@ export function GroupDetailClient({
                 if (!('error' in r)) setAdding([])
                 return r
               })}
-              className="mt-3 w-full rounded-lg bg-primary-600 px-4 py-3 font-semibold text-white disabled:opacity-50 sm:w-auto"
+              className="mt-3 w-full rounded-lg bg-primary-700 px-4 py-3 font-semibold text-white disabled:opacity-50 sm:w-auto"
             >
               Add to group
             </button>

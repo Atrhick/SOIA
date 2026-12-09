@@ -49,7 +49,7 @@ export default async function CoachGroupsPage() {
                 return (
                   <li key={g.id}>
                     <Link href={`/coach/groups/${g.id}`} className="flex items-center gap-3 py-3">
-                      <Users className="h-5 w-5 shrink-0 text-primary-600" />
+                      <Users className="h-5 w-5 shrink-0 text-primary-700" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium text-gray-900">
                           {g.name} {!g.isActive && <span className="text-sm text-gray-500">(archived)</span>}

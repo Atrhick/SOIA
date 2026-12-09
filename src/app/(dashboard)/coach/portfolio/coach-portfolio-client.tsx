@@ -82,11 +82,11 @@ function PieceRow({ p, readOnly }: { p: CoachPiece; readOnly: boolean }) {
                 {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
                 <div className="flex flex-wrap gap-3">
                   <button disabled={busy} onClick={() => send('REVIEWED')}
-                    className="min-h-[44px] rounded-lg bg-green-600 px-5 font-medium text-white hover:bg-green-700 disabled:opacity-60">
+                    className="min-h-[44px] rounded-lg bg-green-700 px-5 font-medium text-white hover:bg-green-800 disabled:opacity-60">
                     Looks good
                   </button>
                   <button disabled={busy} onClick={() => send('REDO')}
-                    className="min-h-[44px] rounded-lg bg-amber-600 px-5 font-medium text-white hover:bg-amber-700 disabled:opacity-60">
+                    className="min-h-[44px] rounded-lg bg-amber-700 px-5 font-medium text-white hover:bg-amber-800 disabled:opacity-60">
                     Please redo
                   </button>
                 </div>

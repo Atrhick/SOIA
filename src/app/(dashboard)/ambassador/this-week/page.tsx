@@ -125,7 +125,7 @@ export default async function AmbassadorThisWeekPage() {
             Week {nextMeeting.weekNo ?? '-'} · {formatMeeting(nextMeeting.startsAt, group.timezone)}
           </p>
           {group.meetingLink && (
-            <a href={group.meetingLink} target="_blank" rel="noreferrer" className="break-all text-sm text-primary-600 underline">
+            <a href={group.meetingLink} target="_blank" rel="noreferrer" className="break-all text-sm text-primary-700 underline">
               {group.meetingLink}
             </a>
           )}
@@ -163,11 +163,11 @@ export default async function AmbassadorThisWeekPage() {
               </div>
               {r.action &&
                 (r.action.download ? (
-                  <a href={r.action.href} className="inline-flex min-h-[44px] items-center rounded-lg bg-primary-600 px-4 font-semibold text-white">
+                  <a href={r.action.href} className="inline-flex min-h-[44px] items-center rounded-lg bg-primary-700 px-4 font-semibold text-white">
                     {r.action.label}
                   </a>
                 ) : (
-                  <Link href={r.action.href} className="inline-flex min-h-[44px] items-center rounded-lg bg-primary-600 px-4 font-semibold text-white">
+                  <Link href={r.action.href} className="inline-flex min-h-[44px] items-center rounded-lg bg-primary-700 px-4 font-semibold text-white">
                     {r.action.label}
                   </Link>
                 ))}

@@ -331,7 +331,7 @@ export function ProfileForm({ ambassador }: ProfileFormProps) {
                       href={formData.instagramUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-pink-500 hover:underline py-2 block truncate"
+                      className="text-pink-600 hover:underline py-2 block truncate"
                     >
                       {formData.instagramUrl}
                     </a>
@@ -387,7 +387,7 @@ export function ProfileForm({ ambassador }: ProfileFormProps) {
                       href={formData.twitterUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-sky-500 hover:underline py-2 block truncate"
+                      className="text-sky-700 hover:underline py-2 block truncate"
                     >
                       {formData.twitterUrl}
                     </a>

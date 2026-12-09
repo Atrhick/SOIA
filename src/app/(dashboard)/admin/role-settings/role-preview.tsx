@@ -10,7 +10,7 @@ import { RoleConfig, billingLabel, formatDollars, isPaidRole } from '@/lib/get-i
 
 type Tab = 'assessment' | 'orientation' | 'join'
 
-const fakeInput = 'w-full min-h-[44px] rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-400'
+const fakeInput = 'w-full min-h-[44px] rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-500'
 const fakeBtn = 'inline-flex items-center justify-center h-12 px-5 rounded-xl text-sm font-semibold'
 
 export function RolePreview({ cfg, terms, termsVersion, onClose }: { cfg: RoleConfig; terms: string; termsVersion: string; onClose: () => void }) {

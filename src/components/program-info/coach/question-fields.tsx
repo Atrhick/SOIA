@@ -59,8 +59,8 @@ export function CostInput({ q, value, onChange, onBlur, error, disabled, idPrefi
           <legend className={`${ui.labelSm} mb-1.5 p-0`}>How often</legend>
           <div className="grid grid-cols-3 gap-2 lg:flex">
             {COST_FREQUENCIES.map((f) => (
-              <label key={f} className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[10px] border px-3 text-[15px] ${c.frequency === f ? 'border-violet-700 bg-violet-50' : 'border-gray-300 bg-white'}`}>
-                <input type="radio" name={`${id}-often`} value={f} checked={c.frequency === f} onChange={() => set({ frequency: f }, true)} className="h-5 w-5 accent-violet-700" />
+              <label key={f} className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[10px] border px-3 text-[15px] ${c.frequency === f ? 'border-primary-700 bg-primary-50' : 'border-gray-300 bg-white'}`}>
+                <input type="radio" name={`${id}-often`} value={f} checked={c.frequency === f} onChange={() => set({ frequency: f }, true)} className="h-5 w-5 accent-primary-700" />
                 {COST_FREQUENCY_LABELS[f]}
               </label>
             ))}
@@ -88,7 +88,7 @@ export function QuestionInput(props: InputProps & { extra?: React.ReactNode; row
     return (
       <div className="flex flex-col gap-1">
         <label className="flex min-h-[44px] cursor-pointer items-start gap-3 text-[15px] leading-snug">
-          <input type="checkbox" id={id} checked={value === true} disabled={disabled} onChange={(e) => onChange(e.target.checked, { immediate: true })} className="mt-0.5 h-5 w-5 flex-none accent-violet-700" />
+          <input type="checkbox" id={id} checked={value === true} disabled={disabled} onChange={(e) => onChange(e.target.checked, { immediate: true })} className="mt-0.5 h-5 w-5 flex-none accent-primary-700" />
           <span>{label ?? q.label}</span>
         </label>
         <FieldError id={`${id}-err`} text={error} />

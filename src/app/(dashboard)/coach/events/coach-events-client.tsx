@@ -65,7 +65,7 @@ export function CoachEventsClient({
           <CardContent className="py-4">
             <div className="flex items-center gap-4">
               <div className="p-3 bg-primary-100 rounded-lg">
-                <Calendar className="h-6 w-6 text-primary-600" />
+                <Calendar className="h-6 w-6 text-primary-700" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{upcomingEvents.length}</p>
@@ -116,7 +116,7 @@ export function CoachEventsClient({
           onClick={() => setActiveTab('upcoming')}
           className={`px-4 py-2 font-medium border-b-2 transition-colors ${
             activeTab === 'upcoming'
-              ? 'border-primary-500 text-primary-600'
+              ? 'border-primary-500 text-primary-700'
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >
@@ -126,7 +126,7 @@ export function CoachEventsClient({
           onClick={() => setActiveTab('past')}
           className={`px-4 py-2 font-medium border-b-2 transition-colors ${
             activeTab === 'past'
-              ? 'border-primary-500 text-primary-600'
+              ? 'border-primary-500 text-primary-700'
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >

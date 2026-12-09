@@ -42,5 +42,5 @@ export async function AddTaskPage({ role }: { role: Role }) {
   if (page.disabled) return <FeatureDisabled title="My tasks" icon={ListChecks} />
   const { result } = page
   if ('error' in result) return <ErrorBox message={result.error ?? 'Something went wrong.'} />
-  return <AddTaskForm basePath={BASE[role]} projects={result.projects} programs={result.programs} readOnly={result.readOnly} />
+  return <AddTaskForm basePath={BASE[role]} projects={result.projects} programs={result.programs} readOnly={result.readOnly} canTime={result.canTime} />
 }

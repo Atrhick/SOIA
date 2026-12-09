@@ -511,7 +511,7 @@ export function BizDevInterviewBookingClient({ calendar, prospect, token }: BizD
                     className={`
                       aspect-square flex items-center justify-center rounded-lg text-sm font-medium transition-all
                       ${isSelected
-                        ? 'bg-amber-600 text-white'
+                        ? 'bg-amber-700 text-white'
                         : isSelectable
                           ? 'hover:bg-amber-50 text-gray-900 bg-amber-50/50'
                           : isPast
@@ -600,7 +600,7 @@ export function BizDevInterviewBookingClient({ calendar, prospect, token }: BizD
                           className={`
                             px-4 py-3 rounded-lg border-2 text-sm font-medium transition-all
                             ${!slot.available
-                              ? 'border-gray-200 text-gray-400 cursor-not-allowed bg-gray-50'
+                              ? 'border-gray-200 text-gray-500 cursor-not-allowed bg-gray-50'
                               : selectedSlot?.id === slot.id
                                 ? 'border-amber-600 bg-amber-50 text-amber-700'
                                 : 'border-gray-200 hover:border-amber-300 text-gray-900'
@@ -693,7 +693,7 @@ export function BizDevInterviewBookingClient({ calendar, prospect, token }: BizD
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="w-full py-3 px-4 bg-amber-600 text-white font-medium rounded-lg hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                        className="w-full py-3 px-4 bg-amber-700 text-white font-medium rounded-lg hover:bg-amber-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                       >
                         {isSubmitting ? (
                           <>

@@ -160,7 +160,7 @@ export function PortfolioClient({
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary-600 px-5 font-medium text-white hover:bg-primary-700 disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary-700 px-5 font-medium text-white hover:bg-primary-800 disabled:opacity-60"
               >
                 <Upload className="h-4 w-4" /> {busy ? 'Saving...' : draft.id ? 'Save changes' : 'Hand it in'}
               </button>
@@ -213,7 +213,7 @@ export function PortfolioClient({
                     )}
                     {!readOnly && p.status === 'REDO' && p.id === latest.id && (
                       <button onClick={() => startEdit(p, true)}
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-amber-600 px-4 font-medium text-white hover:bg-amber-700">
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-amber-700 px-4 font-medium text-white hover:bg-amber-800">
                         <Pencil className="h-4 w-4" /> Hand it in again
                       </button>
                     )}

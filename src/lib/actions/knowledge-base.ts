@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { articleScope, canReadArticle, canReadCategory, categoryScope, requestedStatus } from '@/lib/knowledge-base/access'
 
 // ============================================
 // CATEGORIES
@@ -18,17 +19,24 @@ const categorySchema = z.object({
   allowedRoles: z.array(z.string()).default(['ADMIN', 'COACH', 'AMBASSADOR']),
 })
 
-export async function getKBCategories(role?: string) {
+/**
+ * Categories the signed-in person may see (by their current role, from the session). Article counts only
+ * count the articles they can read, so drafts never show up in a number.
+ */
+export async function getKBCategories() {
+  const session = await auth()
+  if (!session) return { error: 'Unauthorized' }
+  const role = session.user.role
+  const visible = articleScope(role)
   try {
     const categories = await prisma.kBCategory.findMany({
-      where: role && role !== 'ADMIN' ? {
-        allowedRoles: { has: role },
-      } : undefined,
+      where: categoryScope(role),
       include: {
-        _count: { select: { articles: true } },
+        _count: { select: { articles: { where: visible } } },
         children: {
+          where: categoryScope(role),
           include: {
-            _count: { select: { articles: true } },
+            _count: { select: { articles: { where: visible } } },
           },
         },
       },
@@ -39,6 +47,42 @@ export async function getKBCategories(role?: string) {
   } catch (error) {
     console.error('Error getting KB categories:', error)
     return { error: 'Failed to get categories' }
+  }
+}
+
+/**
+ * One category by slug with the articles (and sub-categories) the signed-in person may read. Same rules as
+ * getKBCategories / getKBArticles: role from the session; a category they can't see is "not found".
+ */
+export async function getKBCategoryBySlug(slug: string) {
+  const session = await auth()
+  if (!session) return { error: 'Unauthorized' }
+  if (typeof slug !== 'string' || !slug || slug.length > 300) return { error: 'Category not found' }
+  const role = session.user.role
+  try {
+    const category = await prisma.kBCategory.findUnique({
+      where: { slug },
+      include: {
+        parent: { select: { name: true, slug: true, allowedRoles: true } },
+        children: {
+          where: categoryScope(role),
+          orderBy: { sortOrder: 'asc' },
+          include: { _count: { select: { articles: { where: articleScope(role) } } } },
+        },
+        articles: {
+          where: articleScope(role),
+          orderBy: { updatedAt: 'desc' },
+          select: { id: true, title: true, slug: true, excerpt: true, viewCount: true, updatedAt: true },
+        },
+      },
+    })
+    if (!category || !canReadCategory(role, category)) return { error: 'Category not found' }
+    // Don't link to a parent the viewer can't open.
+    const parent = category.parent && canReadCategory(role, category.parent) ? { name: category.parent.name, slug: category.parent.slug } : null
+    return { category: { ...category, parent } }
+  } catch (error) {
+    console.error('Error getting KB category:', error)
+    return { error: 'Failed to get category' }
   }
 }
 
@@ -169,47 +213,54 @@ const articleSchema = z.object({
   allowedRoles: z.array(z.string()).default(['ADMIN', 'COACH', 'AMBASSADOR']),
 })
 
-export async function getKBArticles(options?: {
-  categoryId?: string
-  status?: string
-  role?: string
-  search?: string
-  limit?: number
-}) {
+const listOptionsSchema = z
+  .object({
+    categoryId: z.string().max(100).optional(),
+    /** Admins only; ignored for everyone else (they only ever get PUBLISHED). */
+    status: z.string().max(20).optional(),
+    search: z.string().max(200).optional(),
+    limit: z.number().int().min(1).max(1000).optional(),
+  })
+  .strip()
+
+/**
+ * Articles the signed-in person may read. The role comes from the session: admins get everything (and may
+ * filter by status); anyone else gets PUBLISHED articles whose allowedRoles include their current role.
+ */
+export async function getKBArticles(options?: z.input<typeof listOptionsSchema>) {
+  const session = await auth()
+  if (!session) return { error: 'Unauthorized' }
+  const role = session.user.role
+  const parsed = listOptionsSchema.safeParse(options ?? {})
+  if (!parsed.success) return { error: 'Invalid request' }
+  const opts = parsed.data
+
   try {
-    const where: Record<string, unknown> = {}
-
-    if (options?.categoryId) {
-      where.categoryId = options.categoryId
-    }
-
-    if (options?.status) {
-      where.status = options.status
-    } else if (options?.role !== 'ADMIN') {
-      where.status = 'PUBLISHED'
-    }
-
-    if (options?.role && options.role !== 'ADMIN') {
-      where.allowedRoles = { has: options.role }
-    }
-
-    if (options?.search) {
-      where.OR = [
-        { title: { contains: options.search, mode: 'insensitive' } },
-        { content: { contains: options.search, mode: 'insensitive' } },
-        { tags: { has: options.search } },
-      ]
-    }
-
+    const status = requestedStatus(role, opts.status)
+    const search = opts.search?.trim()
     const articles = await prisma.kBArticle.findMany({
-      where,
+      where: {
+        ...(opts.categoryId ? { categoryId: opts.categoryId } : {}),
+        ...(status ? { status } : {}),
+        // Last, so a non-admin's PUBLISHED + own-role limit always wins.
+        ...articleScope(role),
+        ...(search
+          ? {
+              OR: [
+                { title: { contains: search, mode: 'insensitive' as const } },
+                { content: { contains: search, mode: 'insensitive' as const } },
+                { tags: { has: search } },
+              ],
+            }
+          : {}),
+      },
       include: {
         category: {
           select: { id: true, name: true, slug: true },
         },
       },
       orderBy: { updatedAt: 'desc' },
-      take: options?.limit,
+      take: opts.limit,
     })
 
     return { articles }
@@ -219,7 +270,11 @@ export async function getKBArticles(options?: {
   }
 }
 
-export async function getKBArticleBySlug(slug: string, role?: string) {
+/** One article by slug, if the signed-in person may read it (same rule as getKBArticles). */
+export async function getKBArticleBySlug(slug: string) {
+  const session = await auth()
+  if (!session) return { error: 'Unauthorized' }
+  if (typeof slug !== 'string' || !slug || slug.length > 300) return { error: 'Article not found' }
   try {
     const article = await prisma.kBArticle.findUnique({
       where: { slug },
@@ -230,17 +285,9 @@ export async function getKBArticleBySlug(slug: string, role?: string) {
       },
     })
 
-    if (!article) {
+    // Same answer whether it doesn't exist or can't be read, so drafts and other roles' articles stay hidden.
+    if (!article || !canReadArticle(session.user.role, article)) {
       return { error: 'Article not found' }
-    }
-
-    // Check access
-    if (role && role !== 'ADMIN' && !article.allowedRoles.includes(role)) {
-      return { error: 'Access denied' }
-    }
-
-    if (role !== 'ADMIN' && article.status !== 'PUBLISHED') {
-      return { error: 'Article not published' }
     }
 
     // Increment view count

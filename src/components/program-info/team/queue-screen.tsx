@@ -50,8 +50,10 @@ export async function QueueScreen({ show: showParam, selectedId, pageView }: {
 
   return (
     <div className="mx-auto flex max-w-[1280px] flex-col gap-5">
+      {/* One page, phones: the queue heading is hidden, so the screen keeps a (screen-reader) H1 of its own. */}
+      {pageView && <h1 className="sr-only lg:hidden">Program page</h1>}
       <div className={pageView ? 'hidden lg:block' : ''}>
-        <h1 className="m-0 text-2xl font-extrabold text-gray-900 sm:text-[26px]">Program pages</h1>
+        <h1 className="m-0 text-2xl font-extrabold text-gray-900 sm:text-[26px]">Program page queue</h1>
         <p className="m-0 mt-1.5 text-base text-gray-700">Sorted by who needs to act next, longest waiting first.</p>
       </div>
       {pageView && (

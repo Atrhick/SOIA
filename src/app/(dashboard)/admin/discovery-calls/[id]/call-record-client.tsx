@@ -100,7 +100,7 @@ export function CallRecordClient({ data, now, children }: { data: CallRecordData
           {data.steps.map((s, i) => (
             <li key={s.label} aria-current={s.state === 'current' ? 'step' : undefined}
               className={`min-w-0 flex items-center gap-2 rounded-lg px-3 py-2.5 ${s.state === 'done' ? 'bg-green-100 text-green-800' : s.state === 'current' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-600'}`}>
-              <span className={`flex-none w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center ${s.state === 'done' ? 'bg-green-600' : s.state === 'current' ? 'bg-amber-600' : 'bg-gray-400'}`}>
+              <span className={`flex-none w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center ${s.state === 'done' ? 'bg-green-700' : s.state === 'current' ? 'bg-amber-700' : 'bg-gray-500'}`}>
                 {s.state === 'done' ? <Check className="h-3.5 w-3.5" aria-label="Done" /> : i + 1}
               </span>
               <span className="text-sm font-semibold">{s.label}</span>

@@ -28,6 +28,7 @@ import {
 import { AlertBanner } from '@/components/ui/alert-banner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CoreQuestionsClient, type CoreQuestionRow } from './core-questions-client'
+import { ConfirmDialog } from '@/components/tasks/confirm-dialog'
 import {
   Check,
   Copy,
@@ -85,6 +86,18 @@ interface ProgramRow {
 interface OwnerOption {
   id: string
   name: string
+  /** Login email, shown under the name so two people with the same name can be told apart. */
+  email?: string | null
+}
+
+/** One picker row: the name, with the login email underneath. */
+function OwnerOptionText({ option }: { option: OwnerOption }) {
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span>{option.name}</span>
+      {option.email && <span className="break-all text-xs text-gray-500">{option.email}</span>}
+    </span>
+  )
 }
 
 const ROLE_TAG: Record<ProgramOwnerRole, { label: string; className: string }> = {
@@ -171,6 +184,9 @@ export function ProgramsAdminClient({
   const [rejectTarget, setRejectTarget] = useState<ProgramRow | null>(null)
   const [rejectReason, setRejectReason] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<ProgramRow | null>(null)
+  // Owner picker: nothing is saved (or emailed) until the admin confirms.
+  const [ownerChange, setOwnerChange] = useState<{ program: ProgramRow; value: string } | null>(null)
+  const [ownerChangeError, setOwnerChangeError] = useState<string | null>(null)
   const [videoTarget, setVideoTarget] = useState<ProgramRow | null>(null)
   const [ntVideoUrl, setNtVideoUrl] = useState('')
   const [ntVideoIntro, setNtVideoIntro] = useState('')
@@ -180,6 +196,41 @@ export function ProgramsAdminClient({
     setVideoTarget(p)
     setNtVideoUrl(p.ntVideoUrl ?? '')
     setNtVideoIntro(p.ntVideoIntro ?? '')
+  }
+
+  const ownerOptionFor = (value: string): (OwnerOption & { role: 'coach' | 'ambassador' }) | null => {
+    const [role, id] = value.split(':')
+    if (role === 'COACH') {
+      const c = coaches.find((o) => o.id === id)
+      return c ? { ...c, role: 'coach' } : null
+    }
+    if (role === 'AMBASSADOR') {
+      const a = ambassadors.find((o) => o.id === id)
+      return a ? { ...a, role: 'ambassador' } : null
+    }
+    return null
+  }
+  const ownerChangeOption = ownerChange ? ownerOptionFor(ownerChange.value) : null
+
+  const confirmOwnerChange = () => {
+    if (!ownerChange) return
+    const { program, value } = ownerChange
+    setOwnerChangeError(null)
+    setError(null)
+    setNotice(null)
+    startTransition(async () => {
+      const result = await assignProgramOwner(program.id, value)
+      if (result?.error) {
+        setOwnerChangeError(result.error)
+        return
+      }
+      setOwnerChange(null)
+      setNotice(
+        value === UNASSIGNED_OWNER
+          ? `${program.name} has no owner now`
+          : `${ownerOptionFor(value)?.name ?? 'The new owner'} is now the owner of ${program.name}`
+      )
+    })
   }
 
   const inFlow = useMemo(() => new Set(inFlowIds), [inFlowIds])
@@ -226,7 +277,7 @@ export function ProgramsAdminClient({
       <div>
         <h1 className="text-2xl font-semibold text-gray-900 flex items-center gap-2">
           <Megaphone className="h-6 w-6 text-teal-600" />
-          Program Pages
+          Programs
         </h1>
         <p className="text-gray-500 mt-1">
           Assign each program to its owning coach or ambassador. Pages are written, checked and put
@@ -368,20 +419,16 @@ export function ProgramsAdminClient({
                         <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500 md:hidden">Owner</span>
                         <Select
                           value={encodeOwnerChoice(p)}
-                          onValueChange={(value) =>
-                            run(
-                              () => assignProgramOwner(p.id, value),
-                              value === UNASSIGNED_OWNER
-                                ? 'Program unassigned'
-                                : value.startsWith('AMBASSADOR:')
-                                  ? 'Ambassador assigned'
-                                  : 'Coach assigned'
-                            )
-                          }
+                          onValueChange={(value) => {
+                            setOwnerChangeError(null)
+                            setOwnerChange({ program: p, value })
+                          }}
                           disabled={isPending}
                         >
                           <SelectTrigger className="w-full md:w-[220px]" aria-label={`Owner of ${p.name}`}>
-                            <SelectValue placeholder="Assign an owner" />
+                            <SelectValue placeholder="Assign an owner">
+                              {p.ownerName ?? (p.ownerRole ? undefined : 'Unassigned')}
+                            </SelectValue>
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value={UNASSIGNED_OWNER}>Unassigned</SelectItem>
@@ -389,8 +436,8 @@ export function ProgramsAdminClient({
                               <SelectGroup>
                                 <SelectLabel>Coaches</SelectLabel>
                                 {coaches.map((c) => (
-                                  <SelectItem key={c.id} value={`COACH:${c.id}`}>
-                                    {c.name}
+                                  <SelectItem key={c.id} value={`COACH:${c.id}`} textValue={c.name}>
+                                    <OwnerOptionText option={c} />
                                   </SelectItem>
                                 ))}
                               </SelectGroup>
@@ -399,8 +446,8 @@ export function ProgramsAdminClient({
                               <SelectGroup>
                                 <SelectLabel>Ambassadors</SelectLabel>
                                 {ambassadors.map((a) => (
-                                  <SelectItem key={a.id} value={`AMBASSADOR:${a.id}`}>
-                                    {a.name}
+                                  <SelectItem key={a.id} value={`AMBASSADOR:${a.id}`} textValue={a.name}>
+                                    <OwnerOptionText option={a} />
                                   </SelectItem>
                                 ))}
                               </SelectGroup>
@@ -426,7 +473,7 @@ export function ProgramsAdminClient({
                               title={`/p/${p.slug}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-primary-600 hover:underline inline-flex min-w-0 items-center gap-1 break-all"
+                              className="text-primary-700 hover:underline inline-flex min-w-0 items-center gap-1 break-all"
                             >
                               /p/{p.slug}
                               <ExternalLink className="h-3 w-3" />
@@ -445,7 +492,7 @@ export function ProgramsAdminClient({
                             </Button>
                           </div>
                         ) : (
-                          <span className="text-gray-400">Not live</span>
+                          <span className="text-gray-500">Not live</span>
                         )}
                       </td>
                       <td className="-mx-2 flex flex-wrap items-center gap-1 md:mx-0 md:table-cell md:whitespace-nowrap md:px-4 md:py-3 md:text-right">
@@ -607,7 +654,7 @@ export function ProgramsAdminClient({
               href={reviewTarget ? `/p/${reviewTarget.slug}?preview=1` : '#'}
               target="_blank"
               rel="noreferrer"
-              className="mr-auto text-sm text-primary-600 hover:underline inline-flex items-center gap-1.5"
+              className="mr-auto text-sm text-primary-700 hover:underline inline-flex items-center gap-1.5"
             >
               <Eye className="h-4 w-4" />
               Preview the page
@@ -785,6 +832,51 @@ export function ProgramsAdminClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Owner change: confirmed first, because the new owner gets an email straight away. */}
+      <ConfirmDialog
+        open={ownerChange !== null}
+        title={
+          !ownerChange
+            ? ''
+            : ownerChange.value === UNASSIGNED_OWNER
+              ? `Remove ${ownerChange.program.ownerName ?? 'the owner'} as the owner of ${ownerChange.program.name}?`
+              : `Make ${ownerChangeOption?.name ?? 'this person'} the owner of ${ownerChange.program.name}?`
+        }
+        description={
+          !ownerChange
+            ? undefined
+            : ownerChange.value === UNASSIGNED_OWNER
+              ? 'The program will have no owner until you pick a new one. Nobody gets an email.'
+              : "They'll get an email asking them about their page."
+        }
+        confirmLabel={ownerChange?.value === UNASSIGNED_OWNER ? 'Remove owner' : 'Make them the owner'}
+        pending={isPending}
+        error={ownerChangeError}
+        onConfirm={confirmOwnerChange}
+        onCancel={() => {
+          setOwnerChange(null)
+          setOwnerChangeError(null)
+        }}
+      >
+        {ownerChange && ownerChangeOption && (
+          <dl className="grid grid-cols-1 gap-1 rounded-lg bg-gray-50 p-3 text-sm">
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="font-semibold text-gray-700">New owner:</dt>
+              <dd className="min-w-0 break-all text-gray-900">
+                {ownerChangeOption.name} ({ownerChangeOption.role})
+                {ownerChangeOption.email ? ` - ${ownerChangeOption.email}` : ''}
+              </dd>
+            </div>
+            {ownerChange.program.ownerName && (
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="font-semibold text-gray-700">Owner now:</dt>
+                <dd className="min-w-0 text-gray-900">{ownerChange.program.ownerName}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+      </ConfirmDialog>
     </div>
   )
 }
@@ -806,7 +898,7 @@ function ReviewVideo({ label, url }: { label: string; url?: string | null }) {
           />
         </div>
       ) : (
-        <p className="text-gray-400">Not provided - this step is skipped</p>
+        <p className="text-gray-500">Not provided - this step is skipped</p>
       )}
     </div>
   )
@@ -817,7 +909,7 @@ function ReviewField({ label, value }: { label: string; value?: string | null })
     <div>
       <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">{label}</p>
       <p className="whitespace-pre-wrap text-gray-800">
-        {value?.trim() ? value : <span className="text-gray-400">Not provided</span>}
+        {value?.trim() ? value : <span className="text-gray-500">Not provided</span>}
       </p>
     </div>
   )

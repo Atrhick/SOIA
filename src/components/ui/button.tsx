@@ -10,7 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-primary-600 text-white shadow hover:bg-primary-700 active:bg-primary-800',
+          'bg-primary-700 text-white shadow hover:bg-primary-800 active:bg-primary-900',
         destructive:
           'bg-red-600 text-white shadow-sm hover:bg-red-700 active:bg-red-800',
         outline:
@@ -18,16 +18,17 @@ const buttonVariants = cva(
         secondary:
           'bg-secondary-100 text-secondary-900 shadow-sm hover:bg-secondary-200 active:bg-secondary-300',
         ghost: 'hover:bg-gray-100 hover:text-gray-900 active:bg-gray-200',
-        link: 'text-primary-600 underline-offset-4 hover:underline',
+        link: 'text-primary-700 underline-offset-4 hover:underline',
         gradient:
-          'bg-gradient-to-r from-primary-600 to-primary-700 text-white shadow-md hover:from-primary-700 hover:to-primary-800 hover:shadow-lg active:from-primary-800 active:to-primary-900',
+          'bg-gradient-to-r from-primary-700 to-primary-800 text-white shadow-md hover:from-primary-800 hover:to-primary-900 hover:shadow-lg active:from-primary-900 active:to-primary-950',
         success:
-          'bg-green-600 text-white shadow-sm hover:bg-green-700 active:bg-green-800',
+          'bg-green-700 text-white shadow-sm hover:bg-green-800 active:bg-green-900',
         warning:
-          'bg-yellow-500 text-white shadow-sm hover:bg-yellow-600 active:bg-yellow-700',
+          'bg-yellow-400 text-gray-900 shadow-sm hover:bg-yellow-500 active:bg-yellow-600',
       },
       size: {
-        default: 'h-9 px-4 py-2',
+        // 44px tap target on phones, the dense 36px from the sm breakpoint up (tables, toolbars).
+        default: 'h-11 px-4 py-2 sm:h-9',
         sm: 'h-8 rounded-md px-3 text-xs',
         lg: 'h-11 rounded-md px-8 text-base',
         xl: 'h-12 rounded-lg px-10 text-base',

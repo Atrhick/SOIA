@@ -96,7 +96,7 @@ export function InstallPrompt() {
           <p id="nt-install-title" className="font-semibold text-gray-900">Add NowTransformed to your home screen</p>
           <p className="mt-0.5 text-sm text-gray-600">Open the back office in one tap, like an app, and get notifications on your phone.</p>
         </div>
-        <button type="button" onClick={close} aria-label="Not now" className="-m-1 rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+        <button type="button" onClick={close} aria-label="Not now" className="-m-1 rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600">
           <X className="h-5 w-5" />
         </button>
       </div>

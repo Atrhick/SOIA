@@ -140,7 +140,7 @@ export function ProgramLandingClient({
       <div className="space-y-4">
         <button
           onClick={() => setShowPreviewJourney(false)}
-          className="text-sm text-primary-600 hover:underline"
+          className="text-sm text-primary-700 hover:underline"
         >
           Back to the landing page
         </button>
@@ -164,7 +164,7 @@ export function ProgramLandingClient({
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <p className="text-sm uppercase tracking-wide text-primary-600 font-medium">
+        <p className="text-sm uppercase tracking-wide text-primary-700 font-medium">
           {program.organization}
         </p>
         <h1 className="text-3xl font-bold text-gray-900 mt-2">
@@ -212,7 +212,7 @@ export function ProgramLandingClient({
         <Card>
           <CardContent className="pt-6">
             <h2 className="font-semibold text-gray-900 mb-3 inline-flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-primary-600" />
+              <CalendarDays className="h-5 w-5 text-primary-700" />
               Upcoming sessions
             </h2>
             <ul className="space-y-1.5">

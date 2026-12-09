@@ -18,7 +18,7 @@ import * as mail from '@/lib/get-involved/emails'
 import { afterNotAFitEmails, chooseRole, markNotAFit } from '@/lib/get-involved/journey'
 import { listRoleConfigs } from '@/lib/get-involved/roles'
 import { afterCancelEmails, busyBlocks, eligibleHosts, emailInviter, isStatusConflict, journeyUrl, mustTransition, upcomingCounts } from '@/lib/get-involved/server'
-import { afterStaffMoveEmails, blockedDaysByUser, bookedCallsOnDays, hostsForSlots, lockBookings, notifyWaitingProspects, openSlotsWithBlocks } from '@/lib/get-involved/discovery-slots'
+import { afterStaffMoveEmails, blockedDaysByUser, bookedCallsOnDays, countWaitingProspects, hostsForSlots, lockBookings, notifyWaitingProspects, openSlotsWithBlocks } from '@/lib/get-involved/discovery-slots'
 
 type Result = { success: true } | { error: string }
 
@@ -71,6 +71,41 @@ const hostSchema = z.object({
   timezone: tz,
   active: z.boolean(),
 })
+
+/**
+ * Dry run before a save that can email waiting prospects (host save, weekly times, a day off removed, own host
+ * settings): how many people it could email, so the screen can ask first. Nothing is changed or sent.
+ * `ageRanges`/`active` = the host form's unsaved values (admins only); `windowCount` = unsaved weekly times.
+ */
+export async function previewWaitingEmails(input: {
+  /** Left out = the signed-in host themselves (their own host settings). */
+  hostUserId?: string
+  ageRanges?: AgeRangeValue[]
+  active?: boolean
+  windowCount?: number
+}): Promise<{ count: number } | { error: string }> {
+  let hostUserId = input.hostUserId
+  if (input.ageRanges !== undefined || input.active !== undefined) {
+    const g = await requireAdmin()
+    if (!g.session) return { error: g.error ?? 'Not allowed' }
+  } else if (hostUserId === undefined) {
+    const g = await requireStaff()
+    if (!g.session) return { error: g.error ?? 'Not allowed' }
+    hostUserId = g.session.user.id
+  } else {
+    const g = await requireHostAccess(hostUserId)
+    if (!g.session) return { error: g.error ?? 'Not allowed' }
+  }
+  const host = await prisma.discoveryHost.findUnique({
+    where: { userId: String(hostUserId ?? '') },
+    select: { active: true, ageRanges: true, _count: { select: { availability: true } } },
+  })
+  const active = input.active ?? host?.active ?? false
+  const windows = input.windowCount ?? host?._count.availability ?? 0
+  const ranges = (input.ageRanges ?? host?.ageRanges ?? []).filter((r): r is AgeRangeValue => AGE.safeParse(r).success)
+  if (!active || windows === 0) return { count: 0 }
+  return { count: await countWaitingProspects(ranges) }
+}
 
 export async function saveDiscoveryHost(input: z.input<typeof hostSchema>): Promise<Result> {
   const g = await requireAdmin()

@@ -130,7 +130,7 @@ export function BusinessExcellenceAdminClient({ coaches }: BusinessExcellenceAdm
           <CardContent className="pt-6">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">
-                <Users className="w-6 h-6 text-primary-600" />
+                <Users className="w-6 h-6 text-primary-700" />
               </div>
               <div>
                 <p className="text-2xl font-bold text-gray-900">{totalCoaches}</p>
@@ -186,8 +186,11 @@ export function BusinessExcellenceAdminClient({ coaches }: BusinessExcellenceAdm
       {/* Filters */}
       <div className="flex items-center gap-4">
         <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+          <label htmlFor="be-search" className="sr-only">Search coaches by name or email</label>
           <Input
+            id="be-search"
+            type="search"
             placeholder="Search by name or email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -195,7 +198,7 @@ export function BusinessExcellenceAdminClient({ coaches }: BusinessExcellenceAdm
           />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[200px]">
+          <SelectTrigger className="w-[200px]" aria-label="Filter coaches by status">
             <SelectValue placeholder="Filter by status" />
           </SelectTrigger>
           <SelectContent>
@@ -288,7 +291,16 @@ export function BusinessExcellenceAdminClient({ coaches }: BusinessExcellenceAdm
                         <span>{coach.recentOutreachCount}</span>
                       </div>
 
-                      <Button variant="ghost" size="sm">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`View details for ${coach.firstName} ${coach.lastName}`}
+                        title="View details"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setSelectedCoach(coach)
+                        }}
+                      >
                         <Eye className="w-4 h-4" />
                       </Button>
                     </div>
@@ -325,7 +337,7 @@ export function BusinessExcellenceAdminClient({ coaches }: BusinessExcellenceAdm
                       <p className="text-sm text-gray-500">Status</p>
                       <p className="font-medium">
                         {selectedCoach.crm?.crmActivated ? (
-                          <span className="text-green-600">Active</span>
+                          <span className="text-green-700">Active</span>
                         ) : (
                           <span className="text-gray-500">Inactive</span>
                         )}
@@ -383,7 +395,7 @@ export function BusinessExcellenceAdminClient({ coaches }: BusinessExcellenceAdm
                           ) : (
                             <XCircle className="w-4 h-4 text-gray-300" />
                           )}
-                          <span className={`text-sm ${item.value ? 'text-gray-700' : 'text-gray-400'}`}>
+                          <span className={`text-sm ${item.value ? 'text-gray-700' : 'text-gray-500'}`}>
                             {item.label}
                           </span>
                         </div>

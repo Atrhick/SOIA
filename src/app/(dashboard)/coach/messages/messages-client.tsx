@@ -200,7 +200,7 @@ export function MessagesClient({
                             </p>
                           )}
                         </div>
-                        <div className="text-xs text-gray-400 whitespace-nowrap">
+                        <div className="text-xs text-gray-500 whitespace-nowrap">
                           {new Date(thread.updatedAt).toLocaleDateString()}
                         </div>
                       </div>
@@ -351,7 +351,7 @@ export function MessagesClient({
                     <div
                       className={`max-w-[80%] rounded-lg p-3 ${
                         isOwn
-                          ? 'bg-primary-600 text-white'
+                          ? 'bg-primary-700 text-white'
                           : 'bg-gray-100 text-gray-900'
                       }`}
                     >
@@ -364,7 +364,7 @@ export function MessagesClient({
                         <span className={`text-xs ${isOwn ? 'text-primary-200' : 'text-gray-500'}`}>
                           {isOwn ? 'You' : isAdmin ? 'Admin' : message.sender.email}
                         </span>
-                        <span className={`text-xs ${isOwn ? 'text-primary-200' : 'text-gray-400'}`}>
+                        <span className={`text-xs ${isOwn ? 'text-primary-200' : 'text-gray-500'}`}>
                           {new Date(message.createdAt).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',

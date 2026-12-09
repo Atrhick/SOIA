@@ -124,7 +124,7 @@ export function AcceptanceClient({ prospect, token, acceptanceLetter, refundPoli
       <div className="flex items-center justify-center mb-8">
         <div className="flex items-center">
           <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-            step === 'terms' ? 'bg-primary-600 text-white' : 'bg-green-500 text-white'
+            step === 'terms' ? 'bg-primary-700 text-white' : 'bg-green-700 text-white'
           }`}>
             {step === 'payment' ? <CheckCircle className="w-5 h-5" /> : '1'}
           </div>
@@ -133,7 +133,7 @@ export function AcceptanceClient({ prospect, token, acceptanceLetter, refundPoli
         <div className="w-16 h-px bg-gray-300 mx-4" />
         <div className="flex items-center">
           <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-            step === 'payment' ? 'bg-primary-600 text-white' : 'bg-gray-200 text-gray-500'
+            step === 'payment' ? 'bg-primary-700 text-white' : 'bg-gray-200 text-gray-500'
           }`}>
             2
           </div>
@@ -174,7 +174,7 @@ Please review and accept the following terms to proceed.`}
                 type="checkbox"
                 checked={termsAccepted}
                 onChange={(e) => setTermsAccepted(e.target.checked)}
-                className="w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500 mt-0.5"
+                className="w-5 h-5 rounded border-gray-300 text-primary-700 focus:ring-primary-500 mt-0.5"
               />
               <div>
                 <div className="flex items-center gap-2">
@@ -183,7 +183,7 @@ Please review and accept the following terms to proceed.`}
                 </div>
                 <p className="text-sm text-gray-600 mt-1">
                   I have read and agree to the{' '}
-                  <a href="/terms" target="_blank" className="text-primary-600 hover:underline">
+                  <a href="/terms" target="_blank" className="text-primary-700 hover:underline">
                     Terms of Service
                   </a>
                 </p>
@@ -195,7 +195,7 @@ Please review and accept the following terms to proceed.`}
                 type="checkbox"
                 checked={privacyAccepted}
                 onChange={(e) => setPrivacyAccepted(e.target.checked)}
-                className="w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500 mt-0.5"
+                className="w-5 h-5 rounded border-gray-300 text-primary-700 focus:ring-primary-500 mt-0.5"
               />
               <div>
                 <div className="flex items-center gap-2">
@@ -204,7 +204,7 @@ Please review and accept the following terms to proceed.`}
                 </div>
                 <p className="text-sm text-gray-600 mt-1">
                   I have read and agree to the{' '}
-                  <a href="/privacy" target="_blank" className="text-primary-600 hover:underline">
+                  <a href="/privacy" target="_blank" className="text-primary-700 hover:underline">
                     Privacy Policy
                   </a>
                 </p>
@@ -216,7 +216,7 @@ Please review and accept the following terms to proceed.`}
                 type="checkbox"
                 checked={nonRefundAcknowledged}
                 onChange={(e) => setNonRefundAcknowledged(e.target.checked)}
-                className="w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500 mt-0.5"
+                className="w-5 h-5 rounded border-gray-300 text-primary-700 focus:ring-primary-500 mt-0.5"
               />
               <div>
                 <div className="flex items-center gap-2">
@@ -242,7 +242,7 @@ Please review and accept the following terms to proceed.`}
             <button
               onClick={handleAcceptTerms}
               disabled={isSubmitting || !termsAccepted || !privacyAccepted || !nonRefundAcknowledged}
-              className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+              className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
             >
               {isSubmitting ? (
                 <>
@@ -286,7 +286,7 @@ Please review and accept the following terms to proceed.`}
                   selectedPayment === 'stripe' ? 'bg-primary-100' : 'bg-gray-100'
                 }`}>
                   <CreditCard className={`w-6 h-6 ${
-                    selectedPayment === 'stripe' ? 'text-primary-600' : 'text-gray-500'
+                    selectedPayment === 'stripe' ? 'text-primary-700' : 'text-gray-500'
                   }`} />
                 </div>
                 <div>
@@ -310,7 +310,7 @@ Please review and accept the following terms to proceed.`}
                   selectedPayment === 'paypal' ? 'bg-primary-100' : 'bg-gray-100'
                 }`}>
                   <Building2 className={`w-6 h-6 ${
-                    selectedPayment === 'paypal' ? 'text-primary-600' : 'text-gray-500'
+                    selectedPayment === 'paypal' ? 'text-primary-700' : 'text-gray-500'
                   }`} />
                 </div>
                 <div>
@@ -334,7 +334,7 @@ Please review and accept the following terms to proceed.`}
                   selectedPayment === 'manual' ? 'bg-primary-100' : 'bg-gray-100'
                 }`}>
                   <Banknote className={`w-6 h-6 ${
-                    selectedPayment === 'manual' ? 'text-primary-600' : 'text-gray-500'
+                    selectedPayment === 'manual' ? 'text-primary-700' : 'text-gray-500'
                   }`} />
                 </div>
                 <div>
@@ -356,7 +356,7 @@ Please review and accept the following terms to proceed.`}
           <button
             onClick={handlePayment}
             disabled={isSubmitting || !selectedPayment}
-            className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+            className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
           >
             {isSubmitting ? (
               <>

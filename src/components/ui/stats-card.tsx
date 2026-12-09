@@ -25,9 +25,9 @@ interface StatsCardProps {
 }
 
 const iconColorMap = {
-  primary: 'bg-primary-100 text-primary-600',
-  green: 'bg-green-100 text-green-600',
-  yellow: 'bg-yellow-100 text-yellow-600',
+  primary: 'bg-primary-100 text-primary-700',
+  green: 'bg-green-100 text-green-700',
+  yellow: 'bg-yellow-100 text-yellow-700',
   red: 'bg-red-100 text-red-600',
   purple: 'bg-purple-100 text-purple-600',
   blue: 'bg-blue-100 text-blue-600',
@@ -73,7 +73,7 @@ export function StatsCard({
             <div
               className={cn(
                 'flex items-center gap-1 text-sm font-medium mb-1',
-                showTrendUp ? 'text-green-600' : 'text-red-600'
+                showTrendUp ? 'text-green-700' : 'text-red-600'
               )}
             >
               {showTrendUp ? (
@@ -86,7 +86,7 @@ export function StatsCard({
                 {trend.value}%
               </span>
               {trend.label && (
-                <span className="text-gray-400 font-normal">{trend.label}</span>
+                <span className="text-gray-500 font-normal">{trend.label}</span>
               )}
             </div>
           )}
@@ -103,7 +103,7 @@ export function StatsCard({
               {footer.href ? (
                 <Link
                   href={footer.href}
-                  className="text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline"
+                  className="text-sm font-medium text-primary-700 hover:text-primary-800 hover:underline"
                 >
                   {footer.value || 'View all'}
                 </Link>
@@ -152,7 +152,7 @@ export function CompactStatsCard({
         <p className="text-2xl font-bold text-gray-900">{value}</p>
         <p className="text-sm text-gray-500 truncate">{title}</p>
         {subtitle && (
-          <p className="text-xs text-gray-400 truncate">{subtitle}</p>
+          <p className="text-xs text-gray-500 truncate">{subtitle}</p>
         )}
       </div>
     </div>

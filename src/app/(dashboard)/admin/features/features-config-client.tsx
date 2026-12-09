@@ -183,7 +183,7 @@ export function FeaturesConfigClient({ configs }: { configs: FeatureConfig[] }) 
                       <Icon className="h-5 w-5 text-white" />
                     </div>
                     <div>
-                      <CardTitle className="text-lg">{meta.label}</CardTitle>
+                      <CardTitle id={`feature-${config.feature}-title`} className="text-lg">{meta.label}</CardTitle>
                       <CardDescription className="text-xs">
                         {meta.description}
                       </CardDescription>
@@ -195,7 +195,7 @@ export function FeaturesConfigClient({ configs }: { configs: FeatureConfig[] }) 
                 {/* Main Toggle */}
                 <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium">Enabled</span>
+                    <span id={`feature-${config.feature}-enabled`} className="font-medium">Enabled</span>
                     {config.isEnabled ? (
                       <Badge variant="success" className="text-xs">Active</Badge>
                     ) : (
@@ -208,6 +208,7 @@ export function FeaturesConfigClient({ configs }: { configs: FeatureConfig[] }) 
                     )}
                     <Switch
                       checked={config.isEnabled}
+                      aria-labelledby={`feature-${config.feature}-title feature-${config.feature}-enabled`}
                       onCheckedChange={() => handleToggle(config.feature, 'isEnabled', config.isEnabled)}
                       disabled={updating === `${config.feature}-isEnabled`}
                     />
@@ -217,26 +218,28 @@ export function FeaturesConfigClient({ configs }: { configs: FeatureConfig[] }) 
                 {/* Role Toggles */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between py-2">
-                    <span className="text-sm text-gray-600">Available to Coaches</span>
+                    <span id={`feature-${config.feature}-coaches`} className="text-sm text-gray-600">Available to Coaches</span>
                     <div className="flex items-center gap-2">
                       {updating === `${config.feature}-enabledForCoaches` && (
                         <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
                       )}
                       <Switch
                         checked={config.enabledForCoaches}
+                        aria-labelledby={`feature-${config.feature}-title feature-${config.feature}-coaches`}
                         onCheckedChange={() => handleToggle(config.feature, 'enabledForCoaches', config.enabledForCoaches)}
                         disabled={!config.isEnabled || updating === `${config.feature}-enabledForCoaches`}
                       />
                     </div>
                   </div>
                   <div className="flex items-center justify-between py-2">
-                    <span className="text-sm text-gray-600">Available to Ambassadors</span>
+                    <span id={`feature-${config.feature}-ambassadors`} className="text-sm text-gray-600">Available to Ambassadors</span>
                     <div className="flex items-center gap-2">
                       {updating === `${config.feature}-enabledForAmbassadors` && (
                         <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
                       )}
                       <Switch
                         checked={config.enabledForAmbassadors}
+                        aria-labelledby={`feature-${config.feature}-title feature-${config.feature}-ambassadors`}
                         onCheckedChange={() => handleToggle(config.feature, 'enabledForAmbassadors', config.enabledForAmbassadors)}
                         disabled={!config.isEnabled || updating === `${config.feature}-enabledForAmbassadors`}
                       />

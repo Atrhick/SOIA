@@ -225,7 +225,7 @@ export function KnowledgeBaseAdminClient({
             <CardTitle className="text-lg">Categories</CardTitle>
             <Dialog open={isAddingCategory} onOpenChange={setIsAddingCategory}>
               <DialogTrigger asChild>
-                <Button variant="ghost" size="sm">
+                <Button variant="ghost" size="sm" aria-label="Add category" title="Add category">
                   <Plus className="h-4 w-4" />
                 </Button>
               </DialogTrigger>
@@ -235,8 +235,9 @@ export function KnowledgeBaseAdminClient({
                 </DialogHeader>
                 <div className="space-y-4 pt-4">
                   <div>
-                    <label className="text-sm font-medium">Name</label>
+                    <label htmlFor="kb-cat-name" className="text-sm font-medium">Name</label>
                     <Input
+                      id="kb-cat-name"
                       value={newCategoryName}
                       onChange={(e) => {
                         setNewCategoryName(e.target.value)
@@ -251,8 +252,9 @@ export function KnowledgeBaseAdminClient({
                     />
                   </div>
                   <div>
-                    <label className="text-sm font-medium">Slug</label>
+                    <label htmlFor="kb-cat-slug" className="text-sm font-medium">Slug</label>
                     <Input
+                      id="kb-cat-slug"
                       value={newCategorySlug}
                       onChange={(e) => setNewCategorySlug(e.target.value)}
                       placeholder="category-slug"
@@ -296,6 +298,8 @@ export function KnowledgeBaseAdminClient({
                       size="sm"
                       onClick={() => handleDeleteCategory(category.id)}
                       disabled={actionLoading === category.id}
+                      aria-label={`Delete category ${category.name}`}
+                      title="Delete category"
                     >
                       {actionLoading === category.id ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -315,8 +319,11 @@ export function KnowledgeBaseAdminClient({
           {/* Actions Bar */}
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+              <label htmlFor="kb-search" className="sr-only">Search articles</label>
               <Input
+                id="kb-search"
+                type="search"
                 placeholder="Search articles..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -324,7 +331,7 @@ export function KnowledgeBaseAdminClient({
               />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[140px]">
+              <SelectTrigger className="w-[140px]" aria-label="Filter articles by status">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -385,7 +392,7 @@ export function KnowledgeBaseAdminClient({
                       </div>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm">
+                          <Button variant="ghost" size="sm" aria-label={`Actions for ${article.title}`} title="Actions">
                             {actionLoading === article.id ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
                             ) : (

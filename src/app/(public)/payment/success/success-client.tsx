@@ -28,7 +28,7 @@ export function PaymentSuccessClient() {
           <ul className="text-left space-y-3">
             <li className="flex items-start gap-3">
               <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                <span className="text-xs font-bold text-primary-600">1</span>
+                <span className="text-xs font-bold text-primary-700">1</span>
               </div>
               <span className="text-gray-700">
                 You will receive a confirmation email with your receipt
@@ -36,7 +36,7 @@ export function PaymentSuccessClient() {
             </li>
             <li className="flex items-start gap-3">
               <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                <span className="text-xs font-bold text-primary-600">2</span>
+                <span className="text-xs font-bold text-primary-700">2</span>
               </div>
               <span className="text-gray-700">
                 Our team will create your coach account within 24 hours
@@ -44,7 +44,7 @@ export function PaymentSuccessClient() {
             </li>
             <li className="flex items-start gap-3">
               <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                <span className="text-xs font-bold text-primary-600">3</span>
+                <span className="text-xs font-bold text-primary-700">3</span>
               </div>
               <span className="text-gray-700">
                 You will receive login credentials via email to access the platform
@@ -52,7 +52,7 @@ export function PaymentSuccessClient() {
             </li>
             <li className="flex items-start gap-3">
               <div className="w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                <span className="text-xs font-bold text-primary-600">4</span>
+                <span className="text-xs font-bold text-primary-700">4</span>
               </div>
               <span className="text-gray-700">
                 Complete your onboarding journey to become an active coach
@@ -70,7 +70,7 @@ export function PaymentSuccessClient() {
 
         <Link
           href="/login"
-          className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium"
+          className="inline-flex items-center gap-2 px-6 py-3 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors font-medium"
         >
           Go to Login
           <ArrowRight className="w-5 h-5" />

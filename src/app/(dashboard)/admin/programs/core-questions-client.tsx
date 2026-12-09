@@ -201,7 +201,7 @@ export function CoreQuestionsClient({
                     <button
                       onClick={() => move(activeIndex, -1)}
                       disabled={isPending || !q.isActive || activeIndex <= 0}
-                      className="text-gray-400 hover:text-gray-700 disabled:opacity-30"
+                      className="text-gray-500 hover:text-gray-700 disabled:opacity-30"
                       aria-label="Move up"
                     >
                       <ArrowUp className="h-4 w-4" />
@@ -209,7 +209,7 @@ export function CoreQuestionsClient({
                     <button
                       onClick={() => move(activeIndex, 1)}
                       disabled={isPending || !q.isActive || activeIndex === active.length - 1}
-                      className="text-gray-400 hover:text-gray-700 disabled:opacity-30"
+                      className="text-gray-500 hover:text-gray-700 disabled:opacity-30"
                       aria-label="Move down"
                     >
                       <ArrowDown className="h-4 w-4" />
@@ -218,7 +218,7 @@ export function CoreQuestionsClient({
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className={q.isActive ? 'font-medium text-gray-900' : 'text-gray-400'}>
+                      <span className={q.isActive ? 'font-medium text-gray-900' : 'text-gray-500'}>
                         {q.label}
                       </span>
                       {q.required && q.isActive && (

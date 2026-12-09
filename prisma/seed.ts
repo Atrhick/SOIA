@@ -511,9 +511,9 @@ async function main() {
     create: {
       categoryId: 'getting-started',
       authorId: admin.id,
-      title: 'Welcome to StageOneInAction',
+      title: 'Welcome to NowTRANSFORMED',
       slug: 'welcome-to-stageoneinaction',
-      content: `# Welcome to StageOneInAction
+      content: `# Welcome to NowTRANSFORMED
 
 Welcome to our platform! This guide will help you get started.
 
@@ -526,7 +526,7 @@ Welcome to our platform! This guide will help you get started.
 ## Need Help?
 
 Contact your coach or administrator for assistance.`,
-      excerpt: 'Get started with StageOneInAction platform.',
+      excerpt: 'Get started with the NowTRANSFORMED Back Office.',
       status: 'PUBLISHED',
       publishedAt: new Date(),
       tags: ['welcome', 'getting-started'],

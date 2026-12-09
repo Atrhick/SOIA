@@ -171,7 +171,7 @@ export function GroupForm({
       <button
         type="submit"
         disabled={saving}
-        className="w-full rounded-lg bg-primary-600 px-4 py-3 font-semibold text-white hover:bg-primary-700 disabled:opacity-60 sm:w-auto"
+        className="w-full rounded-lg bg-primary-700 px-4 py-3 font-semibold text-white hover:bg-primary-800 disabled:opacity-60 sm:w-auto"
       >
         {saving ? 'Saving...' : mode === 'create' ? 'Create group and meetings' : 'Save changes'}
       </button>

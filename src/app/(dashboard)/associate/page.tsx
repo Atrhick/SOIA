@@ -42,7 +42,7 @@ export default async function AssociateDashboardPage() {
           <Badge variant="info">{roleLabel}</Badge>
           {p.status === 'INACTIVE' && <Badge variant="destructive">Inactive</Badge>}
         </div>
-        <p className="text-gray-500 mt-1">
+        <p className="text-gray-600 mt-1">
           Your association with NowTransformed.
         </p>
       </div>
@@ -80,7 +80,7 @@ export default async function AssociateDashboardPage() {
           </p>
           <Link
             href="/associate/profile"
-            className="inline-flex items-center justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white shadow transition-colors hover:bg-primary-700"
+            className="inline-flex h-11 items-center justify-center rounded-md bg-primary-700 px-4 text-sm font-medium text-white shadow transition-colors hover:bg-primary-800 sm:h-9"
           >
             Go to My Profile
           </Link>
@@ -95,7 +95,7 @@ function Detail({ label, value }: { label: string; value?: string | null }) {
     <div>
       <dt className="text-xs uppercase tracking-wide text-gray-500">{label}</dt>
       <dd className="text-gray-800 mt-0.5">
-        {value?.trim() ? value : <span className="text-gray-400">Not provided</span>}
+        {value?.trim() ? value : <span className="text-gray-600">Not provided</span>}
       </dd>
     </div>
   )

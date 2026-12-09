@@ -114,7 +114,7 @@ export function CourseBuilderClient() {
           {/* Title */}
           <div>
             <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-1">
-              Course Title <span className="text-red-500">*</span>
+              Course Title <span className="text-red-600">*</span>
             </label>
             <input
               type="text"
@@ -180,7 +180,7 @@ export function CourseBuilderClient() {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-3">
-              Target Audience <span className="text-red-500">*</span>
+              Target Audience <span className="text-red-600">*</span>
             </label>
             <div className="flex flex-wrap gap-3">
               {['COACH', 'AMBASSADOR'].map((role) => (

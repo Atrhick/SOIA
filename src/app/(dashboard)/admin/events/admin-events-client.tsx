@@ -109,7 +109,7 @@ export function AdminEventsClient({
           <CardContent className="py-4">
             <div className="flex items-center gap-4">
               <div className="p-3 bg-primary-100 rounded-lg">
-                <Calendar className="h-6 w-6 text-primary-600" />
+                <Calendar className="h-6 w-6 text-primary-700" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{stats.total}</p>
@@ -182,10 +182,11 @@ export function AdminEventsClient({
               />
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="event-description" className="block text-sm font-medium text-gray-700 mb-1">
                   Description
                 </label>
                 <textarea
+                  id="event-description"
                   name="description"
                   rows={3}
                   className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -231,10 +232,11 @@ export function AdminEventsClient({
                     <span className="text-sm">Require onboarding to be complete</span>
                   </label>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="event-required-ambassadors" className="block text-sm font-medium text-gray-700 mb-1">
                       Required Approved Ambassadors
                     </label>
                     <input
+                      id="event-required-ambassadors"
                       type="number"
                       name="requiredApprovedAmbassadors"
                       min="0"
@@ -320,6 +322,8 @@ export function AdminEventsClient({
                         size="sm"
                         variant="outline"
                         onClick={() => handleEdit(event)}
+                        aria-label={`Edit ${event.name}`}
+                        title="Edit event"
                       >
                         <Edit2 className="h-4 w-4" />
                       </Button>
@@ -328,6 +332,8 @@ export function AdminEventsClient({
                         variant="ghost"
                         className="text-red-600"
                         onClick={() => handleDelete(event.id)}
+                        aria-label={`Delete ${event.name}`}
+                        title="Delete event"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -356,7 +362,7 @@ export function AdminEventsClient({
                     </span>
                   </div>
 
-                  <div className="text-xs text-gray-400">
+                  <div className="text-xs text-gray-500">
                     Requirements:{' '}
                     {event.requireOnboardingComplete && 'Onboarding complete'}
                     {event.requireOnboardingComplete && event.requiredApprovedAmbassadors > 0 && ', '}

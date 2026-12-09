@@ -36,8 +36,8 @@ interface Notification {
 // Every NotificationType needs an entry (the Record type makes a new enum value a type error here).
 const NOTIFICATION_STYLES: Record<NotificationType, { icon: LucideIcon; className: string; label: string }> = {
   PROSPECT_ASSESSMENT_COMPLETED: { icon: ClipboardCheck, className: 'bg-blue-100 text-blue-600', label: 'Assessment' },
-  PROSPECT_STATUS_CHANGED: { icon: ArrowRightLeft, className: 'bg-amber-100 text-amber-600', label: 'Prospect update' },
-  PAYMENT_RECEIVED: { icon: CreditCard, className: 'bg-green-100 text-green-600', label: 'Payment' },
+  PROSPECT_STATUS_CHANGED: { icon: ArrowRightLeft, className: 'bg-amber-100 text-amber-700', label: 'Prospect update' },
+  PAYMENT_RECEIVED: { icon: CreditCard, className: 'bg-green-100 text-green-700', label: 'Payment' },
   ACCOUNT_CREATED: { icon: UserPlus, className: 'bg-purple-100 text-purple-600', label: 'New account' },
   PROGRAM_PAGE: { icon: FileText, className: 'bg-primary-100 text-primary-700', label: 'Program page' },
   SUPPORT: { icon: LifeBuoy, className: 'bg-sky-100 text-sky-700', label: 'Help message' },
@@ -132,7 +132,7 @@ export function NotificationBell({ viewAllHref = null }: { viewAllHref?: string 
         <Button variant="ghost" size="icon" className="relative h-11 w-11" aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
           <Bell className="h-5 w-5 text-gray-600" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 h-5 w-5 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-medium">
+            <span className="absolute -top-0.5 -right-0.5 h-5 w-5 rounded-full bg-red-600 text-white text-xs flex items-center justify-center font-medium">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
@@ -197,7 +197,7 @@ export function NotificationBell({ viewAllHref = null }: { viewAllHref?: string 
                       <p className="text-xs text-gray-600 line-clamp-2">
                         {notification.message}
                       </p>
-                      <p className="text-xs text-gray-400 mt-1">
+                      <p className="text-xs text-gray-500 mt-1">
                         {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
                       </p>
                     </div>
@@ -241,7 +241,7 @@ export function NotificationBell({ viewAllHref = null }: { viewAllHref?: string 
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="justify-center text-primary-600 cursor-pointer"
+              className="justify-center text-primary-700 cursor-pointer"
               onClick={() => {
                 router.push(viewAllHref)
                 setIsOpen(false)

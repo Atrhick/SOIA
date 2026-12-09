@@ -97,6 +97,13 @@ export function eventSentence(e: Ev, ownerFirst: string): string {
       return `${who} added a group page: ${typeof d.label === 'string' ? d.label : ''}`
     case 'NAMES_CHANGED':
       return `${who} changed the names or groups${Array.isArray(d.summary) && d.summary.length ? ` (${d.summary.join('; ')})` : ''}`
+    case 'OWNER_CHANGED': {
+      const from = typeof d.from === 'string' ? d.from : null
+      const to = typeof d.to === 'string' ? d.to : null
+      if (!from && to) return `${who} made ${to} the owner`
+      if (from && !to) return `${who} removed ${from} as the owner`
+      return `${who} changed the owner from ${from ?? 'nobody'} to ${to ?? 'nobody'}`
+    }
     case 'REMINDER_SENT':
       return `Reminder sent to ${ownerFirst}`
     case 'DRAFT_NOTICE':

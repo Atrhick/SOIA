@@ -222,7 +222,7 @@ export function ProspectsClient({ prospects, stats }: ProspectsClientProps) {
           <button
             onClick={handleGetAssessmentLink}
             disabled={isLoadingLink}
-            className="inline-flex items-center gap-2 px-4 py-2 border border-primary-600 text-primary-600 rounded-lg hover:bg-primary-50 transition-colors font-medium disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 border border-primary-600 text-primary-700 rounded-lg hover:bg-primary-50 transition-colors font-medium disabled:opacity-50"
           >
             {isLoadingLink ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -233,7 +233,7 @@ export function ProspectsClient({ prospects, stats }: ProspectsClientProps) {
           </button>
           <button
             onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors font-medium"
           >
             <Plus className="h-4 w-4" />
             Add Prospect
@@ -427,7 +427,7 @@ export function ProspectsClient({ prospects, stats }: ProspectsClientProps) {
                               {prospect.companyName}
                             </div>
                           ) : (
-                            <span className="text-sm text-gray-400">-</span>
+                            <span className="text-sm text-gray-500">-</span>
                           )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -436,7 +436,7 @@ export function ProspectsClient({ prospects, stats }: ProspectsClientProps) {
                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                           <Link
                             href={`/admin/prospects/${prospect.id}`}
-                            className="text-primary-600 hover:text-primary-900 inline-flex items-center"
+                            className="text-primary-700 hover:text-primary-900 inline-flex items-center"
                           >
                             View Details
                             <ChevronRight className="h-4 w-4 ml-1" />
@@ -476,7 +476,7 @@ export function ProspectsClient({ prospects, stats }: ProspectsClientProps) {
 
                   <div className="space-y-2">
                     {stageProspects.length === 0 ? (
-                      <div className="bg-white rounded-lg p-3 text-center text-sm text-gray-400 border border-dashed border-gray-300">
+                      <div className="bg-white rounded-lg p-3 text-center text-sm text-gray-500 border border-dashed border-gray-300">
                         No prospects
                       </div>
                     ) : (
@@ -505,7 +505,7 @@ export function ProspectsClient({ prospects, stats }: ProspectsClientProps) {
                               {prospect.companyName}
                             </div>
                           )}
-                          <div className="text-xs text-gray-400 mt-2">
+                          <div className="text-xs text-gray-500 mt-2">
                             {formatDate(prospect.createdAt)}
                           </div>
                         </Link>
@@ -538,7 +538,7 @@ export function ProspectsClient({ prospects, stats }: ProspectsClientProps) {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    First Name <span className="text-red-500">*</span>
+                    First Name <span className="text-red-600">*</span>
                   </label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -554,7 +554,7 @@ export function ProspectsClient({ prospects, stats }: ProspectsClientProps) {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Last Name <span className="text-red-500">*</span>
+                    Last Name <span className="text-red-600">*</span>
                   </label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -572,7 +572,7 @@ export function ProspectsClient({ prospects, stats }: ProspectsClientProps) {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Email <span className="text-red-500">*</span>
+                  Email <span className="text-red-600">*</span>
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -636,7 +636,7 @@ export function ProspectsClient({ prospects, stats }: ProspectsClientProps) {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="flex-1 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <>
@@ -722,7 +722,7 @@ export function ProspectsClient({ prospects, stats }: ProspectsClientProps) {
                   href={assessmentLink || '#'}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors flex items-center justify-center gap-2"
                 >
                   <ExternalLink className="h-4 w-4" />
                   Preview Assessment

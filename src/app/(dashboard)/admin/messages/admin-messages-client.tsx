@@ -171,7 +171,7 @@ export function AdminMessagesClient({
             <CardContent className="py-4">
               <div className="text-center">
                 <p className="text-2xl font-bold text-yellow-700">{stats.open}</p>
-                <p className="text-xs text-yellow-600">Open</p>
+                <p className="text-xs text-yellow-700">Open</p>
               </div>
             </CardContent>
           </Card>
@@ -179,7 +179,7 @@ export function AdminMessagesClient({
             <CardContent className="py-4">
               <div className="text-center">
                 <p className="text-2xl font-bold text-orange-700">{stats.inProgress}</p>
-                <p className="text-xs text-orange-600">In Progress</p>
+                <p className="text-xs text-orange-700">In Progress</p>
               </div>
             </CardContent>
           </Card>
@@ -187,7 +187,7 @@ export function AdminMessagesClient({
             <CardContent className="py-4">
               <div className="text-center">
                 <p className="text-2xl font-bold text-green-700">{stats.resolved}</p>
-                <p className="text-xs text-green-600">Resolved</p>
+                <p className="text-xs text-green-700">Resolved</p>
               </div>
             </CardContent>
           </Card>
@@ -296,7 +296,7 @@ export function AdminMessagesClient({
                             </p>
                           )}
                         </div>
-                        <div className="text-xs text-gray-400 whitespace-nowrap">
+                        <div className="text-xs text-gray-500 whitespace-nowrap">
                           {new Date(thread.updatedAt).toLocaleDateString()}
                         </div>
                       </div>
@@ -392,7 +392,7 @@ export function AdminMessagesClient({
                   <div
                     className={`max-w-[80%] rounded-lg p-3 ${
                       isAdmin
-                        ? 'bg-primary-600 text-white'
+                        ? 'bg-primary-700 text-white'
                         : 'bg-gray-100 text-gray-900'
                     }`}
                   >
@@ -405,7 +405,7 @@ export function AdminMessagesClient({
                       <span className={`text-xs ${isAdmin ? 'text-primary-200' : 'text-gray-500'}`}>
                         {isAdmin ? 'You' : message.sender.email}
                       </span>
-                      <span className={`text-xs ${isAdmin ? 'text-primary-200' : 'text-gray-400'}`}>
+                      <span className={`text-xs ${isAdmin ? 'text-primary-200' : 'text-gray-500'}`}>
                         {new Date(message.createdAt).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',

@@ -6,9 +6,9 @@ import { markAttendance } from '@/lib/actions/ambassador-groups'
 type Status = 'PRESENT' | 'ABSENT' | 'EXCUSED'
 
 const OPTIONS: { value: Status; label: string; on: string }[] = [
-  { value: 'PRESENT', label: 'Present', on: 'bg-green-600 text-white border-green-600' },
+  { value: 'PRESENT', label: 'Present', on: 'bg-green-700 text-white border-green-700' },
   { value: 'ABSENT', label: 'Absent', on: 'bg-red-600 text-white border-red-600' },
-  { value: 'EXCUSED', label: 'Excused', on: 'bg-amber-500 text-white border-amber-500' },
+  { value: 'EXCUSED', label: 'Excused', on: 'bg-amber-700 text-white border-amber-700' },
 ]
 
 export function RegisterClient({

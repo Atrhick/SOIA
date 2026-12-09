@@ -74,7 +74,7 @@ export function HostPicker({ hosts, currentId, base = '/admin/discovery-calls/av
               {filters.map((f) => (
                 <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}
                   className={`h-8 px-2.5 rounded-full text-xs font-semibold border ${ring} ${filter === f.key ? 'bg-gray-900 border-gray-900 text-white' : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400'}`}>
-                  {f.label} <span className={filter === f.key ? 'text-gray-300' : 'text-gray-500'}>{counts[f.key]}</span>
+                  {f.label} <span className={filter === f.key ? 'text-gray-500' : 'text-gray-500'}>{counts[f.key]}</span>
                 </button>
               ))}
             </div>

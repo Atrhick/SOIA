@@ -124,6 +124,8 @@ type DirectMessage = {
 
 type DMConversation = {
   id: string
+  /** False when the under-18 rule closes this conversation: history stays, no new messages. */
+  canSend?: boolean
   participants: {
     userId: string
     name: string
@@ -343,6 +345,11 @@ export function CollaborationClient({
     setIsSubmitting(true)
     try {
       const result = await sendDirectMessage(selectedDM.id, newDMContent)
+      if (!result.success) {
+        // Refused (e.g. the under-18 rule closed this conversation): reload it so the screen shows why.
+        const current = await getDirectMessageHistory(selectedDM.id)
+        if (current.conversation) setSelectedDM(current.conversation as DMConversation)
+      }
       if (result.success) {
         // Refresh conversation
         const refreshed = await getDirectMessageHistory(selectedDM.id)
@@ -394,7 +401,12 @@ export function CollaborationClient({
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* Message Input */}
+            {/* Message Input (hidden when the under-18 rule closes the conversation) */}
+            {selectedDM.canSend === false ? (
+              <p role="status" className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                Messages with this person are turned off
+              </p>
+            ) : (
             <div className="flex gap-2">
               <Textarea
                 value={newDMContent}
@@ -420,6 +432,7 @@ export function CollaborationClient({
                 )}
               </Button>
             </div>
+            )}
 
             {/* Messages */}
             <div className="space-y-3 mt-6 max-h-[500px] overflow-y-auto">
@@ -546,7 +559,7 @@ export function CollaborationClient({
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         {post.isPinned && (
-                          <div className="flex items-center gap-1 text-yellow-600 text-xs mb-2">
+                          <div className="flex items-center gap-1 text-yellow-700 text-xs mb-2">
                             <Pin className="h-3 w-3" />
                             Pinned
                           </div>
@@ -686,7 +699,7 @@ export function CollaborationClient({
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <Mail className="h-5 w-5" />
-                  Direct Messages
+                  Messages
                 </CardTitle>
                 <CardDescription>
                   Private conversations
@@ -817,7 +830,7 @@ export function CollaborationClient({
             <div className="space-y-2">
               <label className="text-sm font-medium">Select a person</label>
               <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Select a person">
                   <SelectValue placeholder="Choose someone to message..." />
                 </SelectTrigger>
                 <SelectContent>

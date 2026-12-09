@@ -205,7 +205,7 @@ export function CalendarsClient({ calendars: initialCalendars }: Props) {
             <button
               onClick={handleSetupOrientationCalendar}
               disabled={isSettingUpOrientation}
-              className="inline-flex items-center gap-2 px-4 py-2 border border-green-600 text-green-600 rounded-lg hover:bg-green-50 transition-colors font-medium disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-4 py-2 border border-green-600 text-green-700 rounded-lg hover:bg-green-50 transition-colors font-medium disabled:opacity-50"
             >
               {isSettingUpOrientation ? (
                 <>
@@ -222,7 +222,7 @@ export function CalendarsClient({ calendars: initialCalendars }: Props) {
           )}
           <button
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors font-medium"
           >
             <Plus className="h-4 w-4" />
             Create Calendar
@@ -240,7 +240,7 @@ export function CalendarsClient({ calendars: initialCalendars }: Props) {
           </p>
           <button
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors"
           >
             <Plus className="h-4 w-4" />
             Create Calendar
@@ -361,7 +361,7 @@ export function CalendarsClient({ calendars: initialCalendars }: Props) {
                   </Link>
                   <button
                     onClick={() => handleDeleteCalendar(calendar.id)}
-                    className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                     title="Delete"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -397,7 +397,7 @@ export function CalendarsClient({ calendars: initialCalendars }: Props) {
             <form onSubmit={handleCreateCalendar} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Calendar Name <span className="text-red-500">*</span>
+                  Calendar Name <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -497,7 +497,7 @@ export function CalendarsClient({ calendars: initialCalendars }: Props) {
                       id="isPublicBookable"
                       checked={newCalendar.isPublicBookable}
                       onChange={(e) => setNewCalendar({ ...newCalendar, isPublicBookable: e.target.checked })}
-                      className="h-4 w-4 text-primary-600 rounded border-gray-300"
+                      className="h-4 w-4 text-primary-700 rounded border-gray-300"
                     />
                     <label htmlFor="isPublicBookable" className="text-sm text-gray-700">
                       Allow public booking (for prospects)
@@ -560,7 +560,7 @@ export function CalendarsClient({ calendars: initialCalendars }: Props) {
                 <button
                   type="submit"
                   disabled={isCreating || !newCalendar.name}
-                  className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 px-4 py-2 bg-primary-700 text-white rounded-lg hover:bg-primary-800 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isCreating ? (
                     <>

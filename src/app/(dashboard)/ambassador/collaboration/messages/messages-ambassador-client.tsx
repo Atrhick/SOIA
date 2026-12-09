@@ -56,6 +56,8 @@ type DirectMessage = {
 
 type DMConversation = {
   id: string
+  /** False when the under-18 rule closes this conversation: history stays, no new messages. */
+  canSend?: boolean
   participants: {
     userId: string
     name: string
@@ -84,10 +86,13 @@ export function MessagesAmbassadorClient({
   directMessages: initialDMs,
   availableUsers: initialUsers,
   userId,
+  intro,
 }: {
   directMessages: DirectMessage[]
   availableUsers: AvailableUser[]
   userId: string
+  /** Shown under the page title in place of the default line (the parent page explains what they see). */
+  intro?: string
 }) {
   const [directMessages, setDirectMessages] = useState(initialDMs)
   const [availableUsers] = useState(initialUsers)
@@ -138,6 +143,11 @@ export function MessagesAmbassadorClient({
     setIsSubmitting(true)
     try {
       const result = await sendDirectMessage(selectedDM.id, newDMContent)
+      if (!result.success) {
+        // Refused (e.g. the under-18 rule closed this conversation): reload it so the screen shows why.
+        const current = await getDirectMessageHistory(selectedDM.id)
+        if (current.conversation) setSelectedDM(current.conversation as DMConversation)
+      }
       if (result.success) {
         const refreshed = await getDirectMessageHistory(selectedDM.id)
         if (refreshed.conversation) {
@@ -196,7 +206,12 @@ export function MessagesAmbassadorClient({
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* Message Input */}
+            {/* Message Input (hidden when the under-18 rule closes the conversation) */}
+            {selectedDM.canSend === false ? (
+              <p role="status" className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                Messages with this person are turned off
+              </p>
+            ) : (
             <div className="flex gap-2">
               <Textarea
                 value={newDMContent}
@@ -214,7 +229,7 @@ export function MessagesAmbassadorClient({
               <Button
                 onClick={handleSendDM}
                 disabled={!newDMContent.trim() || isSubmitting}
-                className="bg-amber-500 hover:bg-amber-600"
+                className="bg-amber-700 hover:bg-amber-800"
               >
                 {isSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -223,6 +238,7 @@ export function MessagesAmbassadorClient({
                 )}
               </Button>
             </div>
+            )}
 
             {/* Messages */}
             <div className="space-y-3 mt-6 max-h-[500px] overflow-y-auto">
@@ -240,7 +256,7 @@ export function MessagesAmbassadorClient({
                     <div
                       className={`max-w-[70%] p-3 rounded-lg ${
                         message.isCurrentUser
-                          ? 'bg-amber-500 text-white'
+                          ? 'bg-amber-700 text-white'
                           : 'bg-gray-100 text-gray-900'
                       }`}
                     >
@@ -269,10 +285,10 @@ export function MessagesAmbassadorClient({
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Messages</h1>
           <p className="text-gray-600">
-            Private conversations with team members
+            {intro ?? 'Private conversations with team members'}
           </p>
         </div>
-        <Button onClick={() => setShowNewDMDialog(true)} className="bg-amber-500 hover:bg-amber-600">
+        <Button onClick={() => setShowNewDMDialog(true)} className="bg-amber-700 hover:bg-amber-800">
           <Plus className="h-4 w-4 mr-2" />
           New Message
         </Button>
@@ -357,8 +373,11 @@ export function MessagesAmbassadorClient({
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <label className="text-sm font-medium">Select a person</label>
+              {availableUsers.length === 0 && (
+                <p className="text-sm text-gray-600">There is no one you can start a conversation with yet.</p>
+              )}
               <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Select a person">
                   <SelectValue placeholder="Choose someone to message..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -391,7 +410,7 @@ export function MessagesAmbassadorClient({
             <Button
               onClick={handleStartNewDM}
               disabled={!selectedUserId || isLoading}
-              className="bg-amber-500 hover:bg-amber-600"
+              className="bg-amber-700 hover:bg-amber-800"
             >
               {isLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               Start Conversation

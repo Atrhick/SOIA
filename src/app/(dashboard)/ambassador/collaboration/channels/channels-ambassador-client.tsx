@@ -303,7 +303,7 @@ export function ChannelsAmbassadorClient({
                 <Button
                   onClick={handleCreatePost}
                   disabled={!newPostContent.trim() || isSubmitting}
-                  className="bg-amber-500 hover:bg-amber-600"
+                  className="bg-amber-700 hover:bg-amber-800"
                 >
                   {isSubmitting ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -332,7 +332,7 @@ export function ChannelsAmbassadorClient({
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex items-start gap-3 flex-1">
-                        <div className="w-8 h-8 bg-amber-100 rounded-full flex items-center justify-center text-sm font-medium text-amber-600 flex-shrink-0">
+                        <div className="w-8 h-8 bg-amber-100 rounded-full flex items-center justify-center text-sm font-medium text-amber-700 flex-shrink-0">
                           {(post.authorName || 'U').charAt(0).toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -341,10 +341,10 @@ export function ChannelsAmbassadorClient({
                               {post.authorName || 'Unknown'}
                             </span>
                             <span className="text-xs text-gray-500">{formatDate(post.createdAt)}</span>
-                            {post.isEdited && <span className="text-xs text-gray-400">(edited)</span>}
+                            {post.isEdited && <span className="text-xs text-gray-500">(edited)</span>}
                           </div>
                           {post.isPinned && (
-                            <div className="flex items-center gap-1 text-yellow-600 text-xs mt-1">
+                            <div className="flex items-center gap-1 text-yellow-700 text-xs mt-1">
                               <Pin className="h-3 w-3" />
                               Pinned
                             </div>
@@ -377,7 +377,7 @@ export function ChannelsAmbassadorClient({
                                 {reply.authorName || 'Unknown'}
                               </span>
                               <span className="text-xs text-gray-500">{formatDate(reply.createdAt)}</span>
-                              {reply.isEdited && <span className="text-xs text-gray-400">(edited)</span>}
+                              {reply.isEdited && <span className="text-xs text-gray-500">(edited)</span>}
                             </div>
                             <p className="text-sm ml-8">{renderMentions(reply.content)}</p>
                           </div>
@@ -406,7 +406,7 @@ export function ChannelsAmbassadorClient({
                           size="sm"
                           onClick={() => handleCreateReply(post.id)}
                           disabled={!replyContent[post.id]?.trim() || isSubmitting}
-                          className="bg-amber-500 hover:bg-amber-600"
+                          className="bg-amber-700 hover:bg-amber-800"
                         >
                           Reply
                         </Button>

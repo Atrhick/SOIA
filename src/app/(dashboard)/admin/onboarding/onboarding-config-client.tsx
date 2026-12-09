@@ -226,7 +226,7 @@ export function OnboardingConfigClient({ coachTasks, ambassadorTasks }: Onboardi
       <div className="space-y-2">
         <Label htmlFor="type">Task Type *</Label>
         <Select name="type" defaultValue={task?.type || taskTypes[0].value}>
-          <SelectTrigger>
+          <SelectTrigger id="type">
             <SelectValue placeholder="Select type" />
           </SelectTrigger>
           <SelectContent>
@@ -307,7 +307,7 @@ export function OnboardingConfigClient({ coachTasks, ambassadorTasks }: Onboardi
           onClick={() => setActiveTab('coach')}
           className={`flex min-w-0 flex-1 sm:flex-none items-center justify-center gap-2 text-center px-2 sm:px-4 py-2 text-sm sm:text-base border-b-2 transition-colors ${
             activeTab === 'coach'
-              ? 'border-primary-500 text-primary-600'
+              ? 'border-primary-500 text-primary-700'
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >
@@ -318,7 +318,7 @@ export function OnboardingConfigClient({ coachTasks, ambassadorTasks }: Onboardi
           onClick={() => setActiveTab('ambassador')}
           className={`flex min-w-0 flex-1 sm:flex-none items-center justify-center gap-2 text-center px-2 sm:px-4 py-2 text-sm sm:text-base border-b-2 transition-colors ${
             activeTab === 'ambassador'
-              ? 'border-primary-500 text-primary-600'
+              ? 'border-primary-500 text-primary-700'
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >
@@ -337,7 +337,7 @@ export function OnboardingConfigClient({ coachTasks, ambassadorTasks }: Onboardi
         </Card>
         <Card>
           <CardContent className="pt-6">
-            <div className="text-2xl font-bold text-green-600">
+            <div className="text-2xl font-bold text-green-700">
               {tasks.filter((t) => t.isActive).length}
             </div>
             <p className="text-sm text-gray-500">Active Tasks</p>
@@ -399,7 +399,7 @@ export function OnboardingConfigClient({ coachTasks, ambassadorTasks }: Onboardi
                   <div
                     key={task.id}
                     className={`flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4 rounded-lg border ${
-                      task.isActive ? 'bg-white' : 'bg-gray-50 opacity-60'
+                      task.isActive ? 'bg-white' : 'bg-gray-50 border-dashed'
                     }`}
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
@@ -427,7 +427,7 @@ export function OnboardingConfigClient({ coachTasks, ambassadorTasks }: Onboardi
                     </div>
 
                     <div className="hidden flex-none p-2 rounded-lg bg-primary-50 sm:block">
-                      <Icon className="h-5 w-5 text-primary-600" />
+                      <Icon className="h-5 w-5 text-primary-700" />
                     </div>
 
                     <div className="flex-1 min-w-0">
@@ -463,6 +463,8 @@ export function OnboardingConfigClient({ coachTasks, ambassadorTasks }: Onboardi
                             variant="ghost"
                             size="icon"
                             onClick={() => setEditingTask(task)}
+                            aria-label={`Edit ${task.label}`}
+                            title="Edit task"
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>
@@ -483,6 +485,8 @@ export function OnboardingConfigClient({ coachTasks, ambassadorTasks }: Onboardi
                         size="icon"
                         onClick={() => handleDelete(task.id)}
                         className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        aria-label={`Delete ${task.label}`}
+                        title="Delete task"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>

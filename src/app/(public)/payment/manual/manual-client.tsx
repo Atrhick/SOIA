@@ -138,7 +138,7 @@ export function ManualPaymentClient() {
               </div>
               <button
                 onClick={() => copyToClipboard(bankDetails.reference, 'reference')}
-                className="p-2 text-amber-600 hover:text-amber-800"
+                className="p-2 text-amber-700 hover:text-amber-800"
               >
                 {copied === 'reference' ? (
                   <CheckCircle className="w-4 h-4 text-green-500" />
@@ -172,7 +172,7 @@ export function ManualPaymentClient() {
           </p>
           <a
             href="mailto:support@stageoneinaction.com"
-            className="inline-flex items-center gap-2 text-primary-600 hover:text-primary-700"
+            className="inline-flex items-center gap-2 text-primary-700 hover:text-primary-800"
           >
             <Mail className="w-4 h-4" />
             support@stageoneinaction.com

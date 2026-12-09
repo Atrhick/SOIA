@@ -110,14 +110,14 @@ export function SetupScreen({
           <p className="m-0 text-[15px] leading-relaxed text-gray-700">Different groups worry about different things, so each group gets its own page and link. Not sure? Pick &quot;One group&quot;. You can add another group later.</p>
           <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
             <legend className="mb-2 p-0 text-[15px] font-bold">Choose one</legend>
-            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-[15px] leading-snug ${!many ? 'border-2 border-violet-700 bg-violet-50' : 'border-gray-300 bg-white'} ${!canGoSingle ? 'cursor-not-allowed opacity-70' : ''}`}>
-              <input type="radio" name="groups" checked={!many} disabled={!canGoSingle} onChange={() => setMany(false)} className="mt-0.5 h-5 w-5 flex-none accent-violet-700" aria-describedby={!canGoSingle ? 'single-h' : undefined} />
+            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-[15px] leading-snug ${!many ? 'border-2 border-primary-700 bg-primary-50' : 'border-gray-300 bg-white'} ${!canGoSingle ? 'cursor-not-allowed opacity-70' : ''}`}>
+              <input type="radio" name="groups" checked={!many} disabled={!canGoSingle} onChange={() => setMany(false)} className="mt-0.5 h-5 w-5 flex-none accent-primary-700" aria-describedby={!canGoSingle ? 'single-h' : undefined} />
               <span><b>One group</b><br /><span className="text-gray-600">Example: parents of teens.</span>
                 {!canGoSingle && <span id="single-h" className="mt-1 block text-sm text-gray-700">Not available: one of your group pages has been live or has sign-ups. Ask the team to remove it first.</span>}
               </span>
             </label>
-            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-[15px] leading-snug ${many ? 'border-2 border-violet-700 bg-violet-50' : 'border-gray-300 bg-white'}`}>
-              <input type="radio" name="groups" checked={many} onChange={() => setMany(true)} className="mt-0.5 h-5 w-5 flex-none accent-violet-700" />
+            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-[15px] leading-snug ${many ? 'border-2 border-primary-700 bg-primary-50' : 'border-gray-300 bg-white'}`}>
+              <input type="radio" name="groups" checked={many} onChange={() => setMany(true)} className="mt-0.5 h-5 w-5 flex-none accent-primary-700" />
               <span><b>More than one group</b><br /><span className="text-gray-600">Example: families, and small business owners.</span></span>
             </label>
           </fieldset>
@@ -138,7 +138,7 @@ export function SetupScreen({
                     </div>
                     {fixed && (
                       <p className="m-0 text-sm text-gray-600">
-                        This page has been live or has sign-ups. <Link href={askHref(r.label)} className="font-semibold text-violet-800 underline">Ask the team to remove it</Link>
+                        This page has been live or has sign-ups. <Link href={askHref(r.label)} className="font-semibold text-primary-800 underline">Ask the team to remove it</Link>
                       </p>
                     )}
                     {r.isRoot && i === 0 && groups.length > 0 && <p className="m-0 text-sm text-gray-600">Renaming a group keeps its page and link.</p>}
@@ -146,7 +146,7 @@ export function SetupScreen({
                 )
               })}
               {rows.length < 6 && (
-                <button type="button" onClick={add} className={`${ui.secondary} self-start text-violet-800`}>
+                <button type="button" onClick={add} className={`${ui.secondary} self-start text-primary-800`}>
                   <Plus className="h-4 w-4" aria-hidden />Add another group
                 </button>
               )}

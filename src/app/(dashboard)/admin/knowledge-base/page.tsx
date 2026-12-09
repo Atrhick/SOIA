@@ -12,7 +12,7 @@ export default async function AdminKnowledgeBasePage() {
 
   const [categoriesResult, articlesResult] = await Promise.all([
     getKBCategories(),
-    getKBArticles({ role: 'ADMIN' }),
+    getKBArticles(),
   ])
 
   const categories = categoriesResult.categories?.map((cat) => ({

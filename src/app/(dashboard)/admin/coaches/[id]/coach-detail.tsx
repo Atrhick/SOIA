@@ -206,7 +206,7 @@ export function CoachDetail({ coach, onboardingTasks }: CoachDetailProps) {
       )}
 
       {success && (
-        <div className="p-4 bg-green-50 text-green-600 rounded-lg">{success}</div>
+        <div className="p-4 bg-green-50 text-green-700 rounded-lg">{success}</div>
       )}
 
       {/* Tabs */}
@@ -215,7 +215,7 @@ export function CoachDetail({ coach, onboardingTasks }: CoachDetailProps) {
           onClick={() => setActiveTab('info')}
           className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
             activeTab === 'info'
-              ? 'border-primary-500 text-primary-600'
+              ? 'border-primary-500 text-primary-700'
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >
@@ -225,7 +225,7 @@ export function CoachDetail({ coach, onboardingTasks }: CoachDetailProps) {
           onClick={() => setActiveTab('onboarding')}
           className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
             activeTab === 'onboarding'
-              ? 'border-primary-500 text-primary-600'
+              ? 'border-primary-500 text-primary-700'
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >
@@ -235,7 +235,7 @@ export function CoachDetail({ coach, onboardingTasks }: CoachDetailProps) {
           onClick={() => setActiveTab('security')}
           className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
             activeTab === 'security'
-              ? 'border-primary-500 text-primary-600'
+              ? 'border-primary-500 text-primary-700'
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >

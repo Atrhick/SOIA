@@ -115,7 +115,7 @@ export function AmbassadorDetail({ ambassador }: AmbassadorDetailProps) {
       )}
 
       {success && (
-        <div className="p-4 bg-green-50 text-green-600 rounded-lg">{success}</div>
+        <div className="p-4 bg-green-50 text-green-700 rounded-lg">{success}</div>
       )}
 
       {isEditing ? (
@@ -253,7 +253,7 @@ export function AmbassadorDetail({ ambassador }: AmbassadorDetailProps) {
                   <Badge variant={statusVariants[ambassador.status]} className="text-sm">
                     {ambassador.status}
                   </Badge>
-                  <p className="text-xs text-gray-400 mt-2">
+                  <p className="text-xs text-gray-500 mt-2">
                     Status is managed by administrators
                   </p>
                 </div>

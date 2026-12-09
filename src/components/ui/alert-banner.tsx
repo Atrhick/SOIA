@@ -66,7 +66,7 @@ const variantStyles: Record<AlertVariant, {
 }> = {
   warning: {
     container: 'bg-gradient-to-r from-yellow-50 to-amber-50 border-yellow-200',
-    icon: 'text-yellow-600',
+    icon: 'text-yellow-700',
     title: 'text-yellow-800',
     text: 'text-yellow-700',
     button: 'border-yellow-300 text-yellow-700 hover:bg-yellow-100',
@@ -82,7 +82,7 @@ const variantStyles: Record<AlertVariant, {
   },
   success: {
     container: 'bg-gradient-to-r from-green-50 to-emerald-50 border-green-200',
-    icon: 'text-green-600',
+    icon: 'text-green-700',
     title: 'text-green-800',
     text: 'text-green-700',
     button: 'border-green-300 text-green-700 hover:bg-green-100',

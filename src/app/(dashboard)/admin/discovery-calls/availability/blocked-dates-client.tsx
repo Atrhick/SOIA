@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { blockDiscoveryDate, unblockDiscoveryDate } from '@/lib/actions/discovery-admin'
+import { confirmWaitingEmails } from '@/components/get-involved/confirm-waiting-emails'
 import { MoveCall, smallBtn } from '../move-call'
 
 export interface BlockedDay {
@@ -41,6 +42,7 @@ export function BlockedDatesClient({ hostUserId, hostName, timezone, today, bloc
 
   async function unblock(d: string) {
     setBusy(d); setMsg(null)
+    if (!(await confirmWaitingEmails({ hostUserId }))) { setBusy(null); return }
     const r = await unblockDiscoveryDate(hostUserId, d)
     setBusy(null)
     if ('error' in r) { setMsg({ ok: false, text: r.error }); return }

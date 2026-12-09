@@ -12,7 +12,7 @@ function Mark({ label, done, pending }: { label: string; done: boolean; pending?
       {done ? (
         <Check className="h-5 w-5 text-green-600" aria-hidden />
       ) : pending ? (
-        <span className="inline-block h-5 w-5 text-center text-gray-400" aria-hidden>-</span>
+        <span className="inline-block h-5 w-5 text-center text-gray-500" aria-hidden>-</span>
       ) : (
         <X className="h-5 w-5 text-red-600" aria-hidden />
       )}
@@ -65,7 +65,7 @@ export default async function GroupWeekPage({
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/coach/groups/${group.id}/register`}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary-600 px-4 font-semibold text-white"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary-700 px-4 font-semibold text-white"
           >
             <ClipboardCheck className="h-5 w-5" /> Take the register
           </Link>
@@ -81,7 +81,7 @@ export default async function GroupWeekPage({
             key={w}
             href={`/coach/groups/${group.id}/week?week=${w}`}
             className={`min-h-[40px] rounded-full border px-3 py-2 text-sm ${
-              w === weekNo ? 'border-primary-600 bg-primary-600 text-white' : 'bg-white text-gray-700'
+              w === weekNo ? 'border-primary-600 bg-primary-700 text-white' : 'bg-white text-gray-700'
             }`}
           >
             Week {w}
