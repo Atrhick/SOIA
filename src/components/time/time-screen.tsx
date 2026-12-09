@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useId, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Pencil, Play, Plus, Square } from 'lucide-react'
 import { AlertBanner } from '@/components/ui/alert-banner'
@@ -25,6 +25,8 @@ import {
   type ProjectOption,
 } from '@/lib/time'
 import { createMyProject, deleteEntry, saveEntry, startTimer, stopTimer, type MyTime } from '@/lib/actions/time'
+import { matchTasks, projectLine, type TimerTask } from '@/lib/tasks/core'
+import { ConfirmDialog } from '@/components/tasks/confirm-dialog'
 
 type Result = { error?: string }
 
@@ -42,6 +44,8 @@ export function TimeScreen({ data }: { data: MyTime }) {
   const running = data.running
   const [description, setDescription] = useState(running?.description ?? '')
   const [project, setProject] = useState<ProjectOption | null>(projectOf(running))
+  // The task picked from the suggestions; typing other words unlinks it.
+  const [picked, setPicked] = useState<{ id: string; title: string } | null>(taskOf(running))
   // Track which running entry the bar was filled from, so a refresh that
   // starts or stops a timer resets it without clobbering typing in between.
   const [barFor, setBarFor] = useState(running?.id ?? null)
@@ -49,7 +53,15 @@ export function TimeScreen({ data }: { data: MyTime }) {
     setBarFor(running?.id ?? null)
     setDescription(running?.description ?? '')
     setProject(projectOf(running))
+    setPicked(taskOf(running))
   }
+
+  // ---- "What are you working on?" suggestions ----
+  const listId = useId()
+  const [suggestOpen, setSuggestOpen] = useState(false)
+  const [active, setActive] = useState(-1)
+  const suggestions = matchTasks(data.openTasks, picked ? '' : description).slice(0, 8)
+  const showSuggestions = suggestOpen && !locked && suggestions.length > 0
 
   const [editing, setEditing] = useState<EntryView | 'new' | null>(null)
   const [forgotDismissed, setForgotDismissed] = useState(false)
@@ -86,7 +98,7 @@ export function TimeScreen({ data }: { data: MyTime }) {
    * Changes to the bar while a timer runs are saved straight onto that entry.
    * If Stop lands first, the server keeps the stop and still applies the change.
    */
-  const updateRunning = (changes: { description?: string; project?: ProjectOption | null }) => {
+  const updateRunning = (changes: { description?: string; project?: ProjectOption | null; taskId?: string | null }) => {
     if (!running || locked) return
     startBarSave(async () => {
       const result = await saveEntry({
@@ -95,14 +107,32 @@ export function TimeScreen({ data }: { data: MyTime }) {
         projectId: (changes.project !== undefined ? changes.project : project)?.id ?? null,
         startTime: running.startTime,
         endTime: null,
+        taskId: changes.taskId !== undefined ? changes.taskId : picked?.id ?? null,
       })
       if (result.error) setError(result.error)
       router.refresh()
     })
   }
 
-  const resume = (e: EntryView) =>
-    run(() => startTimer({ description: e.description ?? undefined, projectId: e.projectId }))
+  // Resuming while another timer runs asks first (only one runs; the server enforces it too).
+  const [switchTo, setSwitchTo] = useState<EntryView | null>(null)
+  const startFrom = (e: EntryView) =>
+    run(() => startTimer({ description: e.description ?? undefined, projectId: e.projectId, taskId: e.taskId }))
+  const resume = (e: EntryView) => (running ? setSwitchTo(e) : startFrom(e))
+
+  const start = () =>
+    run(() => startTimer({ description: description.trim() || undefined, projectId: project?.id ?? null, taskId: picked?.id ?? null }))
+
+  /** Picking a task fills in its words and its project. */
+  const pickTask = (t: TimerTask) => {
+    const p = t.projectId ? { id: t.projectId, name: t.projectName ?? 'Project' } : project
+    setDescription(t.title)
+    setProject(p)
+    setPicked({ id: t.id, title: t.title })
+    setSuggestOpen(false)
+    setActive(-1)
+    updateRunning({ description: t.title, project: p, taskId: t.id })
+  }
 
   // ---- Derived lists ----
 
@@ -144,9 +174,13 @@ export function TimeScreen({ data }: { data: MyTime }) {
       {error && <AlertBanner variant="error" message={error} dismissible onDismiss={() => setError(null)} />}
 
       {/* Timer bar */}
+      <div className="relative">
       <div
         className={cn(
           'flex flex-wrap items-center gap-4 rounded-xl border bg-white px-5 py-4',
+          // A clear ring while typing, so the box is easy to find with a keyboard. (The style is an
+          // arbitrary property because tailwind-merge drops plain `outline` next to `outline-[3px]`.)
+          'focus-within:[outline-style:solid] focus-within:outline-[3px] focus-within:outline-offset-[3px] focus-within:outline-primary-700',
           running ? 'border-primary-300 ring-4 ring-primary-50' : 'border-gray-200'
         )}
       >
@@ -156,12 +190,42 @@ export function TimeScreen({ data }: { data: MyTime }) {
         <input
           id="timer-description"
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          onBlur={() => running && description !== (running.description ?? '') && updateRunning({ description })}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showSuggestions}
+          aria-controls={listId}
+          aria-activedescendant={showSuggestions && active >= 0 ? `${listId}-${active}` : undefined}
+          autoComplete="off"
+          onFocus={() => setSuggestOpen(true)}
+          onChange={(e) => {
+            setDescription(e.target.value)
+            setSuggestOpen(true)
+            setActive(-1)
+            if (picked && e.target.value !== picked.title) setPicked(null)
+          }}
+          onBlur={() => {
+            setSuggestOpen(false)
+            if (running && description !== (running.description ?? '')) updateRunning({ description })
+          }}
           onKeyDown={(e) => {
+            if (showSuggestions && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+              e.preventDefault()
+              const n = suggestions.length
+              setActive((i) => (e.key === 'ArrowDown' ? (i + 1) % n : (i <= 0 ? n - 1 : i - 1)))
+              return
+            }
+            if (e.key === 'Escape') {
+              setSuggestOpen(false)
+              return
+            }
             if (e.key !== 'Enter') return
+            if (showSuggestions && active >= 0) {
+              e.preventDefault()
+              pickTask(suggestions[active])
+              return
+            }
             if (running) (e.target as HTMLInputElement).blur()
-            else run(() => startTimer({ description: description.trim() || undefined, projectId: project?.id ?? null }))
+            else start()
           }}
           placeholder="What are you working on?"
           maxLength={500}
@@ -199,16 +263,53 @@ export function TimeScreen({ data }: { data: MyTime }) {
             Stop
           </Button>
         ) : (
-          <Button
-            size="lg"
-            className="h-12 px-6"
-            onClick={() => run(() => startTimer({ description: description.trim() || undefined, projectId: project?.id ?? null }))}
-            disabled={locked || pending}
-          >
+          <Button size="lg" className="h-12 px-6" onClick={start} disabled={locked || pending}>
             <Play className="mr-2 h-4 w-4 fill-current" />
             Start
           </Button>
         )}
+      </div>
+
+      {showSuggestions && (
+        <div className="absolute left-0 top-full z-20 mt-2 w-full max-w-[620px] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl">
+          <p id={`${listId}-label`} className="px-4 pb-1.5 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-600">
+            My open tasks
+          </p>
+          <ul id={listId} role="listbox" aria-labelledby={`${listId}-label`} className="max-h-[50vh] overflow-y-auto">
+            {suggestions.map((t, i) => (
+              <li
+                key={t.id}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                // Keeps focus in the box, so the blur doesn't close the list first.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pickTask(t)}
+                onMouseEnter={() => setActive(i)}
+                className={cn(
+                  'flex min-h-[56px] cursor-pointer items-center gap-3 border-t border-gray-100 px-4 py-3 first:border-t-0',
+                  i === active ? 'bg-primary-50' : 'bg-white'
+                )}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-[15px] font-semibold text-gray-900">{t.title}</span>
+                  <span className="mt-0.5 block text-[13px] text-gray-600">
+                    {projectLine(t.projectName, t.programName)} ·{' '}
+                    {t.due.flag ? <span className="font-semibold text-amber-700">{t.due.text}</span> : t.due.text.replace(/^Due /, 'due ').replace('No due date', 'no due date')}
+                    {t.waitingOn && <span className="font-semibold text-amber-700"> · Waiting on {t.waitingOn}</span>}
+                  </span>
+                </span>
+                <span className="flex-none text-[13px] font-semibold text-primary-700" aria-hidden="true">
+                  Pick
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="border-t border-gray-200 px-4 py-3 text-[13px] text-gray-600">
+            Not on your list? Just type what you&apos;re doing and press Start. You can pick a project after.
+          </p>
+        </div>
+      )}
       </div>
 
       <div className="flex flex-wrap items-start gap-6">
@@ -344,8 +445,25 @@ export function TimeScreen({ data }: { data: MyTime }) {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={switchTo !== null}
+        title={`Stop '${running?.description || 'the running timer'}' and start '${switchTo?.description || 'this entry'}'?`}
+        description="Only one timer runs at a time. The time so far is saved."
+        confirmLabel="Stop and start"
+        onCancel={() => setSwitchTo(null)}
+        onConfirm={() => {
+          const e = switchTo
+          setSwitchTo(null)
+          if (e) startFrom(e)
+        }}
+      />
     </div>
   )
+}
+
+function taskOf(e: EntryView | null): { id: string; title: string } | null {
+  return e?.taskId ? { id: e.taskId, title: e.description ?? '' } : null
 }
 
 function projectOf(e: EntryView | null): ProjectOption | null {
@@ -377,6 +495,11 @@ function EntryRow({
           {entry.projectName && (
             <span className="rounded-full bg-primary-100 px-2.5 py-0.5 text-xs font-medium text-primary-800">{entry.projectName}</span>
           )}
+          {entry.taskId && (
+            <span className="max-w-full break-words rounded-full border border-primary-200 px-2.5 py-px text-xs font-medium text-primary-800">
+              Task: {entry.taskTitle ?? 'a task'}
+            </span>
+          )}
           {entry.isManual && <span className="text-xs text-gray-500">Added manually</span>}
           {isRunning && (
             <span className={cn('text-xs font-semibold', runaway ? 'text-amber-700' : 'text-primary-700')}>
@@ -391,11 +514,11 @@ function EntryRow({
       <span className="w-16 text-right font-mono text-sm font-semibold">{formatMinutes(entryMs(entry, now) / 60000)}</span>
       <div className="flex w-[84px] justify-end gap-1">
         {!isRunning && (
-          <Button variant="outline" size="icon-lg" aria-label="Resume this entry" onClick={onResume} disabled={locked}>
+          <Button variant="outline" size="icon-lg" aria-label="Resume this entry" title="Resume this entry" onClick={onResume} disabled={locked}>
             <Play className="h-4 w-4 fill-current" />
           </Button>
         )}
-        <Button variant="outline" size="icon-lg" aria-label="Edit entry" onClick={onEdit} disabled={locked}>
+        <Button variant="outline" size="icon-lg" aria-label="Edit entry" title="Edit entry" onClick={onEdit} disabled={locked}>
           <Pencil className="h-4 w-4" />
         </Button>
       </div>

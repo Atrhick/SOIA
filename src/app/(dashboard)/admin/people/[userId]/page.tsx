@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { ArrowLeft, ExternalLink, Mail, Phone, Settings, UserRound } from 'lucide-react'
+import { ArrowLeft, ExternalLink, ListChecks, Mail, Phone, Settings, UserRound } from 'lucide-react'
 import { auth } from '@/lib/auth'
+import prisma from '@/lib/prisma'
+import { canBeAssigned } from '@/lib/tasks/core'
 import { loadPersonHub } from '@/lib/people/hub'
 import { ago, listWords, signInLine, splitAreas, type Area } from '@/lib/people/hub-core'
 import { kit } from '@/components/ui/kit/styles'
@@ -25,6 +27,8 @@ export default async function PersonPage({ params }: { params: { userId: string 
   const { shown, nothingYet } = splitAreas(hub.areas)
   const isMe = h.userId === session.user.id
   const viewAs = isMe || session.user.isImpersonating ? [] : h.viewAs
+  const roles = await prisma.user.findUnique({ where: { id: h.userId }, select: { role: true, extraRoles: true, status: true } })
+  const canAssign = Boolean(roles && roles.status === 'ACTIVE' && canBeAssigned(roles))
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -57,6 +61,11 @@ export default async function PersonPage({ params }: { params: { userId: string 
             {viewAs.map((r) => (
               <ViewAsButton key={r} userId={h.userId} role={r} firstName={h.firstName} showRole={viewAs.length > 1} />
             ))}
+            {canAssign && (
+              <Link href={`/admin/tasks?assign=${h.userId}#assign`} className={kit.secondary}>
+                <ListChecks className="h-4 w-4" aria-hidden /> Assign a task
+              </Link>
+            )}
             <Link href={`/admin/users?q=${encodeURIComponent(h.email)}`} className={kit.secondary}>
               <Settings className="h-4 w-4" aria-hidden /> Edit account
             </Link>

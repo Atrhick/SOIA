@@ -26,7 +26,6 @@ import { BellRing,
   User,
   BookOpen,
   Clock,
-  FolderKanban,
   Settings2,
   UserCog,
   ChevronDown,
@@ -129,6 +128,7 @@ const ambassadorNavSections: NavSection[] = [
     title: 'Tools',
     icon: Settings,
     items: [
+      { href: '/ambassador/tasks', label: 'My tasks', icon: ListChecks },
       { href: '/ambassador/time', label: 'Time Clock', icon: Clock },
       { href: '/ambassador/schedule', label: 'Schedule', icon: Calendar },
       { href: '/ambassador/collaboration/channels', label: 'Channels', icon: Hash },
@@ -175,7 +175,6 @@ const coachNavSections: NavSection[] = [
     icon: TrendingUp,
     items: [
       { href: '/coach/crm', label: 'CRM', icon: UserCheck },
-      { href: '/coach/projects', label: 'Projects', icon: FolderKanban },
       { href: '/coach/business-excellence', label: 'Business Excellence', icon: Briefcase },
       { href: '/coach/programs', label: 'Program Pages', icon: Megaphone },
       { href: '/coach/income-goals', label: 'Income & Goals', icon: DollarSign },
@@ -204,6 +203,7 @@ const coachNavSections: NavSection[] = [
     title: 'Tools',
     icon: Settings,
     items: [
+      { href: '/coach/tasks', label: 'My tasks', icon: ListChecks },
       { href: '/coach/time', label: 'Time', icon: Clock },
       { href: '/coach/schedule', label: 'Schedule', icon: Calendar },
       { href: '/coach/events', label: 'Events', icon: Calendar },
@@ -321,6 +321,8 @@ const adminNavSections: NavSection[] = [
     items: [
       { href: '/admin/features', label: 'Feature Config', icon: Settings2 },
       { href: '/admin/time', label: 'Timesheets', icon: Clock },
+      { href: '/admin/tasks', label: 'Tasks', icon: ListChecks },
+      { href: '/admin/my-tasks', label: 'My tasks', icon: ListChecks },
       { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
       { href: '/admin/running-costs', label: 'Running costs', icon: Wallet },
       { href: '/admin/audit-logs', label: 'Audit Logs', icon: FileText },

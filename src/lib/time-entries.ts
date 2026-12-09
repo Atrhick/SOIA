@@ -5,7 +5,7 @@ import type { EntryView } from '@/lib/time'
 
 type Tx = Prisma.TransactionClient
 
-export const ENTRY_INCLUDE = { project: { select: { name: true } } } as const
+export const ENTRY_INCLUDE = { project: { select: { name: true } }, task: { select: { title: true } } } as const
 
 type EntryRow = Prisma.TimeEntryGetPayload<{ include: typeof ENTRY_INCLUDE }>
 
@@ -18,6 +18,8 @@ export function toEntryView(e: EntryRow): EntryView {
     startTime: e.startTime.toISOString(),
     endTime: e.endTime?.toISOString() ?? null,
     isManual: e.isManual,
+    taskId: e.taskId,
+    taskTitle: e.task?.title ?? null,
   }
 }
 

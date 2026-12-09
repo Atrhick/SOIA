@@ -20,6 +20,10 @@ export interface EntryView {
   /** Null while the timer is running. */
   endTime: string | null
   isManual: boolean
+  /** The task this time was on, picked from "What are you working on?". */
+  taskId: string | null
+  /** That task's title, shown on the entry. */
+  taskTitle?: string | null
 }
 
 export interface ProjectOption {

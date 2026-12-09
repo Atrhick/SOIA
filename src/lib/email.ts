@@ -60,6 +60,11 @@ export async function sendEmail({ to, subject, html, fromName, replyTo }: EmailP
     console.info(`[EMAIL] Body: ${text}`)
   }
 
+  // Local testing: with EMAIL_CAPTURE_DIR set (never in production), each email is written to that
+  // folder as an .html file instead of being sent.
+  const captureDir = process.env.NODE_ENV !== 'production' ? process.env.EMAIL_CAPTURE_DIR?.trim() : undefined
+  if (captureDir) return captureEmail(captureDir, { to, from, reply, subject, html })
+
   if (!apiKey) {
     console.warn(`[EMAIL] RESEND_API_KEY is not set. Email to ${to} was not sent.`)
     return { sent: false, error: 'RESEND_API_KEY not configured' }
@@ -88,6 +93,42 @@ export async function sendEmail({ to, subject, html, fromName, replyTo }: EmailP
   } catch (error) {
     console.error('[EMAIL] Failed to reach Resend:', error)
     return { sent: false, error: 'Could not reach the email provider' }
+  }
+}
+
+/** "2026-12-08T22-41-05-123Z_qa-coach@x.test_Your new task.html": safe on Windows and macOS. */
+export function captureFileName(at: Date, to: string, subject: string): string {
+  const clean = (s: string, max: number) =>
+    s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) || 'none'
+  return `${at.toISOString().replace(/[:.]/g, '-')}_${clean(to, 80)}_${clean(subject, 80)}.html`
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+async function captureEmail(
+  dir: string,
+  m: { to: string; from: string; reply?: string; subject: string; html: string }
+): Promise<SendResult> {
+  try {
+    const { mkdir, writeFile } = await import('fs/promises')
+    const { join } = await import('path')
+    await mkdir(dir, { recursive: true })
+    const name = captureFileName(new Date(), m.to, m.subject)
+    const head = [`To: ${m.to}`, `From: ${m.from}`, m.reply ? `Reply-To: ${m.reply}` : null, `Subject: ${m.subject}`]
+      .filter(Boolean)
+      .map((l) => escapeHtml(l as string))
+      .join('<br>')
+    await writeFile(
+      join(dir, name),
+      `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(m.subject)}</title></head><body>` +
+        `<pre style="font:13px monospace;background:#f3f4f6;padding:12px">${head}</pre>${m.html}</body></html>`,
+      'utf8'
+    )
+    console.info(`[EMAIL] Captured to ${join(dir, name)} (not sent)`)
+    return { sent: true, id: `captured:${name}` }
+  } catch (error) {
+    console.error('[EMAIL] Could not write the captured email:', error)
+    return { sent: false, error: 'Could not write the captured email' }
   }
 }
 

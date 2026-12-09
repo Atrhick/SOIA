@@ -6,7 +6,9 @@ import { prisma } from '@/lib/prisma'
 import { isFeatureEnabled } from '@/lib/actions/feature-config'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { entryRangeError, isRunaway, resolveZone, weekDays, type EntryView, type ProjectOption } from '@/lib/time'
+import { dayKey, entryRangeError, isRunaway, resolveZone, weekDays, type EntryView, type ProjectOption } from '@/lib/time'
+import { claimTaskForTimer, getOpenTasksForTimer } from '@/lib/tasks/server'
+import type { TimerTask } from '@/lib/tasks/core'
 import {
   ENTRY_INCLUDE,
   entryDiff,
@@ -46,6 +48,9 @@ function revalidate() {
   revalidatePath('/coach/time')
   revalidatePath('/ambassador/time')
   revalidatePath('/admin/time')
+  // Starting a timer on a To do task moves it to Doing.
+  revalidatePath('/coach/tasks')
+  revalidatePath('/ambassador/tasks')
 }
 
 /** Coaches log time to shared or their own projects, ambassadors to shared ones only. */
@@ -77,6 +82,8 @@ export interface MyTime {
   entries: EntryView[]
   weekStart: string
   projects: { shared: ProjectOption[]; mine: ProjectOption[] }
+  /** Open tasks offered as suggestions in "What are you working on?" (empty when Tasks is off for them). */
+  openTasks: TimerTask[]
 }
 
 export async function getMyTime(timeZone?: string) {
@@ -87,7 +94,7 @@ export async function getMyTime(timeZone?: string) {
   const days = weekDays(zone)
   const lastWeekStart = weekDays(zone, -1)[0]
 
-  const [rows, projects] = await Promise.all([
+  const [rows, projects, openTasks] = await Promise.all([
     prisma.timeEntry.findMany({
       where: { userId: ctx.userId, OR: [{ startTime: { gte: lastWeekStart } }, { endTime: null }] },
       include: ENTRY_INCLUDE,
@@ -98,6 +105,7 @@ export async function getMyTime(timeZone?: string) {
       select: { id: true, name: true, isShared: true },
       orderBy: { name: 'asc' },
     }),
+    getOpenTasksForTimer(ctx.userId, ctx.role, dayKey(new Date(), zone)),
   ])
 
   const entries = rows.map(toEntryView)
@@ -114,6 +122,7 @@ export async function getMyTime(timeZone?: string) {
       shared: projects.filter((p) => p.isShared).map(({ id, name }) => ({ id, name })),
       mine: projects.filter((p) => !p.isShared).map(({ id, name }) => ({ id, name })),
     },
+    openTasks,
   }
   return data
 }
@@ -125,7 +134,11 @@ export async function getMyTime(timeZone?: string) {
 const startSchema = z.object({
   description: z.string().trim().max(500).optional(),
   projectId: z.string().cuid().nullable().optional(),
+  /** A task of theirs; a To do task moves to Doing. */
+  taskId: z.string().cuid().nullable().optional(),
 })
+
+const TASK_GONE = 'That task is not available any more. Reload the page and try again.'
 
 /** Starts a timer, stopping any that is already running (Resume on another entry switches). */
 export async function startTimer(input: unknown) {
@@ -147,6 +160,8 @@ export async function startTimer(input: unknown) {
   try {
     await prisma.$transaction(async (tx) => {
       const now = new Date()
+      const taskId = parsed.data.taskId ?? null
+      if (taskId && !(await claimTaskForTimer(tx, ctx.userId, taskId))) throw new Error(TASK_GONE)
       await tx.timeEntry.updateMany({
         where: { userId: ctx.userId, endTime: null },
         data: { endTime: now },
@@ -155,6 +170,7 @@ export async function startTimer(input: unknown) {
         data: {
           userId: ctx.userId,
           projectId: project.projectId,
+          taskId,
           description: parsed.data.description || null,
           startTime: now,
         },
@@ -165,6 +181,7 @@ export async function startTimer(input: unknown) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       return { error: 'A timer is already running.' }
     }
+    if (error instanceof Error && error.message === TASK_GONE) return { error: TASK_GONE }
     console.error('startTimer failed:', error)
     return { error: 'Could not start the timer.' }
   }
@@ -217,6 +234,8 @@ const entrySchema = z.object({
    * the timer was stopped in the meantime (blur then Stop), its end is kept.
    */
   endTime: z.string().datetime().nullable(),
+  /** A task of theirs (picked in the bar), null to unlink, left out to keep. */
+  taskId: z.string().cuid().nullable().optional(),
 })
 
 /** Adds time that was not timed, or edits one of your own entries. */
@@ -248,12 +267,20 @@ export async function saveEntry(input: unknown) {
     if (overlap) return { error: overlapMessage(overlap) }
 
     const values = { description: description || null, projectId: project.projectId, startTime, endTime }
+    const taskId = parsed.data.taskId
+    if (taskId && taskId !== existing?.taskId && !(await claimTaskForTimer(tx, ctx.userId, taskId))) {
+      return { error: TASK_GONE }
+    }
+    const taskData = taskId === undefined ? {} : { taskId }
     if (!existing) {
-      await tx.timeEntry.create({ data: { ...values, userId: ctx.userId, isManual: true } })
+      await tx.timeEntry.create({ data: { ...values, ...taskData, userId: ctx.userId, isManual: true } })
       return { success: true as const }
     }
 
     const diff = entryDiff(existing, values)
+    if (taskId !== undefined && taskId !== existing.taskId) {
+      await tx.timeEntry.update({ where: { id: existing.id }, data: taskData })
+    }
     if (diff) {
       await tx.timeEntry.update({ where: { id: existing.id }, data: values })
       await tx.timeEntryChange.create({ data: { entryId: existing.id, editorId: ctx.userId, diff } })

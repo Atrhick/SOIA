@@ -184,6 +184,15 @@ const SPECIAL: Record<string, string> = {
   SUPPORT_REASSIGNED: 'Passed on a support message',
   SUPPORT_STATUS: 'Changed a support message',
   BROADCAST_SENT: 'Sent a notification',
+  TASK_CREATED: 'Added a task',
+  TASK_ASSIGNED: 'Assigned a task',
+  TASK_STATUS: 'Moved a task',
+  TASK_WAITING: 'Changed "waiting on someone" on a task',
+  TASK_UPDATED: 'Changed a task',
+  TASK_REASSIGNED: 'Re-assigned a task',
+  TASK_ARCHIVED: 'Archived a task',
+  TASK_DUE: 'Changed a task due date',
+  TASK_COMMENT: 'Commented on a task',
 }
 
 const WORDS: Record<string, string> = {

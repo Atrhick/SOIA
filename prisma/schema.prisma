@@ -1098,6 +1098,8 @@ model AuditLog {
 
   createdAt DateTime @default(now())
 
+  // A task's history in its panel reads the rows for that task.
+  @@index([entityType, entityId])
   @@map("audit_logs")
 }
 
@@ -1489,6 +1491,9 @@ model Task {
   project     Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
   assigneeId  String? // User ID
   createdById String // User ID
+  // Who gave the task to its current assignee (assign, re-assign, bulk re-assign; the creator for their own
+  // tasks; null when nobody has it). Drives "From ..." and comment notices. Bare like the two above.
+  assignedById String?
 
   title       String
   description String?      @db.Text
@@ -1497,10 +1502,40 @@ model Task {
   dueDate     DateTime?
   completedAt DateTime?
 
+  // The program it is for, separate from the project (src/lib/tasks/core.ts).
+  programId    String?
+  program      CoachProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+  // "Waiting on someone" is a flag beside the status, not a status: the note says who or what.
+  waitingOn    String?
+  waitingSince DateTime?
+  // Delete = archive: archived tasks are hidden from every list. There is no hard delete in the app.
+  archivedAt   DateTime?
+
+  timeEntries TimeEntry[]
+  comments    TaskComment[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // assigneeId / createdById stay bare (no FK) so the deploy-time db push can't fail on old rows.
+  @@index([assigneeId, status])
+  @@index([createdById])
+  @@index([assignedById])
+  @@index([programId])
   @@map("tasks")
+}
+
+// A comment on a task, shown in the task panel. The assignee, the person who set the task and admins can post.
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String // User ID, bare like Task.assigneeId
+  body      String   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([taskId, createdAt])
+  @@map("task_comments")
 }
 
 // ============================================
@@ -1712,6 +1747,10 @@ model TimeEntry {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   projectId String?
   project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  // The task this time was spent on, picked from "What are you working on?".
+  taskId    String?
+  // Restrict: a task with time logged against it can never be hard-deleted (archive it instead).
+  task      Task?    @relation(fields: [taskId], references: [id], onDelete: Restrict)
 
   description String?
   startTime   DateTime
@@ -1726,6 +1765,7 @@ model TimeEntry {
 
   @@index([userId, startTime])
   @@index([startTime])
+  @@index([taskId])
   // At most one running timer per user is enforced by the partial unique index
   // time_entries_one_running_per_user (migration 2026_08_19_time_clock_integrity);
   // Prisma cannot express a WHERE clause on an index.
@@ -2144,6 +2184,7 @@ enum NotificationType {
   PROGRAM_PAGE
   SUPPORT
   MESSAGE // a direct message (src/lib/messaging/notify-message.ts)
+  TASK // a task was assigned, re-assigned or commented on (src/lib/actions/tasks.ts)
 }
 
 model Prospect {
@@ -2890,6 +2931,7 @@ model CoachProgram {
   pageVersions        ProgramPageVersion[]
   infoQuestions       ProgramInfoQuestion[]
   pageEvents          ProgramPageEvent[]
+  tasks               Task[]
 
   @@index([ambassadorId])
   @@index([coachId])

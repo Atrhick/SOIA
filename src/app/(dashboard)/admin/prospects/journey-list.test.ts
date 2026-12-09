@@ -31,6 +31,7 @@ describe('csvCell', () => {
     expect(csvCell('-2')).toBe(`"'-2"`)
     expect(csvCell('@SUM(A1)')).toBe(`"'@SUM(A1)"`)
     expect(csvCell('\tx')).toBe(`"'\tx"`)
+    expect(csvCell('\rx')).toBe(`"'\rx"`) // carriage return (OWASP CSV injection list)
     expect(csvCell('Jo, "Jr"')).toBe(`"Jo, ""Jr"""`)
     expect(csvCell(null)).toBe('""')
   })
