@@ -36,6 +36,8 @@ interface SidebarProps {
   enabledFeatures?: string[]
   /** Coaches and ambassadors: show the Onboarding link only while their onboarding is not finished. */
   showOnboarding?: boolean
+  /** "Event plans": event planning is on and (coaches, ambassadors) the person is on an active plan. */
+  showEventPlans?: boolean
 }
 
 // Parents: their home (their child's details) and the conversations they were added to.
@@ -153,7 +155,7 @@ function NavGroup({
   )
 }
 
-export function Sidebar({ role, badges, showRunningCosts = false, enabledFeatures, showOnboarding = true }: SidebarProps) {
+export function Sidebar({ role, badges, showRunningCosts = false, enabledFeatures, showOnboarding = true, showEventPlans = false }: SidebarProps) {
   const pathname = usePathname()
   const mobileNav = useMobileNav()
 
@@ -193,9 +195,10 @@ export function Sidebar({ role, badges, showRunningCosts = false, enabledFeature
       visibleMenu(menuFor(menuRole), {
         enabledFeatures: featureKey === undefined ? undefined : featureKey ? featureKey.split(',') : [],
         showOnboarding,
+        showEventPlans,
         extraGroups: showRunningCosts && role !== 'ADMIN' ? [RUNNING_COSTS_GROUP] : [],
       }),
-    [menuRole, featureKey, showOnboarding, showRunningCosts, role]
+    [menuRole, featureKey, showOnboarding, showEventPlans, showRunningCosts, role]
   )
 
   const current = activeHref(menu, pathname, basePath)

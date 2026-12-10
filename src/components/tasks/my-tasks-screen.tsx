@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 import { entryMs, formatHM, isRunaway } from '@/lib/time'
 import { startTimer, stopTimer } from '@/lib/actions/time'
 import { createMyTask, getOlderDoneTasks, setTaskStatus, type MyTasks } from '@/lib/actions/tasks'
-import { DONE_RECENT_DAYS, GROUP_LABELS, TASK_GROUPS, dueBucket, dueLabel, groupByDue, projectLine, type TaskGroup, type TaskView, type TaskWithPerson } from '@/lib/tasks/core'
+import { DONE_RECENT_DAYS, GROUP_LABELS, TASK_GROUPS, dueBucket, dueLabel, formatMoment, groupByDue, projectLine, type TaskGroup, type TaskView, type TaskWithPerson } from '@/lib/tasks/core'
 import { ConfirmDialog } from './confirm-dialog'
 import { AssignTaskForm } from './assign-task-form'
 import { TaskPanel, type ReassignMode } from './task-panel'
@@ -32,7 +32,7 @@ const TABS: Tab[] = ['OPEN', ...TASK_GROUPS]
 const TAB_LABELS: Record<Tab, string> = { OPEN: 'Open', ...GROUP_LABELS }
 type Extra = 'waiting' | 'given' | null
 
-const when = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const when = (iso: string) => formatMoment(iso)
 
 interface Undo {
   taskId: string
@@ -328,6 +328,7 @@ export function MyTasksScreen({ data, basePath, section }: { data: MyTasks; base
               task={opened}
               today={data.today}
               locked={locked}
+              viewerIsMinor={data.viewerIsMinor}
               options={{ projects: data.projects, programs: data.programs }}
               reassign={reassign}
               // The timer is for your own tasks, not ones you gave someone else.
@@ -600,7 +601,7 @@ function TaskRow({
                 {GROUP_LABELS[task.group]}
               </span>
             )}
-            {projectLine(task.projectName, task.programName)} · {task.source}
+            {projectLine(task.projectName, task.programName, task.teamName)} · {task.source}
             {task.spentMinutes > 0 && <> · Time logged {formatHM(task.spentMinutes)}</>}
             {task.waitingSince && !done && (
               <span className="font-semibold text-amber-800"> · Waiting on {task.waitingOn || 'someone'}</span>

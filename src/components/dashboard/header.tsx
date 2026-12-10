@@ -173,15 +173,18 @@ export function Header({ user }: HeaderProps) {
             {/* User Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
+                {/* No aria-label: the name is the visible name and role (WCAG 2.5.3, the spoken name must contain the
+                    visible text). On phones the text is hidden, so a screen-reader-only label names the button. */}
                 <Button variant="ghost" className="flex items-center gap-2 border-l pl-4">
-                  <div className="h-8 w-8 rounded-full bg-primary-100 flex items-center justify-center">
+                  <div className="h-8 w-8 rounded-full bg-primary-100 flex items-center justify-center" aria-hidden="true">
                     <User className="h-4 w-4 text-primary-700" />
                   </div>
+                  <span className="sr-only sm:hidden">Account menu</span>
                   <div className="hidden sm:block text-left">
                     <p className="text-sm font-medium text-gray-900">{user.name || user.email}</p>
                     <p className="text-xs text-gray-500 capitalize">{user.role === 'SUB_ADMIN' ? 'sub-admin' : isAssociateRole(user.role) ? ASSOCIATE_LABELS[user.role].toLowerCase() : user.role.toLowerCase()}</p>
                   </div>
-                  <ChevronDown className="h-4 w-4 text-gray-500" />
+                  <ChevronDown className="h-4 w-4 text-gray-500" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">

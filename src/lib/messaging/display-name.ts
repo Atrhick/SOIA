@@ -21,7 +21,7 @@ export type DmPerson = {
 }
 
 /** Who is looking. A bare role string means "not known to be a minor" (kept for older callers). */
-export type Viewer = string | { role: string; isMinor?: boolean }
+export type Viewer = string | { role: string; isMinor?: boolean; id?: string }
 
 export const ADMIN_TEAM_LABEL = 'Admin team'
 export const TEAM_MEMBER_LABEL = 'Team member'
@@ -53,9 +53,30 @@ export function dmDisplayName(u: DmPerson, viewer: Viewer): string {
   return u.email
 }
 
-/** The email to send to the browser: none for viewers who must not see it (except their own). */
-export function dmEmail(u: { email: string }, viewer: Viewer, isSelf: boolean): string {
-  return hidesEmails(viewer) && !isSelf ? '' : u.email
+/** Under-18 ambassadors among the people listed: their user id -> their CURRENT coach's user id (or null). */
+export type MinorSubjects = ReadonlyMap<string, string | null>
+
+/**
+ * The email to send to the browser. Your own: always. Otherwise none when:
+ * - the viewer must not see emails (a parent, an ambassador under 18), or
+ * - the person is under 18 (`minors`, from minorEmailSubjects) and the viewer is neither an admin nor that
+ *   person's current coach (safeguarding 2026-12-10: an adult on a shared channel must not get a child's email).
+ * Pass `minors` (with `u.id`) wherever a list can contain ambassadors.
+ */
+export function dmEmail(
+  u: { id?: string; email: string },
+  viewer: Viewer,
+  isSelf: boolean,
+  minors?: MinorSubjects
+): string {
+  if (isSelf) return u.email
+  if (hidesEmails(viewer)) return ''
+  if (u.id && minors?.has(u.id)) {
+    if (roleOf(viewer) === 'ADMIN') return u.email
+    const viewerId = typeof viewer === 'string' ? undefined : viewer.id
+    return viewerId && minors.get(u.id) === viewerId ? u.email : ''
+  }
+  return u.email
 }
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g

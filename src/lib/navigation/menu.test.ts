@@ -18,6 +18,12 @@ import {
 
 const ROLES = ['ADMIN', 'COACH', 'AMBASSADOR'] as const
 const HOME = { ADMIN: '/admin', COACH: '/coach', AMBASSADOR: '/ambassador' } as const
+// Links added after round 8 (2026-12-09). Everything else must be in the old menus.
+const ADDED_AFTER_R8 = {
+  ADMIN: ['/admin/plans'],
+  COACH: ['/coach/plans'],
+  AMBASSADOR: ['/ambassador/plans'],
+} as const
 
 describe('round 8 menus keep every old link', () => {
   for (const role of ROLES) {
@@ -32,9 +38,9 @@ describe('round 8 menus keep every old link', () => {
       }
     })
 
-    it(`${role}: no new routes and no duplicate links`, () => {
+    it(`${role}: no new routes except the ones added since, and no duplicate links`, () => {
       const oldHrefs = new Set(OLD_MENUS[role].map((l) => l.href))
-      expect(links.filter((l) => !oldHrefs.has(l.href)).map((l) => l.href)).toEqual([])
+      expect(links.filter((l) => !oldHrefs.has(l.href)).map((l) => l.href)).toEqual([...ADDED_AFTER_R8[role]])
       expect(new Set(links.map((l) => l.href)).size).toBe(links.length)
     })
 
@@ -44,10 +50,10 @@ describe('round 8 menus keep every old link', () => {
     })
   }
 
-  it('link counts stay the same: admin 38, coach 29, ambassador 22', () => {
-    expect(allLinks(menuFor('ADMIN'))).toHaveLength(38)
-    expect(allLinks(menuFor('COACH'))).toHaveLength(29)
-    expect(allLinks(menuFor('AMBASSADOR'))).toHaveLength(22)
+  it('link counts: the old 38 / 29 / 22 plus Event plans', () => {
+    expect(allLinks(menuFor('ADMIN'))).toHaveLength(39)
+    expect(allLinks(menuFor('COACH'))).toHaveLength(30)
+    expect(allLinks(menuFor('AMBASSADOR'))).toHaveLength(23)
     expect(OLD_MENUS.ADMIN).toHaveLength(38)
     expect(OLD_MENUS.COACH).toHaveLength(29)
     expect(OLD_MENUS.AMBASSADOR).toHaveLength(22)
@@ -74,7 +80,7 @@ describe('labels and groups as approved', () => {
         ['Programs', ['Programs', 'Program page reviews']],
         ['Learning', ['Courses', 'Knowledge base', 'Surveys & quizzes']],
         ['Business', ['Business progress', 'Business ideas', 'Resource Centers']],
-        ['Events', ['Events', 'Calendars']],
+        ['Events', ['Events', 'Event plans', 'Calendars']],
         ['Finance', ['Get Involved payments', 'Sponsorship requests', 'Running costs']],
         ['Reports', ['Reports', 'All tasks', 'Timesheets']],
         ['Settings', ['System settings', 'Features', 'Role settings', 'Onboarding steps', 'Outreach settings', 'Message templates', 'Audit log']],
@@ -85,7 +91,7 @@ describe('labels and groups as approved', () => {
 
   it('coach', () => {
     expect(shape('COACH')).toEqual({
-      top: ['Home', 'Onboarding', 'My tasks', 'Timesheet', 'Events'],
+      top: ['Home', 'Onboarding', 'My tasks', 'Timesheet', 'Events', 'Event plans'],
       groups: [
         ['Coaching', ['Ambassadors', 'Weekly groups', 'Portfolio reviews', 'Course progress']],
         ['Invites', ['Invite someone', 'Follow-ups', 'Results', 'Discovery calls', 'Referrals', 'Invite profile', 'Playbook']],
@@ -99,7 +105,7 @@ describe('labels and groups as approved', () => {
 
   it('ambassador', () => {
     expect(shape('AMBASSADOR')).toEqual({
-      top: ['Home', 'This week', 'Onboarding', 'My tasks', 'Timesheet', 'Schedule'],
+      top: ['Home', 'This week', 'Onboarding', 'My tasks', 'Timesheet', 'Schedule', 'Event plans'],
       groups: [
         ['Invites', ['Invite someone', 'Follow-ups', 'Results', 'Referrals', 'Invite profile', 'Playbook']],
         ['Learning', ['Courses', 'Portfolio', 'Knowledge base', 'Surveys & quizzes']],
@@ -158,6 +164,29 @@ describe('visibleMenu', () => {
       expect(open).toContain(`/${role.toLowerCase()}/onboarding`)
       expect(done).not.toContain(`/${role.toLowerCase()}/onboarding`)
     }
+  })
+
+  it('hides Event plans unless the layout turns it on (flag on, and on a plan for coaches/ambassadors)', () => {
+    for (const role of ROLES) {
+      const href = `/${role.toLowerCase()}/plans`
+      const off = allLinks(visibleMenu(menuFor(role), { showOnboarding: true })).map((l) => l.href)
+      const offExplicit = allLinks(visibleMenu(menuFor(role), { showOnboarding: true, showEventPlans: false })).map((l) => l.href)
+      const on = visibleMenu(menuFor(role), { showOnboarding: true, showEventPlans: true })
+      expect(off).not.toContain(href)
+      expect(offExplicit).not.toContain(href)
+      expect(allLinks(on).find((l) => l.href === href)?.label).toBe('Event plans')
+    }
+    const admin = visibleMenu(menuFor('ADMIN'), { showOnboarding: true, showEventPlans: true })
+    expect(admin.groups.find((g) => g.id === 'events')?.items.map((l) => l.href)).toEqual(['/admin/events', '/admin/plans', '/admin/calendars'])
+  })
+
+  it('a plan page highlights Event plans, and the set-up page highlights Events', () => {
+    const admin = visibleMenu(menuFor('ADMIN'), { showOnboarding: true, showEventPlans: true })
+    expect(activeHref(admin, '/admin/plans/p1/check-in', '/admin')).toBe('/admin/plans')
+    expect(activeHref(admin, '/admin/events/e1/plan/new', '/admin')).toBe('/admin/events')
+    expect(activeGroupId(admin, '/admin/plans/p1', '/admin')).toBe('events')
+    const amb = visibleMenu(menuFor('AMBASSADOR'), { showOnboarding: true, showEventPlans: true })
+    expect(activeHref(amb, '/ambassador/plans/p1', '/ambassador')).toBe('/ambassador/plans')
   })
 
   it('adds extra groups at the end', () => {

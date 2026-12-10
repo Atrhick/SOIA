@@ -129,10 +129,11 @@ export function NotificationBell({ viewAllHref = null }: { viewAllHref?: string 
   return (
     <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative h-11 w-11" aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
-          <Bell className="h-5 w-5 text-gray-600" />
+        <Button variant="ghost" size="icon" className="relative h-11 w-11">
+          <Bell className="h-5 w-5 text-gray-600" aria-hidden="true" />
+          <span className="sr-only">{unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}</span>
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 h-5 w-5 rounded-full bg-red-600 text-white text-xs flex items-center justify-center font-medium">
+            <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 h-5 w-5 rounded-full bg-red-600 text-white text-xs flex items-center justify-center font-medium">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}

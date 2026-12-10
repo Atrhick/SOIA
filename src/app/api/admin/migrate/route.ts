@@ -266,6 +266,18 @@ const MIGRATIONS = [
       `CREATE UNIQUE INDEX IF NOT EXISTS "time_entries_one_running_per_user" ON "time_entries" ("userId") WHERE "endTime" IS NULL`,
     ],
   },
+  {
+    id: '2026_12_09_event_plan_time_zone_backfill',
+    description: 'Event plans: give plans with no time zone the org default (America/Chicago)',
+    // Idempotent; skipped when the event plans table doesn't exist yet. New plans always store a zone.
+    sql: [
+      `DO $$ BEGIN
+         IF to_regclass('public.event_plans') IS NOT NULL THEN
+           UPDATE "event_plans" SET "timeZone" = 'America/Chicago' WHERE "timeZone" IS NULL;
+         END IF;
+       END $$`,
+    ],
+  },
 ]
 
 // Create migrations tracking table if it doesn't exist

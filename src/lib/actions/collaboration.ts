@@ -9,10 +9,12 @@ import { checkGuardians } from '@/lib/messaging/guardians-server'
 import { markDirectMessageNoticesRead, notifyDirectMessage } from '@/lib/messaging/notify-message'
 import { parentMayMessage, PARENT_MESSAGE_REFUSED } from '@/lib/messaging/parent-contacts'
 import { dmDisplayName, dmEmail, hidesEmails, profileName } from '@/lib/messaging/display-name'
-import { emailViewer } from '@/lib/messaging/email-privacy-server'
+import { emailViewer, minorEmailSubjects } from '@/lib/messaging/email-privacy-server'
 import { parentChildLinks, parentContacts } from '@/lib/messaging/parent-contacts-server'
 import { MINOR_DM_OFF, MINOR_DM_REFUSED } from '@/lib/messaging/minor-dm'
 import { activeAdminIds, directThreadOpen, minorLinks, minorThreadAllowed } from '@/lib/messaging/minor-dm-server'
+import { isEventPlanChannel } from '@/lib/event-plans/safeguarding-server'
+import { PLAN_CHANNEL_LOCKED } from '@/lib/event-plans/safeguarding'
 
 /** Parents see only the channels and conversations they were added to; everyone else goes by the channel's roles, plus any private channel they are a member of. */
 async function canUseChannel(
@@ -33,6 +35,39 @@ async function canUseChannel(
     select: { id: true },
   })
   return !!member
+}
+
+/**
+ * May this person use this channel or conversation? Channels: canUseChannel. Direct messages and other private
+ * conversations: members only (the same rule createReply uses). Missing channel: false.
+ */
+async function canUseChannelById(user: { id: string; role: string }, channelId: string | null | undefined): Promise<boolean> {
+  if (!channelId) return false
+  const channel = await prisma.collaborationChannel.findUnique({
+    where: { id: channelId },
+    select: { id: true, type: true, allowedRoles: true },
+  })
+  if (!channel) return false
+  if (channel.type === 'CHANNEL') return canUseChannel(user, channel)
+  const member = await prisma.channelMember.findUnique({
+    where: { channelId_userId: { channelId: channel.id, userId: user.id } },
+    select: { id: true },
+  })
+  return !!member
+}
+
+/** The channel a post or reply lives in (null if neither exists). A reply must belong to the post when both are given. */
+async function channelOfPostOrReply(postId: string | null, replyId: string | null): Promise<string | null> {
+  if (replyId) {
+    const reply = await prisma.channelPostReply.findUnique({ where: { id: replyId }, select: { postId: true, post: { select: { channelId: true } } } })
+    if (!reply || (postId && reply.postId !== postId)) return null
+    return reply.post.channelId
+  }
+  if (postId) {
+    const post = await prisma.channelPost.findUnique({ where: { id: postId }, select: { channelId: true } })
+    return post?.channelId ?? null
+  }
+  return null
 }
 
 // Channel schemas
@@ -253,6 +288,11 @@ export async function updateChannel(channelId: string, formData: FormData) {
     return { error: 'Unauthorized' }
   }
 
+  // Event plan channels are managed by the plan (private, members synced): never edited or deleted here.
+  if (await isEventPlanChannel(channelId)) {
+    return { error: PLAN_CHANNEL_LOCKED }
+  }
+
   const data = {
     name: formData.get('name') as string,
     description: formData.get('description') as string || undefined,
@@ -283,6 +323,11 @@ export async function deleteChannel(channelId: string) {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') {
     return { error: 'Unauthorized' }
+  }
+
+  // Event plan channels are managed by the plan (private, members synced): never edited or deleted here.
+  if (await isEventPlanChannel(channelId)) {
+    return { error: PLAN_CHANNEL_LOCKED }
   }
 
   try {
@@ -504,7 +549,10 @@ export async function getSharedDocuments() {
             OR: [
               { isPublic: true },
               { allowedRoles: { has: session.user.role } },
-            ]
+            ],
+            // An event plan's files (category "plan:<planId>") live on that plan's Files tab, for the
+            // people on the plan only (src/lib/actions/event-plan-files.ts). Never in the general list.
+            AND: [{ OR: [{ category: null }, { NOT: { category: { startsWith: 'plan:' } } }] }],
           },
       orderBy: { createdAt: 'desc' },
     })
@@ -602,6 +650,11 @@ export async function joinChannel(channelId: string) {
       return { error: 'Channel not found' }
     }
 
+    // Event plan channels (plan + team): the plan's teams decide who is in them.
+    if (await isEventPlanChannel(channelId)) {
+      return { error: PLAN_CHANNEL_LOCKED }
+    }
+
     // Parents can't join channels themselves; they are added to their child's groups. Nobody joins a private conversation.
     if (channel.type !== 'CHANNEL' || session.user.role === 'PARENT' || !(await canUseChannel(session.user, channel))) {
       return { error: 'Access denied' }
@@ -636,6 +689,11 @@ export async function leaveChannel(channelId: string) {
   }
 
   try {
+    // Event plan channels (plan + team): the plan's teams decide who is in them.
+    if (await isEventPlanChannel(channelId)) {
+      return { error: PLAN_CHANNEL_LOCKED }
+    }
+
     // A parent can't step out of a private conversation that their under-18 child is in with an adult.
     const channel = await prisma.collaborationChannel.findUnique({
       where: { id: channelId },
@@ -719,6 +777,8 @@ export async function getDirectMessages() {
     const userMap = new Map(users.map(u => [u.id, u]))
     // A parent or an under-18 ambassador never sees another person's email (display-name.ts).
     const viewer = await emailViewer(session.user.id, session.user.role)
+    // An under-18's email goes only to admins and their current coach.
+    const minorEmails = await minorEmailSubjects(users.map((u) => u.id))
 
     return {
       directMessages: dms.map(dm => {
@@ -731,7 +791,7 @@ export async function getDirectMessages() {
             return {
               userId: m.userId,
               name: dmDisplayName(user, viewer),
-              email: dmEmail(user, viewer, false),
+              email: dmEmail(user, viewer, false, minorEmails),
               role: user.role,
             }
           })
@@ -948,6 +1008,8 @@ export async function getDirectMessageHistory(channelId: string) {
     // A parent or an under-18 ambassador never sees another person's email (display-name.ts).
     const viewer = await emailViewer(session.user.id, session.user.role)
 
+    const minorEmails = await minorEmailSubjects(memberUserIds)
+
     const getUserName = (userId: string) => {
       const user = userMap.get(userId)
       if (!user) return 'Unknown'
@@ -963,7 +1025,7 @@ export async function getDirectMessageHistory(channelId: string) {
         participants: dm.members.map(m => ({
           userId: m.userId,
           name: getUserName(m.userId),
-          email: dmEmail({ email: userMap.get(m.userId)?.email || '' }, viewer, m.userId === session.user.id),
+          email: dmEmail({ id: m.userId, email: userMap.get(m.userId)?.email || '' }, viewer, m.userId === session.user.id, minorEmails),
           role: userMap.get(m.userId)?.role || '',
           isCurrentUser: m.userId === session.user.id,
         })),
@@ -1068,11 +1130,12 @@ export async function getUsersForDM() {
     const hidden = new Set(
       minors.filter((m) => !viewerIsAdmin && m.coachUserId !== session.user.id).map((m) => m.userId)
     )
+    const minorEmails = new Map(minors.map((m) => [m.userId, m.coachUserId]))
 
     return {
       users: users.filter((u) => !hidden.has(u.id)).map(u => ({
         id: u.id,
-        email: dmEmail(u, viewer, false),
+        email: dmEmail(u, viewer, false, minorEmails),
         role: u.role,
         name: dmDisplayName(u, viewer),
       }))
@@ -1151,6 +1214,11 @@ export async function addReaction(postId: string | null, replyId: string | null,
   }
 
   try {
+    // Only someone who can use the post's channel may react to it.
+    const channelId = await channelOfPostOrReply(postId, replyId)
+    if (!channelId) return { error: 'Post not found' }
+    if (!(await canUseChannelById(session.user, channelId))) return { error: 'Access denied' }
+
     const reaction = await prisma.postReaction.create({
       data: {
         postId,
@@ -1191,6 +1259,10 @@ export async function removeReaction(reactionId: string) {
     if (reaction.userId !== session.user.id && session.user.role !== 'ADMIN') {
       return { error: 'Unauthorized' }
     }
+    const reactionChannelId = await channelOfPostOrReply(reaction.postId, reaction.replyId)
+    if (!reactionChannelId || !(await canUseChannelById(session.user, reactionChannelId))) {
+      return { error: 'Access denied' }
+    }
 
     await prisma.postReaction.delete({
       where: { id: reactionId },
@@ -1211,6 +1283,10 @@ export async function getPostReactions(postId: string) {
   }
 
   try {
+    const channelId = await channelOfPostOrReply(postId, null)
+    if (!channelId || !(await canUseChannelById(session.user, channelId))) {
+      return { error: 'Post not found' }
+    }
     const reactions = await prisma.postReaction.findMany({
       where: { postId },
     })
@@ -1299,11 +1375,14 @@ export async function getMentionableUsers(channelId: string) {
     })
     // A parent or an under-18 ambassador never sees another person's email (display-name.ts).
     const viewer = await emailViewer(session.user.id, session.user.role)
+    // Safeguarding: an under-18's email goes only to admins and their current coach, never to the other
+    // adults in a shared (e.g. event plan team) channel.
+    const minorEmails = await minorEmailSubjects(users.map((u) => u.id))
 
     return {
       users: users.map(u => ({
         id: u.id,
-        email: dmEmail(u, viewer, u.id === session.user.id),
+        email: dmEmail(u, viewer, u.id === session.user.id, minorEmails),
         role: u.role,
         name: dmDisplayName(u, viewer),
       }))
@@ -1400,6 +1479,17 @@ export async function attachDocumentToPost(postId: string | null, replyId: strin
   }
 
   try {
+    // Only the author of the post or reply (or an admin) attaches to it, and only while they can use its channel.
+    const channelId = await channelOfPostOrReply(postId, replyId)
+    if (!channelId) return { error: 'Post not found' }
+    const target = replyId
+      ? await prisma.channelPostReply.findUnique({ where: { id: replyId }, select: { authorId: true } })
+      : await prisma.channelPost.findUnique({ where: { id: postId as string }, select: { authorId: true } })
+    if (!target || (target.authorId !== session.user.id && session.user.role !== 'ADMIN')) {
+      return { error: 'Unauthorized' }
+    }
+    if (!(await canUseChannelById(session.user, channelId))) return { error: 'Access denied' }
+
     // Verify document exists and user has access
     const document = await prisma.sharedDocument.findUnique({
       where: { id: documentId },
@@ -1497,6 +1587,22 @@ export async function addMeetingLink(
   }
 
   try {
+    // Only someone who can use the channel (and the post's channel) may add a link to it.
+    if (channelId && !(await canUseChannelById(session.user, channelId))) {
+      return { error: 'Access denied' }
+    }
+    if (postId) {
+      const postChannelId = await channelOfPostOrReply(postId, null)
+      if (!postChannelId) return { error: 'Post not found' }
+      if (channelId && postChannelId !== channelId) return { error: 'Post not found' }
+      if (!(await canUseChannelById(session.user, postChannelId))) return { error: 'Access denied' }
+    }
+    // Safeguarding: nothing new in a private conversation that breaks the under-18 rule.
+    const targetChannelId = channelId ?? (postId ? await channelOfPostOrReply(postId, null) : null)
+    if (targetChannelId && !(await directThreadOpen(targetChannelId))) {
+      return { error: MINOR_DM_OFF }
+    }
+
     const meetingLink = await prisma.meetingLink.create({
       data: {
         channelId,
@@ -1544,6 +1650,10 @@ export async function removeMeetingLink(linkId: string) {
     if (link.createdById !== session.user.id && session.user.role !== 'ADMIN') {
       return { error: 'Unauthorized' }
     }
+    const linkChannelId = link.channelId ?? (link.postId ? await channelOfPostOrReply(link.postId, null) : null)
+    if (linkChannelId && !(await canUseChannelById(session.user, linkChannelId))) {
+      return { error: 'Access denied' }
+    }
 
     await prisma.meetingLink.delete({
       where: { id: linkId },
@@ -1564,6 +1674,10 @@ export async function getChannelMeetingLinks(channelId: string) {
   }
 
   try {
+    // Only someone who can use the channel may read its links.
+    if (!(await canUseChannelById(session.user, channelId))) {
+      return { error: 'Channel not found' }
+    }
     const links = await prisma.meetingLink.findMany({
       where: { channelId },
       orderBy: { createdAt: 'desc' },

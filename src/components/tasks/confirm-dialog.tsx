@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { kit } from '@/components/ui/kit/styles'
 import { cn } from '@/lib/utils'
@@ -30,9 +31,32 @@ export function ConfirmDialog({
   onCancel: () => void
   children?: React.ReactNode
 }) {
+  // The dialog is opened from code, not a Radix trigger, so remember what had focus
+  // (usually the button that asked) and put focus back there when it closes.
+  // Captured during the render that opens it: the dialog's own effects move focus
+  // inside before any effect here would run.
+  const returnTo = useRef<HTMLElement | null>(null)
+  const wasOpen = useRef(false)
+  if (open && !wasOpen.current && typeof document !== 'undefined') {
+    const el = document.activeElement
+    returnTo.current = el instanceof HTMLElement && el !== document.body ? el : null
+  }
+  useEffect(() => {
+    wasOpen.current = open
+  }, [open])
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !pending && onCancel()}>
-      <DialogContent className="max-w-md" role="alertdialog">
+      <DialogContent
+        className="max-w-md"
+        role="alertdialog"
+        onCloseAutoFocus={(e) => {
+          const el = returnTo.current
+          if (el && el.isConnected) {
+            e.preventDefault()
+            el.focus()
+          }
+        }}
+      >
         <DialogHeader className="pr-10 text-left">
           <DialogTitle className="break-words text-lg font-semibold">{title}</DialogTitle>
           {description && <DialogDescription className="text-[15px] text-gray-700">{description}</DialogDescription>}

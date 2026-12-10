@@ -34,5 +34,7 @@ export const config = {
     '/coach/programs/:path*', '/ambassador/programs/:path*', '/admin/program-pages/:path*',
     // Support message links in emails and push notifications.
     '/coach/support/:path*', '/ambassador/support/:path*', '/associate/support/:path*', '/admin/support/:path*', '/team/:path*',
+    // Event plan links (notices, channel posts); guardPlanPage also reads the header to keep ?query on a wrong-role redirect.
+    '/admin/plans/:path*', '/coach/plans/:path*', '/ambassador/plans/:path*',
   ],
 }

@@ -11,7 +11,8 @@ import {
   addTaskComment, archiveTask, getTaskDetail, reassignTask, saveTaskNotes, setTaskStatus, setTaskWaiting, updateTaskDetails,
   type AssigneeOption, type TaskDetail,
 } from '@/lib/actions/tasks'
-import { GROUP_LABELS, TASK_GROUPS, dueKey, dueLabel, projectLine, type Option, type TaskView } from '@/lib/tasks/core'
+import { GROUP_LABELS, TASK_GROUPS, dueKey, dueLabel, formatMoment, projectLine, type Option, type TaskView } from '@/lib/tasks/core'
+import type { MinorLocks } from '@/lib/tasks/minor-edits'
 import { ConfirmDialog } from './confirm-dialog'
 import { PersonPicker } from './assign-task-form'
 
@@ -30,22 +31,28 @@ export interface PanelTimer {
   onStart: () => void
 }
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const when = (iso: string) => formatMoment(iso)
 
 /** "Open a task": status, timer, waiting flag, notes, details, comments, history, re-assign and archive. */
 export function TaskPanel({
   task,
   today,
   locked,
+  viewerIsMinor = false,
   options,
   reassign,
   timer,
   onArchived,
 }: {
-  task: TaskView
+  task: TaskView & MinorLocks
   today: string
   locked: boolean
+  /**
+   * Under-18 viewer: a field whose text was stripped for her (task.notesLocked / waitingLocked, set by the
+   * server; missing = locked) is shown as plain text, not a box, since saving her copy would overwrite the
+   * adult's original (the server refuses it too). Fields with nothing stripped stay editable.
+   */
+  viewerIsMinor?: boolean
   options: PanelOptions
   reassign: ReassignMode
   /** Null when the viewer has no timer (admins, Time Clock off). */
@@ -53,6 +60,8 @@ export function TaskPanel({
   onArchived: (title: string) => void
 }) {
   const router = useRouter()
+  const notesReadOnly = viewerIsMinor && (task.notesLocked ?? true)
+  const waitingReadOnly = viewerIsMinor && (task.waitingLocked ?? true)
   const [pending, startTransition] = useTransition()
   const [waiting, setWaiting] = useState(Boolean(task.waitingSince))
   const [note, setNote] = useState(task.waitingOn ?? '')
@@ -83,7 +92,7 @@ export function TaskPanel({
 
   const done = task.group === 'DONE'
   const due = dueLabel(task.dueDate, today, done)
-  const meta = [projectLine(task.projectName, task.programName), task.source]
+  const meta = [projectLine(task.projectName, task.programName, task.teamName), task.source]
   if (detail && task.source === 'Added by you' && task.assigneeId && task.assigneeId !== (task.assignedById ?? task.createdById))
     meta.push(`For ${detail.assigneeName}`)
   meta.push(task.spentMinutes > 0 ? `Time logged: ${formatHM(task.spentMinutes)}` : 'No time logged yet')
@@ -150,7 +159,8 @@ export function TaskPanel({
           onClick={() => {
             const next = !waiting
             setWaiting(next)
-            save(() => setTaskWaiting({ taskId: task.id, waiting: next, note }), next ? 'Marked as waiting on someone.' : 'No longer waiting.')
+            // Read-only text goes back as shown; the server keeps the original.
+            save(() => setTaskWaiting({ taskId: task.id, waiting: next, note: waitingReadOnly ? task.waitingOn : note }), next ? 'Marked as waiting on someone.' : 'No longer waiting.')
           }}
           className={`flex min-h-[44px] items-center gap-3 rounded-lg text-left text-gray-900 disabled:opacity-60 ${kit.ring}`}
         >
@@ -162,7 +172,14 @@ export function TaskPanel({
             <span className="block text-[13px] text-gray-600">Turn this on when you can&apos;t move forward until someone else does their part.</span>
           </span>
         </button>
-        {waiting && (
+        {waiting && waitingReadOnly && (
+          <div>
+            <p className="mb-1.5 text-sm font-semibold text-gray-700">Waiting on…</p>
+            <p className="break-words text-[15px] text-gray-900">{task.waitingOn || <span className="text-gray-600">No note</span>}</p>
+            <p className="mt-1.5 text-[13px] text-gray-600">Some of this note is only for adults, so only an adult can change it. Add a comment if something has changed.</p>
+          </div>
+        )}
+        {waiting && !waitingReadOnly && (
           <div>
             <label htmlFor={`wait-${task.id}`} className="mb-1.5 block text-sm font-semibold text-gray-700">
               Waiting on…
@@ -182,6 +199,13 @@ export function TaskPanel({
         )}
       </div>
 
+      {notesReadOnly ? (
+        <div className="border-t border-gray-100 pt-3.5">
+          <p className="mb-1.5 text-sm font-semibold text-gray-700">Notes</p>
+          <p className="whitespace-pre-wrap break-words text-[15px] text-gray-900">{task.description || <span className="text-gray-600">No notes</span>}</p>
+          <p className="mt-1.5 text-[13px] text-gray-600">Some of these notes are only for adults, so only an adult can change them. Add a comment if you have something to add.</p>
+        </div>
+      ) : (
       <div className="border-t border-gray-100 pt-3.5">
         <label htmlFor={`notes-${task.id}`} className="mb-1.5 block text-sm font-semibold text-gray-700">
           Notes
@@ -199,6 +223,7 @@ export function TaskPanel({
         />
         <p className="mt-1.5 text-[13px] text-gray-600">Notes save when you click or tap away from the box.</p>
       </div>
+      )}
 
       <p role="status" className="min-h-[1.25rem] text-sm text-green-800">
         {saved}
@@ -452,7 +477,13 @@ function History({ detail }: { detail: TaskDetail | null }) {
       <ol className="mt-2 space-y-1.5">
         {detail.history.map((h) => (
           <li key={h.id} className="text-sm text-gray-700">
-            <span className="font-semibold text-gray-900">{h.who}</span> {h.text.charAt(0).toLowerCase() + h.text.slice(1)}
+            {h.who === null ? (
+              h.text
+            ) : (
+              <>
+                <span className="font-semibold text-gray-900">{h.who}</span> {h.text.charAt(0).toLowerCase() + h.text.slice(1)}
+              </>
+            )}
             <span className="text-gray-600"> · {when(h.at)}</span>
           </li>
         ))}

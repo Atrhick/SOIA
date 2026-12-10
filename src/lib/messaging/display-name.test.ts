@@ -69,3 +69,31 @@ describe('finding emails in text', () => {
     expect(foreignEmails('Write to help@nowtransformed.org or bob@x.com', 'me@x.com', [/@nowtransformed\.org$/])).toEqual(['bob@x.com'])
   })
 })
+
+describe("an under-18's email (safeguarding 2026-12-10)", () => {
+  const mia = { id: 'mia', email: 'mia@example.com' }
+  const minors = new Map<string, string | null>([['mia', 'coach-user']])
+
+  it('goes to admins and her current coach only', () => {
+    expect(dmEmail(mia, { id: 'admin-user', role: 'ADMIN' }, false, minors)).toBe('mia@example.com')
+    expect(dmEmail(mia, { id: 'coach-user', role: 'COACH' }, false, minors)).toBe('mia@example.com')
+  })
+
+  it('never to another adult on a shared channel (another coach, an adult ambassador, a sub-admin)', () => {
+    expect(dmEmail(mia, { id: 'avery', role: 'AMBASSADOR', isMinor: false }, false, minors)).toBe('')
+    expect(dmEmail(mia, { id: 'other-coach', role: 'COACH' }, false, minors)).toBe('')
+    expect(dmEmail(mia, { id: 'sub', role: 'SUB_ADMIN' }, false, minors)).toBe('')
+    expect(dmEmail(mia, 'COACH', false, minors)).toBe('')
+  })
+
+  it('a minor with no coach: admins only', () => {
+    const noCoach = new Map<string, string | null>([['mia', null]])
+    expect(dmEmail(mia, { id: 'x', role: 'COACH' }, false, noCoach)).toBe('')
+    expect(dmEmail(mia, { id: 'a', role: 'ADMIN' }, false, noCoach)).toBe('mia@example.com')
+  })
+
+  it('her own email always reaches her; adults are unaffected', () => {
+    expect(dmEmail(mia, { id: 'mia', role: 'AMBASSADOR', isMinor: true }, true, minors)).toBe('mia@example.com')
+    expect(dmEmail({ id: 'avery', email: 'avery@example.com' }, { id: 'c', role: 'COACH' }, false, minors)).toBe('avery@example.com')
+  })
+})

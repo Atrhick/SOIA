@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -91,21 +91,23 @@ export function ChannelsClient({
   channels: initialChannels,
   userRole,
   userId,
+  initialChannelId = null,
 }: {
   channels: Channel[]
   userRole: string
   userId: string
+  initialChannelId?: string | null
 }) {
   const [channels] = useState(initialChannels)
   const [selectedChannel, setSelectedChannel] = useState<ChannelDetail | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(Boolean(initialChannelId))
   const [newPostContent, setNewPostContent] = useState('')
   const [replyContent, setReplyContent] = useState<Record<string, string>>({})
   const [showReplyFor, setShowReplyFor] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [mentionableUsers, setMentionableUsers] = useState<MentionableUser[]>([])
 
-  const handleSelectChannel = async (channel: Channel) => {
+  const handleSelectChannel = async (channel: Pick<Channel, 'id'>) => {
     setIsLoading(true)
     try {
       const [channelResult, usersResult] = await Promise.all([
@@ -124,6 +126,13 @@ export function ChannelsClient({
       setIsLoading(false)
     }
   }
+
+  // ?channel=<id> (e.g. from an event plan): open that channel straight away. getChannel() decides access;
+  // if it refuses, the normal list shows.
+  useEffect(() => {
+    if (initialChannelId) void handleSelectChannel({ id: initialChannelId })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialChannelId])
 
   const handleBackToChannels = () => {
     setSelectedChannel(null)

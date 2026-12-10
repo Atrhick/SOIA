@@ -5,7 +5,11 @@ import { getChannels } from '@/lib/actions/collaboration'
 import { MessageSquare } from 'lucide-react'
 import { ChannelsClient } from './channels-client'
 
-export default async function CoachChannelsPage() {
+export default async function CoachChannelsPage({
+  searchParams,
+}: {
+  searchParams?: { channel?: string | string[] }
+}) {
   const session = await auth()
 
   if (!session || session.user.role !== 'COACH') {
@@ -33,6 +37,7 @@ export default async function CoachChannelsPage() {
       channels={channels}
       userRole="COACH"
       userId={session.user.id}
+      initialChannelId={typeof searchParams?.channel === 'string' ? searchParams.channel : null}
     />
   )
 }

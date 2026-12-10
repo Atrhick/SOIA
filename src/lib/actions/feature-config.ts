@@ -24,6 +24,8 @@ const DEFAULT_FEATURES: {
   { feature: 'PROGRAM_PAGES', isEnabled: true, enabledForCoaches: false, enabledForAmbassadors: false },
   // Running costs page: admins always; anyone else only when granted per person in /admin/users.
   { feature: 'RUNNING_COSTS', isEnabled: true, enabledForCoaches: false, enabledForAmbassadors: false },
+  // Event plans: created OFF everywhere (the upsert never changes an existing row).
+  { feature: 'EVENT_PLANNING', isEnabled: false, enabledForCoaches: false, enabledForAmbassadors: false },
 ]
 
 export async function getAllFeatureConfigs() {

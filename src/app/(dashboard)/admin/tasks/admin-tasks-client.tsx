@@ -265,7 +265,7 @@ function Row({ t, today, locked, ticked, onTick, onOpen }: { t: AdminTaskRow; to
           </span>
           {t.waitingSince && !done && (
             <span className="mt-1 block text-[13px] font-semibold text-amber-800">
-              Waiting on {t.waitingOn || 'someone'} · since {new Date(t.waitingSince).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              Waiting on {t.waitingOn || 'someone'} · since {new Date(t.waitingSince).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'America/Chicago' }).replace(',', '')}
             </span>
           )}
           {t.lastUpdate && <span className="block text-[13px] text-gray-600">Last update: {when(t.lastUpdate)}</span>}

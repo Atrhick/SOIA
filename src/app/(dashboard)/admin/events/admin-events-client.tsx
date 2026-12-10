@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -46,9 +47,18 @@ interface Stats {
 export function AdminEventsClient({
   events,
   stats,
+  planningOn = false,
+  planIds = {},
+  archivedPlanIds = {},
 }: {
   events: Event[]
   stats: Stats
+  /** Event planning (FeatureConfig EVENT_PLANNING) is on: show "Plan this event" / "Open plan". */
+  planningOn?: boolean
+  /** eventId -> planId for events that already have a plan. */
+  planIds?: Record<string, string>
+  /** eventId -> planId for events whose plan is archived (they can't get a second plan; restore that one). */
+  archivedPlanIds?: Record<string, string>
 }) {
   const [showForm, setShowForm] = useState(false)
   const [editingEvent, setEditingEvent] = useState<Event | null>(null)
@@ -78,7 +88,9 @@ export function AdminEventsClient({
   const handleDelete = async (eventId: string) => {
     if (!confirm('Are you sure you want to delete this event?')) return
     setIsLoading(true)
-    await deleteEvent(eventId)
+    setError('')
+    const result = await deleteEvent(eventId)
+    if (result.error) setError(result.error)
     setIsLoading(false)
   }
 
@@ -160,7 +172,7 @@ export function AdminEventsClient({
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 text-red-600 rounded-lg">{error}</div>
+        <div role="alert" className="p-4 bg-red-50 text-red-700 rounded-lg">{error}</div>
       )}
 
       {/* Create/Edit Form */}
@@ -292,8 +304,8 @@ export function AdminEventsClient({
                   key={event.id}
                   className="p-4 border rounded-lg space-y-3"
                 >
-                  <div className="flex items-start justify-between">
-                    <div>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="font-medium">{event.name}</h4>
                         {!event.isActive && (
@@ -303,7 +315,7 @@ export function AdminEventsClient({
                           <Badge variant="secondary">Past</Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-4 mt-1 text-sm text-gray-500">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-gray-500">
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
                           {new Date(event.startDate).toLocaleDateString()}
@@ -317,7 +329,31 @@ export function AdminEventsClient({
                         )}
                       </div>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {planningOn && archivedPlanIds[event.id] && !planIds[event.id] && (
+                        <span className="inline-flex min-h-[44px] items-center gap-1.5 text-sm text-gray-700">
+                          Archived plan
+                          <span aria-hidden="true">·</span>
+                          <Link
+                            href={`/admin/plans/${archivedPlanIds[event.id]}`}
+                            className="inline-flex min-h-[44px] items-center font-medium text-primary-700 underline hover:text-primary-800"
+                          >
+                            Restore
+                            <span className="sr-only"> the archived plan for {event.name}</span>
+                          </Link>
+                        </span>
+                      )}
+                      {planningOn && !(archivedPlanIds[event.id] && !planIds[event.id]) && (
+                        <Link
+                          href={planIds[event.id] ? `/admin/plans/${planIds[event.id]}` : `/admin/events/${event.id}/plan/new`}
+                          className={planIds[event.id]
+                            ? 'inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-3.5 text-sm font-medium text-gray-700 hover:bg-gray-50'
+                            : 'inline-flex min-h-[44px] items-center rounded-lg bg-primary-700 px-3.5 text-sm font-semibold text-white hover:bg-primary-800'}
+                        >
+                          {planIds[event.id] ? 'Open plan' : 'Plan this event'}
+                          <span className="sr-only"> for {event.name}</span>
+                        </Link>
+                      )}
                       <Button
                         size="sm"
                         variant="outline"

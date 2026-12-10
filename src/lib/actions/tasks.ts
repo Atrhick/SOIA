@@ -9,13 +9,16 @@ import { isFeatureEnabled } from '@/lib/actions/feature-config'
 import { projectsForUser } from '@/lib/time-entries'
 import {
   ASSIGNABLE_ROLES, canManageTask, commentRecipients, compareTasks, isSetter, setterOf, dueDateFromInput, dueKey, groupOf,
-  historyLine, isTaskGroup, myListWhere, recentDoneSince, statusChange, waitingChange, type TaskGroup,
+  historyLine, historyNamesActor, isTaskGroup, myListWhere, recentDoneSince, statusChange, waitingChange, type TaskGroup,
 } from '@/lib/tasks/core'
 import {
-  NOT_ARCHIVED, PERSON_SELECT, PROGRAM_OPTIONS_QUERY, TASK_INCLUDE, checkAssignee, loadPeople, notifyAssigned, notifyComment,
+  NOT_ARCHIVED, PERSON_SELECT, PROGRAM_OPTIONS_QUERY, TASK_INCLUDE, checkAssignee, loadPeople, notifyAssigned, notifyComment, releaseWaitingOn,
   displayName, lastUpdates, linkedFor, mayEditTask, viewerLinkedIds, personName, requireTaskViewer, toViews, viewerToday,
-  type Viewer,
+  isMinorUser, minorSafeTexts, minorWaitingTexts, type Viewer,
 } from '@/lib/tasks/server'
+import { MINOR_TEXT_LOCKED, minorTextEdit, withMinorLocks, type MinorLocks } from '@/lib/tasks/minor-edits'
+import { stripContactText } from '@/lib/event-plans/safeguarding'
+import { notifyBlockerDone } from '@/lib/event-plans/notify'
 
 // Who may do what (rules in src/lib/tasks/core.ts, tested):
 // - Admins (ADMIN view), and coaches and ambassadors (current view) with PROJECT_MANAGEMENT, have a
@@ -67,13 +70,15 @@ export interface MyTasks {
   readOnly: boolean
   viewerId: string
   isAdmin: boolean
+  /** Under 18: fields whose text was stripped for her (notesLocked / waitingLocked on each task) are read-only. */
+  viewerIsMinor: boolean
   /** TIME_CLOCK on (coaches and ambassadors): rows get a Start button and the running timer shows. */
   canTime: boolean
   /** "Today" in the person's zone, yyyy-MM-dd, for due labels and grouping. */
   today: string
   asOf: string
   /** Open tasks, plus the ones finished in the last 7 days. */
-  tasks: TaskView[]
+  tasks: (TaskView & MinorLocks)[]
   /** Done tasks older than 7 days, loaded with "Show older". */
   olderDoneCount: number
   running: RunningTimer | null
@@ -93,7 +98,7 @@ export async function getMyTasks(timeZone?: string) {
   const now = new Date()
   const since = recentDoneSince(now)
   const mine = { ...myListWhere(viewer.id), ...NOT_ARCHIVED }
-  const [open, done, olderDoneCount, projects, programs, timeOn, today, team, givenRows] = await Promise.all([
+  const [open, done, olderDoneCount, projects, programs, timeOn, today, team, givenRows, viewerIsMinor] = await Promise.all([
     prisma.task.findMany({ where: { ...mine, status: { not: 'COMPLETED' } }, include: TASK_INCLUDE }),
     prisma.task.findMany({
       // AND, not a spread: myListWhere is itself an OR.
@@ -127,6 +132,7 @@ export async function getMyTasks(timeZone?: string) {
       orderBy: [{ dueDate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
       take: 200,
     }),
+    viewer.isAdmin ? Promise.resolve(false) : isMinorUser(viewer.id),
   ])
 
   const running = timeOn
@@ -136,7 +142,7 @@ export async function getMyTasks(timeZone?: string) {
       })
     : null
 
-  const tasks = await toViews([...open, ...done], viewer)
+  const tasks = withMinorLocks([...open, ...done], await toViews([...open, ...done], viewer))
   tasks.sort(compareTasks)
   // Safeguarding: only tasks the viewer could still give to that person (an admin may have moved one on).
   const stillMine = await viewerLinkedIds(givenRows, viewer.id)
@@ -146,6 +152,7 @@ export async function getMyTasks(timeZone?: string) {
     readOnly: viewer.readOnly,
     viewerId: viewer.id,
     isAdmin: viewer.isAdmin,
+    viewerIsMinor,
     canTime: timeOn,
     today,
     asOf: now.toISOString(),
@@ -206,7 +213,7 @@ export async function getTaskView(taskId: unknown) {
   if (!id.success) return { error: NOT_FOUND }
   const task = await prisma.task.findUnique({ where: { id: id.data }, include: TASK_INCLUDE })
   if (!task || task.archivedAt || !(await mayEditTask(task, gate.viewer))) return { error: NOT_FOUND }
-  const [view] = await withPeople([task], gate.viewer)
+  const [view] = withMinorLocks([task], await withPeople([task], gate.viewer))
   return { task: view }
 }
 
@@ -225,7 +232,7 @@ async function coachTeam(viewer: Viewer): Promise<AssigneeOption[]> {
 /** "Show older" on the Done tab: finished more than 7 days ago, newest first. */
 export async function getOlderDoneTasks(input: unknown) {
   const gate = await requireTaskViewer({ write: false })
-  if (!gate.ok) return { error: gate.error, tasks: [] as TaskView[] }
+  if (!gate.ok) return { error: gate.error, tasks: [] as (TaskView & MinorLocks)[] }
   const skip = z.object({ skip: z.number().int().min(0).max(10_000) }).catch({ skip: 0 }).parse(input).skip
   const since = recentDoneSince(new Date())
   const rows = await prisma.task.findMany({
@@ -242,7 +249,7 @@ export async function getOlderDoneTasks(input: unknown) {
     skip,
     take: 50,
   })
-  return { tasks: await toViews(rows, gate.viewer) }
+  return { tasks: withMinorLocks(rows, await toViews(rows, gate.viewer)) }
 }
 
 // ============================================
@@ -259,7 +266,8 @@ export interface TaskComment {
 
 export interface TaskHistoryLine {
   id: string
-  who: string
+  /** Null: the line names whoever it is about itself (shown as written, nothing in front). */
+  who: string | null
   text: string
   at: string
 }
@@ -298,23 +306,75 @@ export async function getTaskDetail(taskId: unknown) {
   const people = await loadPeople(Array.from(ids))
   const names = new Map(Array.from(people.entries()).map(([k, v]) => [k, displayName(v)]))
   const nameOf = (uid: string | null) => (uid ? displayName(people.get(uid)) : 'Someone')
+  // Safeguarding: an under-18 viewer never gets a phone number or email in a comment or history line, and
+  // never another team's task title in a "waiting on" line (their team lead's name instead).
+  const minor = !gate.viewer.isAdmin && (await isMinorUser(gate.viewer.id))
+  const waitingFor = minor ? await minorWaitingHistory(task, events) : null
+  const safe = (text: string) => (minor ? stripContactText(text) : text)
 
   const detail: TaskDetail = {
     comments: comments.map((c) => ({
       id: c.id,
       authorName: c.authorId === gate.viewer.id ? 'You' : nameOf(c.authorId),
       mine: c.authorId === gate.viewer.id,
-      body: c.body,
+      body: safe(c.body),
       createdAt: c.createdAt.toISOString(),
     })),
     history: events.flatMap((e) => {
-      const text = historyLine(e.action, e.details, names)
-      return text ? [{ id: e.id, who: e.userId === gate.viewer.id ? 'You' : nameOf(e.userId), text, at: e.createdAt.toISOString() }] : []
+      const details = waitingFor?.get(e.id) ?? e.details
+      const actor = e.userId === gate.viewer.id ? 'you' : nameOf(e.userId)
+      const raw = historyLine(e.action, details, names, actor)
+      const text = raw === null ? null : safe(raw)
+      if (!text) return []
+      // "No longer waiting: ... was done by <actor>" is about this task's owner, so no actor in front of it.
+      const who = historyNamesActor(e.action, details) ? (e.userId === gate.viewer.id ? 'You' : nameOf(e.userId)) : null
+      return [{ id: e.id, who, text, at: e.createdAt.toISOString() }]
     }),
     assigneeName: task.assigneeId ? nameOf(task.assigneeId) : 'Nobody',
     creatorName: nameOf(setterOf(task)),
   }
   return detail
+}
+
+/**
+ * For an under-18 viewer: TASK_WAITING history rows rewritten so their note follows the same rule as the
+ * task's own "waiting on" text (minorWaitingTexts). Map of audit row id to the replacement details JSON.
+ */
+async function minorWaitingHistory(
+  task: { id: string; planTeamId: string | null },
+  events: { id: string; action: string; details: string | null }[]
+): Promise<Map<string, string>> {
+  const rows: { id: string; planTeamId: string | null; waitingOn: string | null; waitingOnTaskId: string | null; waitingOnUserId: string | null }[] = []
+  const parsed = new Map<string, Record<string, unknown>>()
+  const releasedLines = new Map<string, string>()
+  for (const e of events) {
+    if (e.action !== 'TASK_WAITING') continue
+    let d: Record<string, unknown> = {}
+    try {
+      d = e.details ? (JSON.parse(e.details) as Record<string, unknown>) : {}
+    } catch {
+      d = {}
+    }
+    // "No longer waiting: <task> is done" names the task only when it is on the under-18's own team.
+    if (d.released) {
+      // Another team's blocker: no title and no name of who did it.
+      if (!task.planTeamId || d.blockerTeamId !== task.planTeamId) releasedLines.set(e.id, JSON.stringify({ ...d, blockerTitle: null, hideActor: true }))
+      continue
+    }
+    if (!d.waiting) continue
+    parsed.set(e.id, d)
+    rows.push({
+      id: e.id,
+      planTeamId: task.planTeamId,
+      waitingOn: typeof d.note === 'string' ? d.note : null,
+      waitingOnTaskId: typeof d.waitingOnTaskId === 'string' ? d.waitingOnTaskId : null,
+      waitingOnUserId: typeof d.waitingOnUserId === 'string' ? d.waitingOnUserId : null,
+    })
+  }
+  const texts = await minorWaitingTexts(rows)
+  const out = new Map<string, string>(releasedLines)
+  for (const [eid, d] of Array.from(parsed.entries())) out.set(eid, JSON.stringify({ ...d, note: texts.get(eid) ?? null }))
+  return out
 }
 
 const commentSchema = z.object({
@@ -452,9 +512,10 @@ export async function setTaskStatus(input: unknown) {
   if (!change) return { success: true }
 
   // Conditional on the status we read, so two quick taps can't both apply.
-  const ok = await prisma.$transaction(async (tx) => {
+  // Done also releases every task waiting on this one, in the same transaction.
+  const released = await prisma.$transaction(async (tx) => {
     const { count } = await tx.task.updateMany({ where: { id: task.id, status: task.status }, data: change })
-    if (!count) return false
+    if (!count) return null
     await tx.auditLog.create({
       data: {
         userId: gate.viewer.id,
@@ -464,9 +525,18 @@ export async function setTaskStatus(input: unknown) {
         details: JSON.stringify({ from: task.status, to: change.status }),
       },
     })
-    return true
+    return change.status === 'COMPLETED' ? await releaseWaitingOn(tx, [task.id], gate.viewer.id) : []
   })
-  if (!ok) return { error: 'This task was changed somewhere else. Reload the page and try again.' }
+  if (!released) return { error: 'This task was changed somewhere else. Reload the page and try again.' }
+
+  // Event plans: tell whoever was waiting on this task that they can carry on. Never fails the save.
+  if (released.length) {
+    try {
+      await notifyBlockerDone(released, gate.viewer.id)
+    } catch (error) {
+      console.error('Blocker-done notice failed:', error)
+    }
+  }
 
   revalidate()
   return { success: true }
@@ -488,7 +558,18 @@ export async function setTaskWaiting(input: unknown) {
   const found = await editableTask(gate.viewer, parsed.data.taskId)
   if (!found.ok) return { error: found.error }
   const { task } = found
-  const data = waitingChange(task, parsed.data.waiting, parsed.data.note, new Date())
+  // Under-18: if the note she sees was stripped or replaced, she can't change its text (turning the switch
+  // on or off is fine) and sending back what she was shown keeps the original. Otherwise she edits it freely.
+  let note = parsed.data.note
+  if (parsed.data.waiting && !gate.viewer.isAdmin) {
+    const safe = await minorSafeTexts([task], gate.viewer.id)
+    if (safe) {
+      const edit = minorTextEdit(task.waitingOn, safe.waitingOn(task), note)
+      if (edit === 'refuse') return { error: MINOR_TEXT_LOCKED }
+      if (edit === 'same') note = task.waitingOn
+    }
+  }
+  const data = waitingChange(task, parsed.data.waiting, note, new Date())
   if (data.waitingOn === task.waitingOn && (data.waitingSince === null) === (task.waitingSince === null)) {
     return { success: true }
   }
@@ -525,6 +606,15 @@ export async function saveTaskNotes(input: unknown) {
   if (!found.ok) return { error: found.error }
   const description = parsed.data.description || null
   if (description === found.task.description) return { success: true }
+  // Under-18: if she sees the notes with contacts removed, saving would overwrite the adult's original.
+  if (!gate.viewer.isAdmin) {
+    const safe = await minorSafeTexts([found.task], gate.viewer.id)
+    if (safe) {
+      const edit = minorTextEdit(found.task.description, safe.description(found.task), description)
+      if (edit === 'refuse') return { error: MINOR_TEXT_LOCKED }
+      if (edit === 'same') return { success: true }
+    }
+  }
 
   await prisma.$transaction([
     prisma.task.update({ where: { id: found.task.id }, data: { description } }),

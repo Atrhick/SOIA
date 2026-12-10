@@ -1,3 +1,4 @@
+import { ADMIN_TEAM_LABEL, TEAM_MEMBER_LABEL } from '@/lib/messaging/display-name'
 import { csvCell } from '@/app/(dashboard)/admin/prospects/journey-list'
 
 // Tasks: pure rules shared by the server actions and the screens. No Prisma, no
@@ -51,6 +52,33 @@ export function statusChange(current: TaskStatusValue, group: TaskGroup, now: Da
 /** Starting a timer on a To do task moves it to Doing; nothing else changes. */
 export function startMovesToDoing(status: TaskStatusValue | string): boolean {
   return status === 'TODO'
+}
+
+/** The waiting fields of a task, as stored. */
+export interface WaitingFields {
+  waitingOn: string | null
+  waitingSince: Date | null
+  waitingOnTaskId: string | null
+  waitingOnUserId: string | null
+}
+
+/**
+ * What a task waiting on another task keeps once that task is done: the link to the task goes, and so does
+ * the waiting flag itself unless the task also waits on a person.
+ */
+export function releaseFromBlocker(t: Pick<WaitingFields, 'waitingOnUserId'>) {
+  return t.waitingOnUserId
+    ? { waitingOnTaskId: null }
+    : { waitingOnTaskId: null, waitingOn: null, waitingSince: null }
+}
+
+/**
+ * The waiting fields as they should read when `doneIds` holds the tasks that are already done (a safety net
+ * for rows written before blockers were released on Done). Unchanged when the blocker is still open.
+ */
+export function waitingAfterDoneBlockers<T extends WaitingFields>(t: T, doneIds: ReadonlySet<string>): T {
+  if (!t.waitingOnTaskId || !doneIds.has(t.waitingOnTaskId)) return t
+  return { ...t, ...releaseFromBlocker(t) }
 }
 
 /**
@@ -155,18 +183,18 @@ export function roleWord(role: string | null | undefined): string {
 
 /**
  * "Added by you" when you set it, else who did ({@link setterOf}: whoever assigned it, else the creator):
- * "From Coach Sharon Smith", "From the Admin team". `setter` is null when that login was removed.
+ * "From Sharon Smith" (their name once, no role word), "From Admin team". `setter` is null when that login was removed.
  */
 export function sourceLabel(task: TaskOwnership, userId: string, setter: { name: string; role: string } | null): string {
   if (setterOf(task) === userId) return 'Added by you'
   if (!setter) return 'From someone no longer on the team'
-  if (!setter.name) return `From ${unnamedLabel(setter.role)}`
-  return ['From', roleWord(setter.role), setter.name].filter(Boolean).join(' ')
+  return `From ${setter.name || unnamedLabel(setter.role)}`
 }
 
 /** Said instead of a name when a login has no profile name: never the email prefix. */
 export function unnamedLabel(role: string | null | undefined): string {
-  return role === 'ADMIN' || role === 'SUB_ADMIN' ? 'the Admin team' : 'someone on the team'
+  // Same stand-ins as src/lib/messaging/display-name.ts.
+  return role === 'ADMIN' || role === 'SUB_ADMIN' ? ADMIN_TEAM_LABEL : TEAM_MEMBER_LABEL
 }
 
 /** Only an admin, or the creator / assigner while still linked, re-assigns a task, archives it or changes its details. */
@@ -279,14 +307,24 @@ export function dueKey(due: Date | string | null): string | null {
   return new Date(due).toISOString().slice(0, 10)
 }
 
-/** "Thu, Dec 10" for a yyyy-MM-dd day. */
+const WEEKDAY_WORDS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTH_WORDS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "Thu 10 Dec" for a yyyy-MM-dd day (the app's date style, same as the plan screens). */
 export function formatDueDay(key: string): string {
-  return new Date(`${key}T12:00:00.000Z`).toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  })
+  const [y, m, d] = key.slice(0, 10).split('-').map(Number)
+  if (!y || !m || !d) return key
+  const date = new Date(Date.UTC(y, m - 1, d))
+  return `${WEEKDAY_WORDS[date.getUTCDay()]} ${d} ${MONTH_WORDS[m - 1]}`
+}
+
+/** "Wed 9 Dec, 9:13 pm" for a moment, in the reader's own clock (comments, history). */
+export function formatMoment(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const h = d.getHours()
+  const time = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+  return `${WEEKDAY_WORDS[d.getDay()]} ${d.getDate()} ${MONTH_WORDS[d.getMonth()]}, ${time}`
 }
 
 /** Whole days from `today` to `key` (both yyyy-MM-dd). Negative = in the past. */
@@ -300,9 +338,9 @@ export interface DueLabel {
   kind: DueKind
   /** A word shown before the date ("Overdue", "Due soon"), never colour alone. Null for plain dates. */
   flag: string | null
-  /** "Thu, Dec 10", or null without a due date. */
+  /** "Thu 10 Dec", or null without a due date. */
   date: string | null
-  /** The whole thing as one line: "Due soon: Thu, Dec 10", "Due Tue, Dec 15", "No due date". */
+  /** The whole thing as one line: "Due soon: Thu 10 Dec", "Due Tue 15 Dec", "No due date". */
   text: string
 }
 
@@ -448,8 +486,13 @@ export const UPDATE_ACTIONS = ['TASK_STATUS', 'TASK_WAITING', 'TASK_COMMENT'] as
 // History (A4)
 // ============================================
 
-/** One line of a task's history, from its audit row. `names` maps user ids to names. */
-export function historyLine(action: string, details: string | null, names: Map<string, string>): string | null {
+/**
+ * One line of a task's history, from its audit row. `names` maps user ids to names. `actorName` is who made
+ * the change: a "released" line (a blocker was done) names them in the text, because the line is about the
+ * waiting task's owner, not the actor (the panel shows such a line without the actor in front; see
+ * historyNamesActor).
+ */
+export function historyLine(action: string, details: string | null, names: Map<string, string>, actorName?: string | null): string | null {
   let d: Record<string, unknown> = {}
   try {
     d = details ? (JSON.parse(details) as Record<string, unknown>) : {}
@@ -470,6 +513,13 @@ export function historyLine(action: string, details: string | null, names: Map<s
     case 'TASK_STATUS':
       return `Moved it from ${group(d.from)} to ${group(d.to)}${d.by === 'timer' ? ' (started the timer)' : ''}`
     case 'TASK_WAITING':
+      if (d.released) {
+        const title = typeof d.blockerTitle === 'string' ? d.blockerTitle.trim() : ''
+        // hideActor: an under-18 viewer and a blocker on another team (no task title, no adult's name).
+        const by = !d.hideActor && actorName ? actorName.trim() : ''
+        if (!title) return 'No longer waiting: what it was waiting on is done'
+        return by ? `No longer waiting: "${title}" was done by ${by}` : `No longer waiting: "${title}" is done`
+      }
       return d.waiting ? `Marked it waiting on ${typeof d.note === 'string' && d.note ? d.note : 'someone'}` : 'Turned off waiting on someone'
     case 'TASK_DUE':
       return typeof d.to === 'string' && d.to ? `Set the due date to ${formatDueDay(d.to)}` : 'Removed the due date'
@@ -479,6 +529,16 @@ export function historyLine(action: string, details: string | null, names: Map<s
       return 'Added a comment'
     default:
       return null
+  }
+}
+
+/** False for lines that are not "<actor> did X" (a blocker being done released the task): shown without a name in front. */
+export function historyNamesActor(action: string, details: string | null): boolean {
+  if (action !== 'TASK_WAITING' || !details) return true
+  try {
+    return !(JSON.parse(details) as Record<string, unknown>).released
+  } catch {
+    return true
   }
 }
 
@@ -498,9 +558,16 @@ export function tasksCsv(rows: (string | number | null | undefined)[][]): string
 // Text
 // ============================================
 
-/** "Outreach · Leadership Development", skipping blanks; "No project" if both are blank. */
-export function projectLine(projectName: string | null | undefined, programName: string | null | undefined): string {
-  const parts = [projectName, programName].filter((p): p is string => Boolean(p && p.trim()))
+/**
+ * "Outreach · Leadership Development", skipping blanks; "No project" if all are blank. A plan task also
+ * names its team: "Leadership Summit 2027 · Venue & logistics".
+ */
+export function projectLine(
+  projectName: string | null | undefined,
+  programName: string | null | undefined,
+  teamName?: string | null
+): string {
+  const parts = [projectName, teamName, programName].filter((p): p is string => Boolean(p && p.trim()))
   return parts.length ? parts.join(' · ') : 'No project'
 }
 
@@ -555,7 +622,9 @@ export interface TaskView {
   dueDate: string | null
   waitingOn: string | null
   waitingSince: string | null
-  /** "Added by you" / "From Coach Casey Coach". */
+  /** The event-plan team of a plan task, or null. */
+  teamName: string | null
+  /** "Added by you" / "From Casey Coach". */
   source: string
   assigneeId: string | null
   createdById: string

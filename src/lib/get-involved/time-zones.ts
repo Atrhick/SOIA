@@ -8,7 +8,8 @@ export const TIME_ZONE_GROUPS: { region: string; zones: { id: string; city: stri
     region: 'Africa',
     zones: [
       { id: 'Africa/Nairobi', city: 'Nairobi, Kampala, Addis Ababa, Dar es Salaam' },
-      { id: 'Africa/Johannesburg', city: 'Johannesburg, Harare, Lusaka, Maputo' },
+      { id: 'Africa/Johannesburg', city: 'Johannesburg' },
+      { id: 'Africa/Harare', city: 'Harare, Lusaka, Maputo' },
       { id: 'Africa/Kigali', city: 'Kigali, Bujumbura, Lilongwe' },
       { id: 'Africa/Lagos', city: 'Lagos, Kinshasa, Luanda, Douala' },
       { id: 'Africa/Accra', city: 'Accra, Dakar, Abidjan' },

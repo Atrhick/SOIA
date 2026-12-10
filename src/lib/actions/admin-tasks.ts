@@ -9,9 +9,10 @@ import {
   GROUP_LABELS, groupOf, type DueFilter, type Option, type TaskGroup, type TaskWithPerson,
 } from '@/lib/tasks/core'
 import {
-  NOT_ARCHIVED, PROGRAM_OPTIONS_QUERY, TASK_INCLUDE, checkAssignee, displayName, lastUpdates, loadPeople, notifyAssigned,
+  NOT_ARCHIVED, PROGRAM_OPTIONS_QUERY, TASK_INCLUDE, checkAssignee, displayName, lastUpdates, loadPeople, notifyAssigned, releaseWaitingOn,
   requireTaskViewer, spentByTask, toViews, viewerToday,
 } from '@/lib/tasks/server'
+import { notifyBlockerDone } from '@/lib/event-plans/notify'
 
 // /admin/tasks: every task, filtered on the server (URL search params), with bulk changes and CSV.
 // ADMIN view only; every change refuses an admin who is viewing as someone else.
@@ -252,16 +253,28 @@ export async function bulkUpdateTasks(input: unknown) {
   }
 
   const finishing = tasks.filter((t) => t.status !== 'COMPLETED')
-  await prisma.$transaction(async (tx) => {
+  const finished: string[] = []
+  // Done also releases every task waiting on these, in the same transaction.
+  const released = await prisma.$transaction(async (tx) => {
     for (const t of finishing) {
       const { count } = await tx.task.updateMany({ where: { id: t.id, status: t.status }, data: { status: 'COMPLETED', completedAt: now } })
       if (count) {
+        finished.push(t.id)
         await tx.auditLog.create({
           data: { userId: actor, action: 'TASK_STATUS', entityType: 'Task', entityId: t.id, details: JSON.stringify({ from: t.status, to: 'COMPLETED', bulk: true }) },
         })
       }
     }
+    return releaseWaitingOn(tx, finished, actor)
   })
+  // Event plans: tell whoever was waiting on these tasks. Never fails the save.
+  if (released.length) {
+    try {
+      await notifyBlockerDone(released, actor)
+    } catch (error) {
+      console.error('Blocker-done notice failed:', error)
+    }
+  }
   revalidate()
   return { success: true, changed: finishing.length }
 }

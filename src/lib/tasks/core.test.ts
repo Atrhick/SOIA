@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDaysToKey, assignNotice, canAssignTo, canBeAssigned, canEditTask, canManageTask, commentRecipients, compareTasks, creatorStillLinked, stillLinked,
-  daysUntil, dueBucket, dueDateFromInput, dueFilterWhere, dueKey, dueLabel, formatDueDay, groupByDue, groupOf, historyLine,
-  isOnMyList, latestOf, matchTasks, myListWhere, noticePathFor, pickTaskZone, projectLine, recentDoneSince, roleWord,
+  daysUntil, dueBucket, dueDateFromInput, dueFilterWhere, dueKey, dueLabel, formatDueDay, groupByDue, groupOf, historyLine, historyNamesActor,
+  formatMoment, isOnMyList, latestOf, releaseFromBlocker, waitingAfterDoneBlockers, matchTasks, myListWhere, noticePathFor, pickTaskZone, projectLine, recentDoneSince, roleWord,
   sourceLabel, startMovesToDoing, statusChange, statusFor, tasksCsv, todayIn, unnamedLabel, waitingChange, weekOf,
 } from './core'
 
@@ -78,10 +78,10 @@ describe('my list', () => {
   it('the Prisma filter says the same', () => {
     expect(myListWhere('u1')).toEqual({ OR: [{ assigneeId: 'u1' }, { assigneeId: null, createdById: 'u1' }] })
   })
-  it('names who set a task, with their role', () => {
+  it('names who set a task once, by name, no role word', () => {
     expect(sourceLabel({ assigneeId: 'u1', createdById: 'u1' }, 'u1', { name: 'Me', role: 'COACH' })).toBe('Added by you')
-    expect(sourceLabel({ assigneeId: 'u1', createdById: 'a' }, 'u1', { name: 'Jane Doe', role: 'ADMIN' })).toBe('From Admin Jane Doe')
-    expect(sourceLabel({ assigneeId: 'u1', createdById: 'c' }, 'u1', { name: 'Sharon Smith', role: 'COACH' })).toBe('From Coach Sharon Smith')
+    expect(sourceLabel({ assigneeId: 'u1', createdById: 'a' }, 'u1', { name: 'Jane Doe', role: 'ADMIN' })).toBe('From Jane Doe')
+    expect(sourceLabel({ assigneeId: 'u1', createdById: 'c' }, 'u1', { name: 'Sharon Smith', role: 'COACH' })).toBe('From Sharon Smith')
     expect(sourceLabel({ assigneeId: 'u1', createdById: 'x' }, 'u1', { name: 'sam', role: 'VOLUNTEER' })).toBe('From sam')
     expect(sourceLabel({ assigneeId: 'u1', createdById: 'gone' }, 'u1', null)).toBe('From someone no longer on the team')
     expect(roleWord('SUB_ADMIN')).toBe('Admin')
@@ -116,7 +116,7 @@ describe('due dates', () => {
     expect(dueKey(null)).toBeNull()
   })
   it('formats like the mock-ups', () => {
-    expect(formatDueDay('2026-12-10')).toBe('Thu, Dec 10')
+    expect(formatDueDay('2026-12-10')).toBe('Thu 10 Dec')
   })
   it('counts whole days', () => {
     expect(daysUntil('2026-12-10', '2026-12-08')).toBe(2)
@@ -124,12 +124,12 @@ describe('due dates', () => {
   })
   it('says Overdue for past days, in words', () => {
     const l = dueLabel('2026-12-07T00:00:00.000Z', '2026-12-08')
-    expect(l).toMatchObject({ kind: 'overdue', flag: 'Overdue', text: 'Overdue: Mon, Dec 7' })
+    expect(l).toMatchObject({ kind: 'overdue', flag: 'Overdue', text: 'Overdue: Mon 7 Dec' })
   })
   it('says Due soon from today up to two days ahead', () => {
     expect(dueLabel('2026-12-08T00:00:00.000Z', '2026-12-08').flag).toBe('Due soon')
-    expect(dueLabel('2026-12-10T00:00:00.000Z', '2026-12-08')).toMatchObject({ kind: 'soon', text: 'Due soon: Thu, Dec 10' })
-    expect(dueLabel('2026-12-11T00:00:00.000Z', '2026-12-08')).toMatchObject({ kind: 'later', flag: null, text: 'Due Fri, Dec 11' })
+    expect(dueLabel('2026-12-10T00:00:00.000Z', '2026-12-08')).toMatchObject({ kind: 'soon', text: 'Due soon: Thu 10 Dec' })
+    expect(dueLabel('2026-12-11T00:00:00.000Z', '2026-12-08')).toMatchObject({ kind: 'later', flag: null, text: 'Due Fri 11 Dec' })
   })
   it('never warns on a Done task or a missing date', () => {
     expect(dueLabel('2026-12-01T00:00:00.000Z', '2026-12-08', true)).toMatchObject({ kind: 'done', flag: null })
@@ -257,8 +257,8 @@ describe('the assigner (safeguarding, same rule as the creator)', () => {
     expect(canEditTask(t, { id: 'adm', isAdmin: false }, true)).toBe(true)
     expect(canEditTask(t, { id: 'adm', isAdmin: false }, false)).toBe(false)
     expect(canManageTask(t, { id: 'adm', isAdmin: false }, false)).toBe(false)
-    expect(sourceLabel(t, 'mia', { name: '', role: 'ADMIN' })).toBe('From the Admin team')
-    expect(sourceLabel({ assigneeId: 'mia', createdById: 'avery' }, 'mia', { name: 'Avery Amb', role: 'AMBASSADOR' })).toBe('From Ambassador Avery Amb')
+    expect(sourceLabel(t, 'mia', { name: '', role: 'ADMIN' })).toBe('From Admin team')
+    expect(sourceLabel({ assigneeId: 'mia', createdById: 'avery' }, 'mia', { name: 'Avery Amb', role: 'AMBASSADOR' })).toBe('From Avery Amb')
     expect(sourceLabel({ assigneeId: 'adm', createdById: 'x', assignedById: 'adm' }, 'adm', null)).toBe('Added by you')
   })
 })
@@ -290,9 +290,9 @@ describe('creatorStillLinked (safeguarding)', () => {
 
 describe('assignment notices', () => {
   it('one task: the title and due day', () => {
-    expect(assignNotice({ titles: ['Call Sam'], from: 'Admin Jane Doe', dueKey: '2026-12-10' })).toEqual({
-      title: 'New task from Admin Jane Doe',
-      message: 'Call Sam. Due Thu, Dec 10.',
+    expect(assignNotice({ titles: ['Call Sam'], from: 'Jane Doe', dueKey: '2026-12-10' })).toEqual({
+      title: 'New task from Jane Doe',
+      message: 'Call Sam. Due Thu 10 Dec.',
     })
   })
   it('several tasks: summed up', () => {
@@ -371,7 +371,7 @@ describe('last update and history', () => {
     expect(historyLine('TASK_REASSIGNED', JSON.stringify({ from: 'u1', to: 'u2' }), names)).toBe('Re-assigned it from Avery to Casey')
     expect(historyLine('TASK_STATUS', JSON.stringify({ from: 'TODO', to: 'COMPLETED' }), names)).toBe('Moved it from To do to Done')
     expect(historyLine('TASK_ARCHIVED', null, names)).toBe('Archived the task')
-    expect(historyLine('TASK_DUE', JSON.stringify({ to: '2026-12-10' }), names)).toBe('Set the due date to Thu, Dec 10')
+    expect(historyLine('TASK_DUE', JSON.stringify({ to: '2026-12-10' }), names)).toBe('Set the due date to Thu 10 Dec')
     expect(historyLine('TASK_DUE', JSON.stringify({ to: null }), names)).toBe('Removed the due date')
     expect(historyLine('SOMETHING_ELSE', 'not json', names)).toBeNull()
   })
@@ -386,9 +386,65 @@ describe('CSV (M4)', () => {
 })
 
 describe('never an email prefix as a name', () => {
-  it('says "the Admin team" for an admin with no profile name', () => {
-    expect(unnamedLabel('ADMIN')).toBe('the Admin team')
-    expect(sourceLabel({ assigneeId: 'u1', createdById: 'a' }, 'u1', { name: '', role: 'ADMIN' })).toBe('From the Admin team')
-    expect(sourceLabel({ assigneeId: 'u1', createdById: 'x' }, 'u1', { name: '', role: 'VOLUNTEER' })).toBe('From someone on the team')
+  it('says "Admin team" for an admin with no profile name', () => {
+    expect(unnamedLabel('ADMIN')).toBe('Admin team')
+    expect(sourceLabel({ assigneeId: 'u1', createdById: 'a' }, 'u1', { name: '', role: 'ADMIN' })).toBe('From Admin team')
+    expect(sourceLabel({ assigneeId: 'u1', createdById: 'x' }, 'u1', { name: '', role: 'VOLUNTEER' })).toBe('From Team member')
+  })
+})
+
+describe('the app date style (Tue 13 Apr)', () => {
+  it('formats due days with the weekday, day and month, no comma', () => {
+    expect(formatDueDay('2027-04-13')).toBe('Tue 13 Apr')
+    expect(formatDueDay('2026-12-09')).toBe('Wed 9 Dec')
+  })
+  it('formats moments the same way, with a 12-hour clock', () => {
+    const local = new Date(2026, 11, 9, 21, 5).toISOString()
+    expect(formatMoment(local)).toBe('Wed 9 Dec, 9:05 pm')
+    expect(formatMoment(new Date(2026, 11, 9, 0, 30).toISOString())).toBe('Wed 9 Dec, 12:30 am')
+  })
+})
+
+describe('a blocker that is done releases the tasks waiting on it', () => {
+  const since = new Date('2026-12-01T00:00:00Z')
+  const onTask = { waitingOn: 'Sign the venue contract', waitingSince: since, waitingOnTaskId: 'b1', waitingOnUserId: null }
+  it('clears the link and the waiting flag when the task waited only on that task', () => {
+    expect(releaseFromBlocker(onTask)).toEqual({ waitingOnTaskId: null, waitingOn: null, waitingSince: null })
+  })
+  it('keeps the flag when the task also waits on a person', () => {
+    expect(releaseFromBlocker({ waitingOnUserId: 'u9' })).toEqual({ waitingOnTaskId: null })
+  })
+  it('reads old rows as not waiting once the blocker is done, and leaves open blockers alone', () => {
+    expect(waitingAfterDoneBlockers(onTask, new Set(['b1']))).toEqual({ waitingOn: null, waitingSince: null, waitingOnTaskId: null, waitingOnUserId: null })
+    expect(waitingAfterDoneBlockers(onTask, new Set(['other']))).toBe(onTask)
+  })
+  it('writes a history line naming the task and who did it, or neither when withheld', () => {
+    const names = new Map<string, string>()
+    const released = (d: Record<string, unknown>) => JSON.stringify({ waiting: false, released: true, ...d })
+    expect(historyLine('TASK_WAITING', released({ blockerTitle: 'Sign the venue contract' }), names, 'Avery Ambassador')).toBe(
+      'No longer waiting: "Sign the venue contract" was done by Avery Ambassador'
+    )
+    expect(historyLine('TASK_WAITING', released({ blockerTitle: 'Sign the venue contract' }), names)).toBe(
+      'No longer waiting: "Sign the venue contract" is done'
+    )
+    // Under-18 viewer, blocker on another team: no title and no adult's name.
+    expect(historyLine('TASK_WAITING', released({ blockerTitle: null, hideActor: true }), names, 'Sam Adult')).toBe(
+      'No longer waiting: what it was waiting on is done'
+    )
+    expect(historyLine('TASK_WAITING', released({ blockerTitle: 'Secret', hideActor: true }), names, 'Sam Adult')).toBe(
+      'No longer waiting: "Secret" is done'
+    )
+  })
+  it('a released line is shown without the actor in front; other lines keep it', () => {
+    expect(historyNamesActor('TASK_WAITING', JSON.stringify({ waiting: false, released: true }))).toBe(false)
+    expect(historyNamesActor('TASK_WAITING', JSON.stringify({ waiting: true, note: 'x' }))).toBe(true)
+    expect(historyNamesActor('TASK_STATUS', null)).toBe(true)
+  })
+})
+
+describe('plan tasks name their team', () => {
+  it('"<event> · <team>" on My tasks', () => {
+    expect(projectLine('Leadership Summit 2027', null, 'Venue & logistics')).toBe('Leadership Summit 2027 · Venue & logistics')
+    expect(projectLine('Outreach', 'Leadership Development')).toBe('Outreach · Leadership Development')
   })
 })

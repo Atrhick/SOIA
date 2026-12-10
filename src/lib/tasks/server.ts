@@ -6,9 +6,12 @@ import { prisma, withPushTag } from '@/lib/prisma'
 import { isFeatureEnabled } from '@/lib/actions/feature-config'
 import {
   UPDATE_ACTIONS, assignNotice, canAssignTo, canEditTask, canManageTask, compareTasks, dueLabel, groupOf, isSetter,
-  latestOf, myListWhere, setterOf, stillLinked, noticePathFor, pickTaskZone, roleWord, sourceLabel, startMovesToDoing, todayIn, unnamedLabel,
+  latestOf, myListWhere, setterOf, stillLinked, noticePathFor, pickTaskZone, releaseFromBlocker, sourceLabel, startMovesToDoing, todayIn,
+  unnamedLabel, waitingAfterDoneBlockers,
   type Assigner, type AssignTarget, type TaskOwnership, type TaskView, type TimerTask,
 } from './core'
+import { minorIdsAmong } from '@/lib/event-plans/safeguarding-server'
+import { minorWaitingText, stripContactText } from '@/lib/event-plans/safeguarding'
 
 type Tx = Prisma.TransactionClient
 
@@ -46,7 +49,7 @@ export interface PersonInfo {
   extraRoles: string[]
 }
 
-/** How a person is named on screen: their name, "the Admin team" for an admin without one, never an email. */
+/** How a person is named on screen: their name, "Admin team" for an admin without one, never an email. */
 export function displayName(p: PersonInfo | undefined): string {
   if (!p) return 'Someone removed'
   return p.name || unnamedLabel(p.role)
@@ -149,6 +152,7 @@ export const PROGRAM_OPTIONS_QUERY = {
 export const TASK_INCLUDE = {
   project: { select: { name: true } },
   program: { select: { name: true } },
+  planTeam: { select: { name: true } },
 } as const
 
 /** Lists never show archived tasks. */
@@ -235,11 +239,25 @@ export async function checkAssignee(assigner: Assigner, assigneeId: string) {
 // Notices (in-app; the prisma middleware also pushes them)
 // ============================================
 
-/** "Admin Jane Doe", "Coach Casey Coach", "the Admin team": how a notice names who did something. */
+/**
+ * Creates one in-app notice (the prisma middleware also pushes it). Safeguarding: when the recipient is under
+ * 18, any phone number or email in the title and message is removed first (stripContactText), whatever the
+ * notice is about. `minors` (the under-18s among the recipients) saves a lookup when the caller has it.
+ */
+export async function createTaskNotice(
+  tag: string,
+  data: { userId: string; title: string; message: string; entityType: string; entityId: string; actionUrl: string | null },
+  minors?: Set<string>
+) {
+  const isMinor = minors ? minors.has(data.userId) : (await minorIdsAmong([data.userId])).has(data.userId)
+  const safe = isMinor ? { ...data, title: stripContactText(data.title), message: stripContactText(data.message) } : data
+  await withPushTag(tag, () => prisma.adminNotification.create({ data: { ...safe, type: 'TASK' } }))
+}
+
+/** "Jane Doe", "Admin team": how a notice names who did something (the name once, no role word). */
 export function fromLabel(p: PersonInfo | undefined): string {
   if (!p) return 'the team'
-  if (!p.name) return unnamedLabel(p.role)
-  return [roleWord(p.role), p.name].filter(Boolean).join(' ')
+  return p.name || unnamedLabel(p.role)
 }
 
 /**
@@ -262,22 +280,59 @@ export async function notifyAssigned(
       dueKey: tasks.length === 1 ? tasks[0].dueDate?.toISOString().slice(0, 10) ?? null : null,
     })
     const first = tasks[0].id
-    await withPushTag(`task-${first}`, () =>
-      prisma.adminNotification.create({
-        data: {
-          userId: assigneeId,
-          type: 'TASK',
-          title: notice.title,
-          message: notice.message,
-          entityType: 'Task',
-          entityId: first,
-          actionUrl: tasks.length === 1 ? noticePathFor(assignee, 'assignee', first) : noticePathFor(assignee, 'assignee', first).replace(/\?.*$/, ''),
-        },
-      })
-    )
+    await createTaskNotice(`task-${first}`, {
+      userId: assigneeId,
+      title: notice.title,
+      message: notice.message,
+      entityType: 'Task',
+      entityId: first,
+      actionUrl: tasks.length === 1 ? noticePathFor(assignee, 'assignee', first) : noticePathFor(assignee, 'assignee', first).replace(/\?.*$/, ''),
+    })
   } catch (error) {
     console.error('Task notice failed:', error)
   }
+}
+
+/** A task that stopped waiting because the task it waited on is done (see releaseWaitingOn). */
+export interface ReleasedTask {
+  id: string
+  title: string
+  assigneeId: string | null
+  planTeamId: string | null
+  blocker: { id: string; title: string; planTeamId: string | null }
+}
+
+/**
+ * Inside the transaction that moves `blockerIds` to Done: every open task waiting on one of them stops
+ * waiting on it (releaseFromBlocker) and gets a history line "No longer waiting: "<task>" was done by <actor>" (historyLine).
+ * Returns the released tasks, for notifyBlockerDone after the commit.
+ */
+export async function releaseWaitingOn(tx: Tx, blockerIds: string[], actorId: string): Promise<ReleasedTask[]> {
+  if (!blockerIds.length) return []
+  const blockers = await tx.task.findMany({ where: { id: { in: blockerIds } }, select: { id: true, title: true, planTeamId: true } })
+  const blockerById = new Map(blockers.map((b) => [b.id, b]))
+  const waiting = await tx.task.findMany({
+    where: { waitingOnTaskId: { in: blockerIds }, archivedAt: null, status: { not: 'COMPLETED' } },
+    select: { id: true, title: true, assigneeId: true, planTeamId: true, waitingOnTaskId: true, waitingOnUserId: true },
+  })
+  const released: ReleasedTask[] = []
+  for (const w of waiting) {
+    const blocker = w.waitingOnTaskId ? blockerById.get(w.waitingOnTaskId) : undefined
+    if (!blocker || w.id === blocker.id) continue
+    const { count } = await tx.task.updateMany({ where: { id: w.id, waitingOnTaskId: blocker.id }, data: releaseFromBlocker(w) })
+    if (!count) continue
+    await tx.auditLog.create({
+      data: {
+        userId: actorId,
+        action: 'TASK_WAITING',
+        entityType: 'Task',
+        entityId: w.id,
+        details: JSON.stringify({ waiting: false, released: true, blockerTaskId: blocker.id, blockerTitle: blocker.title, blockerTeamId: blocker.planTeamId }),
+      },
+    })
+    released.push({ id: w.id, title: w.title, assigneeId: w.assigneeId, planTeamId: w.planTeamId, blocker })
+  }
+  return released
 }
 
 /** Tells each recipient that `actorId` commented on a task. */
@@ -289,25 +344,25 @@ export async function notifyComment(
 ) {
   if (!recipients.length) return
   try {
-    const people = await loadPeople([actorId, ...recipients])
+    const [people, minors] = await Promise.all([loadPeople([actorId, ...recipients]), minorIdsAmong(recipients)])
     const from = fromLabel(people.get(actorId))
-    const snippet = body.length > 140 ? `${body.slice(0, 137)}...` : body
     for (const id of recipients) {
       const p = people.get(id)
       if (!p) continue
       const relation = id === task.assigneeId ? 'assignee' : 'assigner'
-      await withPushTag(`task-comment-${task.id}`, () =>
-        prisma.adminNotification.create({
-          data: {
-            userId: id,
-            type: 'TASK',
-            title: `${from} commented on "${task.title.slice(0, 80)}"`,
-            message: snippet,
-            entityType: 'Task',
-            entityId: task.id,
-            actionUrl: noticePathFor(p, relation, task.id),
-          },
-        })
+      // Strip BEFORE cutting to 140, so a cut can't leave half a phone number behind for an under-18.
+      const text = minors.has(id) ? stripContactText(body) : body
+      await createTaskNotice(
+        `task-comment-${task.id}`,
+        {
+          userId: id,
+          title: `${from} commented on "${task.title.slice(0, 80)}"`,
+          message: text.length > 140 ? `${text.slice(0, 137)}...` : text,
+          entityType: 'Task',
+          entityId: task.id,
+          actionUrl: noticePathFor(p, relation, task.id),
+        },
+        minors
       )
     }
   } catch (error) {
@@ -358,17 +413,18 @@ export async function getOpenTasksForTimer(userId: string, role: string, today: 
     include: TASK_INCLUDE,
     take: 100,
   })
+  const safe = await minorSafeTexts(rows, userId)
   return rows
     .map((t) => ({
       id: t.id,
-      title: t.title,
+      title: safe ? safe.title(t) : t.title,
       projectId: t.projectId,
       projectName: t.project?.name ?? null,
       programName: t.program?.name ?? null,
       dueDate: t.dueDate?.toISOString() ?? null,
       createdAt: t.createdAt.toISOString(),
       due: dueLabel(t.dueDate, today),
-      waitingOn: t.waitingSince ? t.waitingOn || 'someone' : null,
+      waitingOn: t.waitingSince ? (safe ? safe.waitingOn(t) : t.waitingOn) || 'someone' : null,
     }))
     .sort(compareTasks)
 }
@@ -391,6 +447,90 @@ export async function spentByTask(ids: string[]) {
 }
 
 // ============================================
+// Safeguarding: what an under-18 viewer may read of a task
+// ============================================
+
+/** Is this login an ambassador under 18 (read fresh each call)? */
+export async function isMinorUser(userId: string): Promise<boolean> {
+  return (await minorIdsAmong([userId])).has(userId)
+}
+
+type WaitingRow = {
+  id: string
+  planTeamId: string | null
+  waitingOn: string | null
+  waitingOnTaskId: string | null
+  waitingOnUserId: string | null
+}
+
+/**
+ * For an under-18 viewer, per task id, the "waiting on" text they may see (minorWaitingText): their team
+ * lead's name when the task waits on another team's task or someone outside their team, otherwise the stored
+ * text with contacts stripped.
+ */
+export async function minorWaitingTexts(rows: WaitingRow[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>()
+  const waiting = rows.filter((r) => r.waitingOn || r.waitingOnTaskId || r.waitingOnUserId)
+  if (!waiting.length) return out
+  const uniq = (xs: (string | null)[]) => Array.from(new Set(xs.filter((x): x is string => Boolean(x))))
+  const blockerIds = uniq(waiting.map((r) => r.waitingOnTaskId))
+  const teamIds = uniq(waiting.map((r) => r.planTeamId))
+  const [blockers, teams] = await Promise.all([
+    blockerIds.length
+      ? prisma.task.findMany({ where: { id: { in: blockerIds } }, select: { id: true, planTeamId: true } })
+      : Promise.resolve([] as { id: string; planTeamId: string | null }[]),
+    teamIds.length
+      ? prisma.planTeam.findMany({
+          where: { id: { in: teamIds } },
+          select: { id: true, leadId: true, members: { select: { userId: true } }, plan: { select: { safeguardingLeadId: true } } },
+        })
+      : Promise.resolve([]),
+  ])
+  const people = await loadPeople(teams.map((t) => t.leadId))
+  const blockerTeam = new Map(blockers.map((b) => [b.id, b.planTeamId]))
+  const teamById = new Map(teams.map((t) => [t.id, t]))
+  for (const r of waiting) {
+    const team = r.planTeamId ? teamById.get(r.planTeamId) : undefined
+    const teamPeopleIds = team
+      ? [team.leadId, ...team.members.map((m) => m.userId), ...(team.plan.safeguardingLeadId ? [team.plan.safeguardingLeadId] : [])]
+      : []
+    out.set(
+      r.id,
+      minorWaitingText({
+        waitingOn: r.waitingOn,
+        taskTeamId: r.planTeamId,
+        blocker: r.waitingOnTaskId ? (blockerTeam.has(r.waitingOnTaskId) ? { teamId: blockerTeam.get(r.waitingOnTaskId) ?? null } : null) : undefined,
+        waitingOnUserId: r.waitingOnUserId,
+        teamPeopleIds,
+        leadName: team ? people.get(team.leadId)?.name ?? null : null,
+      })
+    )
+  }
+  return out
+}
+
+type MinorSafe = {
+  title: (t: { title: string }) => string
+  description: (t: { description: string | null }) => string | null
+  waitingOn: (t: { id: string; waitingOn: string | null }) => string | null
+}
+
+/**
+ * Null for an adult viewer. For an under-18 viewer: the text of these tasks as they may see it (no phone
+ * numbers or emails; "waiting on" per minorWaitingTexts). Every task loader that can reach an under-18 uses
+ * this, so My tasks, the task panel and the timer all get the same rule.
+ */
+export async function minorSafeTexts(rows: WaitingRow[], viewerId: string): Promise<MinorSafe | null> {
+  if (!(await isMinorUser(viewerId))) return null
+  const waiting = await minorWaitingTexts(rows)
+  return {
+    title: (t) => stripContactText(t.title),
+    description: (t) => (t.description ? stripContactText(t.description) : t.description),
+    waitingOn: (t) => (waiting.has(t.id) ? waiting.get(t.id) ?? null : t.waitingOn ? stripContactText(t.waitingOn) : t.waitingOn),
+  }
+}
+
+// ============================================
 // Views
 // ============================================
 
@@ -401,20 +541,22 @@ function toView(
   viewer: Pick<Viewer, 'id' | 'isAdmin'>,
   spent: Map<string, number>,
   people: Map<string, PersonInfo>,
-  linked: Set<string>
+  linked: Set<string>,
+  safe: MinorSafe | null
 ): TaskView {
   return {
     id: t.id,
-    title: t.title,
-    description: t.description,
+    title: safe ? safe.title(t) : t.title,
+    description: safe ? safe.description(t) : t.description,
     group: groupOf(t.status),
     projectId: t.projectId,
     projectName: t.project?.name ?? null,
     programId: t.programId,
     programName: t.program?.name ?? null,
     dueDate: t.dueDate?.toISOString() ?? null,
-    waitingOn: t.waitingOn,
+    waitingOn: safe ? safe.waitingOn(t) : t.waitingOn,
     waitingSince: t.waitingSince?.toISOString() ?? null,
+    teamName: t.planTeam?.name ?? null,
     source: sourceLabel(t, viewer.id, people.get(setterOf(t)) ?? null),
     assigneeId: t.assigneeId,
     createdById: t.createdById,
@@ -427,13 +569,20 @@ function toView(
 }
 
 /** Views for rows, with creators' names and time logged. */
-export async function toViews(rows: TaskRow[], viewer: Pick<Viewer, 'id' | 'isAdmin'>) {
-  const [spent, people, linked] = await Promise.all([
+export async function toViews(raw: TaskRow[], viewer: Pick<Viewer, 'id' | 'isAdmin'>) {
+  // Safety net: a task still pointing at a blocker that is already done no longer reads as waiting.
+  const blockerIds = Array.from(new Set(raw.map((t) => t.waitingOnTaskId).filter((x): x is string => Boolean(x))))
+  const doneBlockers = blockerIds.length
+    ? new Set((await prisma.task.findMany({ where: { id: { in: blockerIds }, status: 'COMPLETED' }, select: { id: true } })).map((b) => b.id))
+    : new Set<string>()
+  const rows = doneBlockers.size ? raw.map((t) => waitingAfterDoneBlockers(t, doneBlockers)) : raw
+  const [spent, people, linked, safe] = await Promise.all([
     spentByTask(rows.map((t) => t.id)),
     loadPeople(rows.map((t) => setterOf(t))),
     viewer.isAdmin ? Promise.resolve(new Set<string>()) : viewerLinkedIds(rows, viewer.id),
+    viewer.isAdmin ? Promise.resolve(null) : minorSafeTexts(rows, viewer.id),
   ])
-  return rows.map((t) => toView(t, viewer, spent, people, linked))
+  return rows.map((t) => toView(t, viewer, spent, people, linked, safe))
 }
 
 /** "Last update" per task: the latest status change, waiting change or comment. */

@@ -8,7 +8,10 @@ export interface InputProps
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, label, error, id, ...props }, ref) => {
+  ({ className, type, label, error, id: givenId, ...props }, ref) => {
+    // A label needs an id to point at; make one when the caller didn't pass it.
+    const autoId = React.useId()
+    const id = givenId ?? (label ? autoId : undefined)
     return (
       <div className="w-full">
         {label && (

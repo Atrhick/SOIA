@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teams and tasks</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#F9FAFB}
+a{color:#0369A1}a:hover{color:#075985}
+.t{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th{text-align:left;font-weight:600;color:#4B5563;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 12px;border-bottom:1px solid #E5E7EB;background:#F9FAFB}
+.t td{padding:12px;border-bottom:1px solid #F3F4F6;vertical-align:middle}
+.t tbody tr:last-child td{border-bottom:0}
+.t tbody th{text-align:left;font-weight:600;font-size:14px;color:#111827;text-transform:none;letter-spacing:0;background:#FFFFFF;padding:14px 16px;border-bottom:1px solid #F3F4F6}
+.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="font-family:Inter,system-ui,sans-serif;color:#111827;display:flex;flex-wrap:wrap;min-height:100vh;background:#F9FAFB">
+
+<nav aria-label="Main menu" style="flex:1 1 256px;max-width:none;background:#FFFFFF;border-right:1px solid #E5E7EB;padding:16px 12px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;font-size:14px">
+<div style="display:flex;align-items:center;gap:10px;padding:4px 8px 16px">
+<img src="/_blob/fb683b9a36eb1cce51fecae68c546931" alt="" style="width:36px;height:36px">
+<div><div style="font-weight:700;font-size:14px">NowTRANSFORMED</div><div style="font-size:12px;color:#6B7280">Admin Portal</div></div>
+</div>
+<a href="#" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:8px 12px;border-radius:8px;color:#374151;text-decoration:none">Home</a>
+<a href="#" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:8px 12px;border-radius:8px;color:#374151;text-decoration:none">My tasks</a>
+<p style="margin:10px 12px 2px;font-size:12px;font-weight:600;color:#6B7280">People · Invites · Messages · Programs · Learning · Business</p>
+<p style="margin:10px 12px 2px;font-size:12px;font-weight:600;color:#6B7280">Events</p>
+<a href="#" aria-current="page" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:8px 12px;border-radius:8px;background:#F0F9FF;color:#0369A1;font-weight:500;text-decoration:none">Events</a>
+<a href="#" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:8px 12px;border-radius:8px;color:#374151;text-decoration:none">Calendars</a>
+<p style="margin:10px 12px 2px;font-size:12px;font-weight:600;color:#6B7280">Finance · Reports · Settings</p>
+</nav>
+
+<main style="flex:999 1 560px;min-width:0;padding:24px 32px 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+
+<div style="display:flex;flex-wrap:wrap;gap:16px 12px;align-items:flex-start;justify-content:space-between">
+<div style="display:flex;flex-direction:column;gap:8px">
+<p style="margin:0;font-size:13px;color:#6B7280"><a href="#" style="text-decoration:none">Events</a> / Conference plan</p>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px"><h1 style="margin:0;font-size:24px;font-weight:600">Leadership Summit 2027</h1><span style="padding:2px 10px;border-radius:999px;background:#F3F4F6;color:#4B5563;font-size:12px;font-weight:500">Sample data</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;font-size:13px">
+<span style="padding:4px 10px;border-radius:999px;background:#F3F4F6;color:#374151">Conference</span>
+<span style="padding:4px 10px;border-radius:999px;background:#F3F4F6;color:#374151">Sat 24 Apr 2027 · Las Vegas</span>
+<span style="padding:4px 10px;border-radius:999px;background:#F3F4F6;color:#374151">Event lead: Shirley Smith</span>
+<span style="padding:4px 10px;border-radius:999px;background:#F3F4F6;color:#374151">Safeguarding lead: Chris Moore</span>
+</div>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+<div style="background:#0C4A6E;color:#FFFFFF;border-radius:12px;padding:12px 18px;text-align:center"><div style="font-size:28px;font-weight:700;line-height:1">136</div><div style="font-size:12px;color:#BAE6FD;margin-top:4px">days to go</div></div>
+<a href="#" style="height:44px;box-sizing:border-box;display:flex;align-items:center;padding:0 16px;border:1px solid #D1D5DB;border-radius:8px;background:#FFFFFF;color:#374151;font-size:14px;font-weight:500;text-decoration:none">Team channel</a>
+<a href="#" style="height:44px;box-sizing:border-box;display:flex;align-items:center;padding:0 16px;border:1px solid #D1D5DB;border-radius:8px;background:#FFFFFF;color:#374151;font-size:14px;font-weight:500;text-decoration:none">Files</a>
+<button type="button" style="height:44px;padding:0 16px;border:0;border-radius:8px;background:#0369A1;color:#FFFFFF;font:600 14px Inter,sans-serif">Add task</button>
+</div>
+</div>
+
+<nav aria-label="Conference plan" style="display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid #E5E7EB;font-size:14px">
+<a href="Main.dc.html" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:10px 14px;color:#4B5563;text-decoration:none">Overview</a>
+<a href="CheckIn.dc.html" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:10px 14px;color:#4B5563;text-decoration:none">Check-in</a>
+<a href="#" aria-current="page" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:10px 14px;border-bottom:2px solid #0369A1;color:#0369A1;font-weight:600;text-decoration:none">Teams &amp; tasks</a>
+<a href="Timeline.dc.html" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:10px 14px;color:#4B5563;text-decoration:none">Timeline</a>
+<a href="People.dc.html" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:10px 14px;color:#4B5563;text-decoration:none">People</a>
+<a href="RunOfShow.dc.html" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:10px 14px;color:#4B5563;text-decoration:none">Run of show</a>
+<a href="Budget.dc.html" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:10px 14px;color:#4B5563;text-decoration:none">Budget</a>
+<a href="Debrief.dc.html" style="min-height:44px;display:flex;align-items:center;box-sizing:border-box;padding:10px 14px;color:#4B5563;text-decoration:none">Debrief</a>
+</nav>
+
+<nav aria-label="Teams" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px">
+<a href="#" style="min-height:44px;padding:8px 12px;border:1px solid #E5E7EB;border-radius:8px;background:#FFFFFF;color:#111827;text-decoration:none;font-size:13px;font-weight:600">Program &amp; speakers<span style="display:block;font-size:12px;font-weight:500;color:#15803D;margin-top:2px">● On track</span></a>
+<a href="#" aria-current="true" style="min-height:44px;padding:8px 12px;border:2px solid #0369A1;border-radius:8px;background:#F0F9FF;color:#0C4A6E;text-decoration:none;font-size:13px;font-weight:600">Venue &amp; logistics<span style="display:block;font-size:12px;font-weight:500;color:#B91C1C;margin-top:2px">▲ Behind</span></a>
+<a href="#" style="min-height:44px;padding:8px 12px;border:1px solid #E5E7EB;border-radius:8px;background:#FFFFFF;color:#111827;text-decoration:none;font-size:13px;font-weight:600">Sponsors &amp; fundraising<span style="display:block;font-size:12px;font-weight:500;color:#B45309;margin-top:2px">◆ At risk</span></a>
+<a href="#" style="min-height:44px;padding:8px 12px;border:1px solid #E5E7EB;border-radius:8px;background:#FFFFFF;color:#111827;text-decoration:none;font-size:13px;font-weight:600">Registration<span style="display:block;font-size:12px;font-weight:500;color:#15803D;margin-top:2px">● On track</span></a>
+<a href="#" style="min-height:44px;padding:8px 12px;border:1px solid #E5E7EB;border-radius:8px;background:#FFFFFF;color:#111827;text-decoration:none;font-size:13px;font-weight:600">Marketing &amp; invitations<span style="display:block;font-size:12px;font-weight:500;color:#15803D;margin-top:2px">● On track</span></a>
+<a href="#" style="min-height:44px;padding:8px 12px;border:1px solid #E5E7EB;border-radius:8px;background:#FFFFFF;color:#111827;text-decoration:none;font-size:13px;font-weight:600">Volunteers &amp; safeguarding<span style="display:block;font-size:12px;font-weight:500;color:#15803D;margin-top:2px">● On track</span></a>
+<a href="#" style="min-height:44px;padding:8px 12px;border:1px solid #E5E7EB;border-radius:8px;background:#FFFFFF;color:#111827;text-decoration:none;font-size:13px;font-weight:600">Budget<span style="display:block;font-size:12px;font-weight:500;color:#B45309;margin-top:2px">◆ At risk</span></a>
+</nav>
+
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px">
+
+<section style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-start">
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><h2 style="margin:0;font-size:20px;font-weight:600">Venue &amp; logistics</h2><span style="padding:4px 10px;border-radius:999px;background:#FEF2F2;color:#B91C1C;font-size:13px;font-weight:600">▲ Behind</span><span style="font-size:13px;color:#6B7280">6 of 20 done</span></div>
+<p style="margin:0;font-size:13px;color:#4B5563"><strong style="color:#111827;font-weight:600">Owns:</strong> venue, AV, catering, signage and room set-up. <strong style="color:#111827;font-weight:600">Doesn't own:</strong> budget sign-off (Budget) or check-in (Registration).</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<label for="team-status" style="font-size:13px;font-weight:600">Set status for the check-in</label>
+<select id="team-status" style="height:44px;min-width:200px;padding:0 12px;border:1px solid #D1D5DB;border-radius:8px;background:#FFFFFF;color:#111827;font:500 14px Inter,sans-serif">
+<option>● On track</option>
+<option>◆ At risk</option>
+<option selected>▲ Behind</option>
+</select>
+<span style="font-size:12px;color:#4B5563">Suggested: ▲ Behind, a milestone is overdue</span><span style="font-size:12px;color:#6B7280">Check-in Tue 15 Dec, 6 pm on Zoom</span>
+</div>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:20px;font-size:14px">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:32px;height:32px;border-radius:999px;background:#0C4A6E;color:#FFFFFF;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">JB</span><div><div style="font-weight:600">Julio Brombly</div><div style="font-size:12px;color:#6B7280">Lead</div></div></div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:32px;height:32px;border-radius:999px;background:#E0F2FE;color:#0C4A6E;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">SS</span><span>Sheila Sherman</span></div>
+<div style="display:flex;align-items:center;gap:6px"><span style="width:32px;height:32px;border-radius:999px;background:#E0F2FE;color:#0C4A6E;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">JM</span><span>Joseph Muchamaya</span></div>
+<span style="align-self:center;font-size:12px;color:#4B5563;padding:4px 10px;border-radius:999px;background:#F3F4F6">Adults only: this team holds vendor contacts</span>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<div style="flex:2 1 320px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px 14px;font-size:14px"><div style="font-size:12px;font-weight:600;color:#4B5563">Status note · Julio · 8 Dec</div><p style="margin:4px 0 0">Desert Sky is revising the quote for 150 seats. AV can't be booked until the contract is signed. Expect to sign Fri 11 Dec.</p></div>
+<div style="flex:1 1 200px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px 14px;font-size:14px"><div style="font-size:12px;font-weight:600;color:#4B5563">Next milestone</div><div style="margin-top:4px;font-weight:500">Venue contract signed</div><div style="font-size:13px;color:#B91C1C">▲ Was due 5 Dec · 4 days late</div></div>
+</div>
+<p style="margin:0;font-size:12px;color:#4B5563">● On track · ◆ At risk: a task is overdue · ▲ Behind: a milestone is overdue. Leads set the status at the weekly check-in; the app suggests one.</p>
+</section>
+
+<section style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:12px;padding-bottom:8px">
+<div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:16px">
+<div><h2 style="margin:0;font-size:16px;font-weight:600">Tasks</h2><div style="font-size:13px;color:#6B7280">14 open · one owner per task · dates count back from 24 Apr</div></div>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+<a href="#" style="display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;font-size:14px;font-weight:500;padding:0 4px">Add from template</a>
+<button type="button" style="height:44px;padding:0 16px;border:1px solid #D1D5DB;border-radius:8px;background:#FFFFFF;color:#374151;font:500 14px Inter,sans-serif">Add task</button>
+</div>
+</div>
+
+<h3 style="margin:4px 16px 8px;font-size:14px;font-weight:600;color:#B91C1C">▲ Overdue · 2</h3>
+<div style="overflow-x:auto">
+<table class="t" style="min-width:720px">
+<thead><tr>
+<th scope="col" style="width:28%;padding-left:16px">Task</th>
+<th scope="col" style="width:18%">Owner</th>
+<th scope="col" style="width:20%">When</th>
+<th scope="col" style="width:22%">Status</th>
+<th scope="col" style="width:12%">Comments</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" style="background:#F0F9FF"><a href="#" aria-current="true" style="color:#0C4A6E;font-weight:600">Sign the venue contract</a><div style="font-size:12px;font-weight:400;color:#4B5563;margin-top:2px">Blocks: Book the AV supplier</div></th><td style="background:#F0F9FF">Julio Brombly</td><td style="background:#F0F9FF"><div style="font-weight:500">Sat 5 Dec</div><div style="font-size:12px;color:#4B5563">20 weeks before · milestone</div><div style="font-size:12px;color:#B91C1C">▲ 4 days late</div></td><td style="background:#F0F9FF"><span style="padding:4px 10px;border-radius:999px;background:#FFFBEB;color:#B45309;font-size:13px;font-weight:600;white-space:nowrap">◷ Waiting on someone</span><div style="font-size:12px;color:#4B5563;margin-top:4px">Desert Sky (venue) · 6 days</div></td><td style="background:#F0F9FF">3</td></tr>
+<tr><th scope="row"><a href="#" style="color:#111827;font-weight:600;text-decoration:none">Book the AV supplier</a><div style="font-size:12px;font-weight:400;color:#4B5563;margin-top:2px">Bright Stage AV · waits on: Sign the venue contract</div></th><td>Julio Brombly</td><td><div style="font-weight:500">Mon 7 Dec</div><div style="font-size:12px;color:#4B5563">19 weeks 5 days before</div><div style="font-size:12px;color:#B91C1C">▲ 2 days late</div></td><td><span style="padding:4px 10px;border-radius:999px;background:#F3F4F6;color:#374151;font-size:13px;font-weight:600">○ To do</span></td><td>1</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 style="margin:20px 16px 8px;font-size:14px;font-weight:600">Next 2 weeks · 3</h3>
+<div style="overflow-x:auto">
+<table class="t" style="min-width:720px">
+<thead><tr>
+<th scope="col" style="width:28%;padding-left:16px">Task</th>
+<th scope="col" style="width:18%">Owner</th>
+<th scope="col" style="width:20%">When</th>
+<th scope="col" style="width:22%">Status</th>
+<th scope="col" style="width:12%">Comments</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row"><a href="#" style="color:#111827;font-weight:600;text-decoration:none">Hold a hotel room block for speakers</a></th><td>Joseph Muchamaya</td><td><div style="font-weight:500">Sat 12 Dec</div><div style="font-size:12px;color:#4B5563">19 weeks before</div></td><td><span style="padding:4px 10px;border-radius:999px;background:#F0F9FF;color:#0369A1;font-size:13px;font-weight:600">◐ Doing</span></td><td>2</td></tr>
+<tr><th scope="row"><a href="#" style="color:#111827;font-weight:600;text-decoration:none">Draft the floor plan for the 3 breakout rooms</a></th><td>Julio Brombly</td><td><div style="font-weight:500">Sat 19 Dec</div><div style="font-size:12px;color:#4B5563">18 weeks before</div></td><td><span style="padding:4px 10px;border-radius:999px;background:#F0F9FF;color:#0369A1;font-size:13px;font-weight:600">◐ Doing</span></td><td>1</td></tr>
+<tr><th scope="row"><a href="#" style="color:#111827;font-weight:600;text-decoration:none">Check step-free access and a quiet room</a></th><td>Joseph Muchamaya</td><td><div style="font-weight:500">Sat 19 Dec</div><div style="font-size:12px;color:#4B5563">18 weeks before</div></td><td><span style="padding:4px 10px;border-radius:999px;background:#F3F4F6;color:#374151;font-size:13px;font-weight:600">○ To do</span></td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 style="margin:20px 16px 8px;font-size:14px;font-weight:600">Later · 9</h3>
+<div style="overflow-x:auto">
+<table class="t" style="min-width:720px">
+<thead><tr>
+<th scope="col" style="width:28%;padding-left:16px">Task</th>
+<th scope="col" style="width:18%">Owner</th>
+<th scope="col" style="width:20%">When</th>
+<th scope="col" style="width:22%">Status</th>
+<th scope="col" style="width:12%">Comments</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row"><a href="#" style="color:#111827;font-weight:600;text-decoration:none">Share the floor plan</a><div style="font-size:12px;font-weight:400;color:#4B5563;margin-top:2px">Handoff: Lina Lopez → Julio</div></th><td>Julio Brombly</td><td><div style="font-weight:500">Sat 2 Jan</div><div style="font-size:12px;color:#4B5563">16 weeks before</div></td><td><span style="padding:4px 10px;border-radius:999px;background:#F3F4F6;color:#374151;font-size:13px;font-weight:600">○ To do</span><div style="font-size:12px;color:#B45309;margin-top:4px">◷ Lina is waiting · 2 days</div></td><td>2</td></tr>
+<tr><th scope="row"><a href="#" style="color:#111827;font-weight:600;text-decoration:none">Order AV and Wi-Fi for 3 rooms</a></th><td>Julio Brombly</td><td><div style="font-weight:500">Sat 30 Jan</div><div style="font-size:12px;color:#4B5563">12 weeks before</div></td><td><span style="padding:4px 10px;border-radius:999px;background:#F3F4F6;color:#374151;font-size:13px;font-weight:600">○ To do</span></td><td>0</td></tr>
+<tr><th scope="row"><a href="#" style="color:#111827;font-weight:600;text-decoration:none">Confirm menus and dietary needs</a><div style="font-size:12px;font-weight:400;color:#4B5563;margin-top:2px">Sagebrush Catering · confirmed, deposit paid</div></th><td>Sheila Sherman</td><td><div style="font-weight:500">Sat 27 Feb</div><div style="font-size:12px;color:#4B5563">8 weeks before</div></td><td><span style="padding:4px 10px;border-radius:999px;background:#F3F4F6;color:#374151;font-size:13px;font-weight:600">○ To do</span></td><td>0</td></tr>
+<tr><th scope="row"><a href="#" style="color:#111827;font-weight:600;text-decoration:none">Signs for rooms and step-free routes</a></th><td>Joseph Muchamaya</td><td><div style="font-weight:500">Sat 3 Apr</div><div style="font-size:12px;color:#4B5563">3 weeks before</div></td><td><span style="padding:4px 10px;border-radius:999px;background:#F3F4F6;color:#374151;font-size:13px;font-weight:600">○ To do</span></td><td>0</td></tr>
+<tr><th scope="row"><a href="#" style="color:#111827;font-weight:600;text-decoration:none">Send final numbers to Sagebrush Catering</a></th><td>Sheila Sherman</td><td><div style="font-weight:500">Fri 9 Apr</div><div style="font-size:12px;color:#4B5563">2 weeks 1 day before</div></td><td><span style="padding:4px 10px;border-radius:999px;background:#F3F4F6;color:#374151;font-size:13px;font-weight:600">○ To do</span></td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px">
+<button type="button" style="height:44px;padding:0 12px;border:0;background:transparent;color:#0369A1;font:500 14px Inter,sans-serif">Show 4 more later tasks</button>
+<button type="button" style="height:44px;padding:0 12px;border:0;background:transparent;color:#0369A1;font:500 14px Inter,sans-serif">Show 6 done tasks</button>
+</div>
+</section>
+
+<section aria-labelledby="empty-h" style="background:#FFFFFF;border:1px dashed #D1D5DB;border-radius:12px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center">
+<div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span style="padding:2px 10px;border-radius:999px;background:#F3F4F6;color:#4B5563;font-size:12px;font-weight:500">Example: a new team</span><span style="font-size:13px;color:#4B5563">Hospitality · added today</span></div>
+<h2 id="empty-h" style="margin:4px 0 0;font-size:16px;font-weight:600">No tasks yet</h2>
+<p style="margin:0;font-size:13px;color:#4B5563">Hospitality owns the green room, guest welcome and thank-you gifts. Start with the tasks most conferences need, or add your own.</p>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<button type="button" style="height:44px;padding:0 16px;border:0;border-radius:8px;background:#0369A1;color:#FFFFFF;font:600 14px Inter,sans-serif">Use suggested tasks</button>
+<button type="button" style="height:44px;padding:0 16px;border:1px solid #D1D5DB;border-radius:8px;background:#FFFFFF;color:#374151;font:500 14px Inter,sans-serif">Add first task</button>
+</div>
+</section>
+</div>
+
+<aside aria-label="Selected task" style="flex:1 1 340px;min-width:0;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:12px;padding:20px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+<div><div style="font-size:12px;color:#6B7280">Venue &amp; logistics · task</div><h2 style="margin:2px 0 0;font-size:18px;font-weight:600">Sign the venue contract</h2></div>
+<button type="button" aria-label="Close task" style="width:44px;height:44px;flex:none;border:1px solid #D1D5DB;border-radius:8px;background:#FFFFFF;color:#374151;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"></path></svg></button>
+</div>
+<div style="display:grid;grid-template-columns:96px 1fr;gap:10px 12px;font-size:14px">
+<span style="color:#6B7280">Owner</span><span><span style="font-weight:500">Julio Brombly</span><br><span style="font-size:12px;color:#4B5563">One owner per task. To share the work, add a second task or hand this one off.</span></span>
+<span style="color:#6B7280">Due</span><span>20 weeks before · Sat 5 Dec<br><span style="font-size:13px;color:#B91C1C">▲ 4 days late</span></span>
+<span style="color:#6B7280">Status</span><span><span style="padding:4px 10px;border-radius:999px;background:#FFFBEB;color:#B45309;font-size:13px;font-weight:600">◷ Waiting on someone</span></span>
+<span style="color:#6B7280">Waiting on</span><span>Desert Sky Conference Center, for the revised quote<br><span style="font-size:13px;color:#4B5563">Venue contact owned by Julio · since 3 Dec (6 days)</span></span>
+<span style="color:#6B7280">Blocks</span><span>Book the AV supplier</span>
+</div>
+<p style="margin:0;padding:10px 12px;border-radius:8px;background:#F0F9FF;color:#0C4A6E;font-size:13px">When this is done, Julio is notified that Book the AV supplier can start. Anyone waiting on a task hears as soon as it clears.</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<button type="button" style="flex:1 1 120px;height:44px;border:0;border-radius:8px;background:#0369A1;color:#FFFFFF;font:600 14px Inter,sans-serif">Mark done</button>
+<button type="button" style="flex:1 1 120px;height:44px;border:1px solid #D1D5DB;border-radius:8px;background:#FFFFFF;color:#374151;font:500 14px Inter,sans-serif">Hand off</button>
+</div>
+<div style="display:flex;align-items:center;gap:12px;border:1px solid #E5E7EB;border-radius:8px;padding:10px 12px">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="1.6"><path d="M6 2h9l5 5v15H6z"></path><path d="M15 2v5h5"></path></svg>
+<div style="flex:1;min-width:0;font-size:14px"><div style="font-weight:500">Desert Sky quote, first draft.pdf</div><div style="font-size:12px;color:#6B7280">From Files · Leadership Summit 2027 / Venue</div></div>
+<a href="#" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;box-sizing:border-box;font-size:14px;font-weight:500;padding:0 4px">Open</a>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<h3 style="margin:0;font-size:14px;font-weight:600">Comments · 3</h3>
+<div style="font-size:13px;color:#4B5563;background:#F9FAFB;border-radius:8px;padding:10px 12px"><strong style="color:#111827;font-weight:600">Shirley Smith handed this task to Julio Brombly</strong> · 20 Nov<br>"Site visit done, first quote is in Files. It's yours from here."</div>
+<div style="display:flex;gap:10px"><span style="width:32px;height:32px;flex:none;border-radius:999px;background:#0C4A6E;color:#FFFFFF;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">JB</span><div style="font-size:14px"><div><strong style="font-weight:600">Julio Brombly</strong> <span style="font-size:12px;color:#6B7280">3 Dec</span></div><p style="margin:2px 0 0">Asked Desert Sky to revise the quote for 150 seats in the ballroom. Set this to Waiting on someone.</p></div></div>
+<div style="display:flex;gap:10px"><span style="width:32px;height:32px;flex:none;border-radius:999px;background:#E0F2FE;color:#0C4A6E;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">SS</span><div style="font-size:14px"><div><strong style="font-weight:600">Shirley Smith</strong> <span style="font-size:12px;color:#6B7280">7 Dec</span></div><p style="margin:2px 0 0">AV is stuck behind this. If there's no quote by Friday, let's call their events manager together.</p></div></div>
+<div style="display:flex;gap:10px"><span style="width:32px;height:32px;flex:none;border-radius:999px;background:#0C4A6E;color:#FFFFFF;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">JB</span><div style="font-size:14px"><div><strong style="font-weight:600">Julio Brombly</strong> <span style="font-size:12px;color:#6B7280">8 Dec</span></div><p style="margin:2px 0 0">They've promised it by Fri 11 Dec. I'll sign the same day, then share the floor plan with Lina.</p></div></div>
+<label for="new-comment" style="font-size:13px;font-weight:600">Add a comment</label>
+<textarea id="new-comment" rows="3" placeholder="Write to the team, or @mention someone" style="border:1px solid #D1D5DB;border-radius:8px;padding:10px 12px;font:14px Inter,sans-serif;resize:vertical"></textarea>
+<button type="button" style="align-self:flex-end;height:44px;padding:0 16px;border:1px solid #D1D5DB;border-radius:8px;background:#FFFFFF;color:#374151;font:500 14px Inter,sans-serif">Post comment</button>
+</div>
+</aside>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2060}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

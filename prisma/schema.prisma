@@ -927,6 +927,7 @@ model Event {
   // Relations
   qualifications EventQualificationStatus[]
   rsvps          EventRSVP[]
+  plan           EventPlan?
 
   @@map("events")
 }
@@ -1479,6 +1480,12 @@ model ProjectMilestone {
   dueDate     DateTime?
   completedAt DateTime?
 
+  // Event plans: days from the event day, the team it belongs to, and a fixed kind
+  // (RUN_OF_SHOW_LOCK, FINAL_BRIEFING, EVENT_DAY, DEBRIEF) that can't be deleted.
+  dueOffsetDays Int?
+  planTeamId    String?
+  fixedKind     String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1486,11 +1493,11 @@ model ProjectMilestone {
 }
 
 model Task {
-  id          String   @id @default(cuid())
-  projectId   String?
-  project     Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  assigneeId  String? // User ID
-  createdById String // User ID
+  id           String   @id @default(cuid())
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assigneeId   String? // User ID
+  createdById  String // User ID
   // Who gave the task to its current assignee (assign, re-assign, bulk re-assign; the creator for their own
   // tasks; null when nobody has it). Drives "From ..." and comment notices. Bare like the two above.
   assignedById String?
@@ -1503,13 +1510,20 @@ model Task {
   completedAt DateTime?
 
   // The program it is for, separate from the project (src/lib/tasks/core.ts).
-  programId    String?
-  program      CoachProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+  programId       String?
+  program         CoachProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
   // "Waiting on someone" is a flag beside the status, not a status: the note says who or what.
-  waitingOn    String?
-  waitingSince DateTime?
+  waitingOn       String?
+  waitingSince    DateTime?
+  // Event plans (docs/conference-planning/SPEC.md): the plan team, the due date as days from the event
+  // day (negative = before), and who/what it waits on (the blocker task gives handoff notices).
+  planTeamId      String?
+  planTeam        PlanTeam?     @relation(fields: [planTeamId], references: [id], onDelete: SetNull)
+  dueOffsetDays   Int?
+  waitingOnTaskId String?
+  waitingOnUserId String?
   // Delete = archive: archived tasks are hidden from every list. There is no hard delete in the app.
-  archivedAt   DateTime?
+  archivedAt      DateTime?
 
   timeEntries TimeEntry[]
   comments    TaskComment[]
@@ -1522,6 +1536,8 @@ model Task {
   @@index([createdById])
   @@index([assignedById])
   @@index([programId])
+  @@index([planTeamId])
+  @@index([waitingOnTaskId])
   @@map("tasks")
 }
 
@@ -3689,4 +3705,312 @@ model LessonListen {
 
   @@unique([userId, lessonId])
   @@map("lesson_listens")
+}
+
+// ============================================
+// EVENT PLANS (conference and meeting planning, docs/conference-planning/SPEC.md)
+// ============================================
+
+enum PlanKind {
+  CONFERENCE
+  MEETING
+  BLANK
+}
+
+enum PlanTeamStatus {
+  ON_TRACK
+  AT_RISK
+  BEHIND
+}
+
+model EventPlan {
+  id                  String    @id @default(cuid())
+  eventId             String    @unique
+  event               Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  projectId           String    @unique // the Project holding the plan's tasks and milestones
+  kind                PlanKind  @default(CONFERENCE)
+  eventLeadId         String // User ID, an adult
+  safeguardingLeadId  String? // User ID, an adult; required before any under-18 joins
+  channelId           String? // the plan channel: ADULTS ONLY (adult members, event lead, safeguarding lead)
+  checkInWeekday      Int       @default(2) // 0 = Sunday ... 2 = Tuesday
+  checkInTime         String    @default("18:00")
+  checkInLink         String?
+  templateId          String?
+  createdById         String
+  archivedAt          DateTime?
+  // IANA zone for the plan's clock times (check-in, run of show). Null = America/Chicago (org default).
+  timeZone            String?
+  // Phase 2: who approves spending over a budget line (an adult; null = the Budget team's lead).
+  budgetApproverId    String?
+  // Phase 2: run of show version and lock (locks 2 days before; after that changes go through the event lead).
+  runOfShowVersion    Int       @default(1)
+  runOfShowLockedAt   DateTime?
+  runOfShowLockedById String?
+  // First aid on the day (optional; often venue staff, so free text, not a user). Adults only: never shown to under-18s.
+  firstAidName        String?
+  firstAidPhone       String?
+
+  teams       PlanTeam[]
+  decisions   PlanDecision[]
+  checkIns    PlanCheckIn[]
+  contacts    PlanContact[]
+  budgetLines PlanBudgetLine[]
+  runOfShow   RunOfShowItem[]
+  whatIfs     PlanWhatIf[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("event_plans")
+}
+
+model PlanTeam {
+  id         String    @id @default(cuid())
+  planId     String
+  plan       EventPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  name       String
+  owns       String?   @db.Text
+  doesntOwn  String?   @db.Text
+  leadId     String // User ID, an adult
+  sortOrder  Int       @default(0)
+  adultsOnly Boolean   @default(false) // holds contacts or money: no under-18s
+  channelId  String? // this team's own channel: members + lead + safeguarding lead; under-18s see only this one
+
+  status        PlanTeamStatus?
+  statusNote    String?         @db.Text
+  statusSetAt   DateTime?
+  statusSetById String?
+
+  members       PlanTeamMember[]
+  statusUpdates PlanStatusUpdate[]
+  tasks         Task[]
+  decisions     PlanDecision[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([planId])
+  @@map("plan_teams")
+}
+
+model PlanTeamMember {
+  id     String   @id @default(cuid())
+  teamId String
+  team   PlanTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId String
+
+  // Under-18 members only
+  supervisorId        String? // adult named for the day
+  consentOnFile       Boolean   @default(false)
+  consentRecordedAt   DateTime?
+  consentRecordedById String?
+  dayRole             String?   @db.Text
+
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+  @@index([userId])
+  @@map("plan_team_members")
+}
+
+model PlanStatusUpdate {
+  id        String         @id @default(cuid())
+  teamId    String
+  team      PlanTeam       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  checkInOn String // yyyy-mm-dd of the check-in it is for
+  status    PlanTeamStatus
+  suggested PlanTeamStatus
+  done      String?        @db.Text
+  next      String?        @db.Text
+  needsHelp String?        @db.Text
+  setById   String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([teamId, checkInOn])
+  @@map("plan_status_updates")
+}
+
+model PlanDecision {
+  id          String    @id @default(cuid())
+  planId      String
+  plan        EventPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  teamId      String?
+  team        PlanTeam? @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  decision    String    @db.Text
+  decidedById String
+  decidedOn   String // yyyy-mm-dd
+  createdById String
+
+  createdAt DateTime @default(now())
+
+  @@index([planId])
+  @@map("plan_decisions")
+}
+
+model PlanCheckIn {
+  id            String    @id @default(cuid())
+  planId        String
+  plan          EventPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  heldOn        String // yyyy-mm-dd
+  notes         String?   @db.Text
+  channelPostId String?
+  postedAt      DateTime?
+  createdById   String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([planId, heldOn])
+  @@map("plan_check_ins")
+}
+
+// ---------- Event plans, Phase 2: people/contacts, budget, run of show ----------
+
+enum PlanContactKind {
+  SPEAKER
+  SPONSOR
+  VENDOR
+}
+
+enum PlanContactStage {
+  INVITED
+  CONTRACT_SENT
+  CONFIRMED
+  PAID
+  DECLINED
+}
+
+// A speaker, sponsor or vendor linked to the event (not an account). Always owned by an ADULT plan member.
+// Email/phone are shown only to the owner, their team's lead, the event lead, the safeguarding lead and admins.
+model PlanContact {
+  id           String           @id @default(cuid())
+  planId       String
+  plan         EventPlan        @relation(fields: [planId], references: [id], onDelete: Cascade)
+  kind         PlanContactKind
+  name         String // person or session, e.g. "Keynote speaker"
+  organization String?
+  role         String? // "Gold sponsor", "Catering", ...
+  email        String?
+  phone        String?
+  ownerId      String // User ID, an adult on the plan
+  teamId       String?
+  stage        PlanContactStage @default(INVITED)
+  missing      String[] // checklist items still missing, e.g. ["headshot", "AV needs"]
+  have         String[] // checklist items received
+  nextStep     String?
+  nextStepDue  String? // yyyy-mm-dd
+  notes        String?          @db.Text
+  archivedAt   DateTime?
+
+  budgetLines PlanBudgetLine[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([planId])
+  @@map("plan_contacts")
+}
+
+enum PlanMoneyKind {
+  COST
+  INCOME
+}
+
+// A budget line. COST: planned / committed / spent. INCOME: planned = pledged or expected, spent = received.
+// Amounts in whole cents.
+model PlanBudgetLine {
+  id             String        @id @default(cuid())
+  planId         String
+  plan           EventPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  kind           PlanMoneyKind @default(COST)
+  name           String
+  teamId         String?
+  ownerId        String? // adult
+  contactId      String?
+  contact        PlanContact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  plannedCents   Int           @default(0)
+  committedCents Int           @default(0)
+  spentCents     Int           @default(0)
+  isContingency  Boolean       @default(false)
+  note           String?       @db.Text
+  sortOrder      Int           @default(0)
+  archivedAt     DateTime?
+
+  spendRequests PlanSpendRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([planId])
+  @@map("plan_budget_lines")
+}
+
+enum PlanRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+// Spending over a line's plan needs the budget approver's OK; the decision is logged.
+model PlanSpendRequest {
+  id                String            @id @default(cuid())
+  lineId            String
+  line              PlanBudgetLine    @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  newCommittedCents Int // the committed total being asked for
+  reason            String            @db.Text
+  requestedById     String
+  status            PlanRequestStatus @default(PENDING)
+  decidedById       String?
+  decidedAt         DateTime?
+  decisionNote      String?           @db.Text
+
+  createdAt DateTime @default(now())
+
+  @@index([lineId])
+  @@map("plan_spend_requests")
+}
+
+// One row of the run of show. Exactly one named owner ("on point") per row before the lock.
+model RunOfShowItem {
+  id               String    @id @default(cuid())
+  planId           String
+  plan             EventPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  day              String // yyyy-mm-dd (the day before, event day, ...)
+  startTime        String // "07:00", 24-hour, in the plan's time zone
+  minutes          Int       @default(30)
+  title            String
+  place            String?
+  ownerId          String? // on point; null = "Not assigned" (allowed only in a draft)
+  support          String?   @db.Text
+  notes            String?   @db.Text
+  audiences        String[] // print-per-role filters: "SPEAKERS", "CHECK_IN", ...
+  sortOrder        Int       @default(0)
+  changedInVersion Int? // the version in which it last changed
+  previousStart    String? // start time before that change
+  archivedAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([planId])
+  @@map("run_of_show_items")
+}
+
+// "If something goes wrong": a situation, what we do, and the named adult who decides.
+model PlanWhatIf {
+  id        String    @id @default(cuid())
+  planId    String
+  plan      EventPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  situation String
+  response  String    @db.Text
+  deciderId String
+  sortOrder Int       @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([planId])
+  @@map("plan_what_ifs")
 }

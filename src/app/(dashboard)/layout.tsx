@@ -15,6 +15,7 @@ import { messagesPathFor } from '@/lib/messaging/notify-message-core'
 import { canViewRunningCosts } from '@/lib/running-costs/server'
 import { getEnabledFeaturesForRole } from '@/lib/actions/feature-config'
 import { ambassadorOnboardingDone } from '@/lib/onboarding/ambassador'
+import { eventPlanningOn, plansForMenu } from '@/lib/event-plans/server'
 
 export default async function DashboardLayout({
   children,
@@ -47,6 +48,13 @@ export default async function DashboardLayout({
             .findUnique({ where: { id: session.user.coachId }, select: { coachStatus: true } })
             .then((c) => c?.coachStatus !== 'ACTIVE_COACH', () => true)
         : Promise.resolve(false)
+  // Sidebar "Event plans": only while event planning is on; coaches and ambassadors also need to be on a plan.
+  const eventPlansPromise: Promise<boolean> =
+    role === 'ADMIN' || role === 'COACH' || role === 'AMBASSADOR'
+      ? eventPlanningOn()
+          .then((on) => (on ? (role === 'ADMIN' ? true : plansForMenu(session.user.id)) : false))
+          .catch(() => false)
+      : Promise.resolve(false)
   // Don't let an early failure surface as an unhandled rejection before it is awaited.
   featuresPromise.catch(() => {})
 
@@ -136,12 +144,16 @@ export default async function DashboardLayout({
   // Admins have Running costs under System; anyone else sees it only when granted the feature.
   const showRunningCosts = role !== 'ADMIN' && (await canViewRunningCosts({ id: session.user.id, role }))
 
-  const [enabledFeatures, showOnboarding] = await Promise.all([featuresPromise.catch(() => undefined), onboardingOpenPromise])
+  const [enabledFeatures, showOnboarding, showEventPlans] = await Promise.all([
+    featuresPromise.catch(() => undefined),
+    onboardingOpenPromise,
+    eventPlansPromise,
+  ])
 
   return (
     <MobileNavProvider>
     <div className="min-h-screen bg-gray-50">
-      <Sidebar role={role} showRunningCosts={showRunningCosts} enabledFeatures={enabledFeatures} showOnboarding={showOnboarding} badges={Object.keys(badges).length ? badges : undefined} />
+      <Sidebar role={role} showRunningCosts={showRunningCosts} enabledFeatures={enabledFeatures} showOnboarding={showOnboarding} showEventPlans={showEventPlans} badges={Object.keys(badges).length ? badges : undefined} />
       <Header user={{
         email: viewingEmail ?? session.user.email,
         role: session.user.role,

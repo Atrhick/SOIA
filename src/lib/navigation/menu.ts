@@ -58,6 +58,11 @@ export interface MenuLink {
   feature?: FeatureName
   /** Shown only while the person's onboarding is not finished. */
   onlyWhileOnboarding?: boolean
+  /**
+   * Event plans: shown only when event planning is on (FeatureConfig EVENT_PLANNING) and, for coaches and
+   * ambassadors, the person is on an active plan. The layout works that out (MenuOptions.showEventPlans).
+   */
+  onlyWithEventPlans?: boolean
 }
 
 export interface MenuGroup {
@@ -155,6 +160,7 @@ const ADMIN_MENU: RoleMenu = {
       icon: Calendar,
       items: [
         { href: '/admin/events', label: 'Events', icon: Calendar },
+        { href: '/admin/plans', label: 'Event plans', icon: ClipboardList, onlyWithEventPlans: true },
         { href: '/admin/calendars', label: 'Calendars', icon: Calendar },
       ],
     },
@@ -204,6 +210,7 @@ const COACH_MENU: RoleMenu = {
     { href: '/coach/tasks', label: 'My tasks', icon: ListChecks, feature: 'PROJECT_MANAGEMENT' },
     { href: '/coach/time', label: 'Timesheet', icon: Clock, feature: 'TIME_CLOCK' },
     { href: '/coach/events', label: 'Events', icon: Calendar },
+    { href: '/coach/plans', label: 'Event plans', icon: ClipboardList, onlyWithEventPlans: true },
   ],
   groups: [
     {
@@ -276,6 +283,7 @@ const AMBASSADOR_MENU: RoleMenu = {
     { href: '/ambassador/tasks', label: 'My tasks', icon: ListChecks, feature: 'PROJECT_MANAGEMENT' },
     { href: '/ambassador/time', label: 'Timesheet', icon: Clock, feature: 'TIME_CLOCK' },
     { href: '/ambassador/schedule', label: 'Schedule', icon: Calendar, feature: 'SCHEDULING' },
+    { href: '/ambassador/plans', label: 'Event plans', icon: ClipboardList, onlyWithEventPlans: true },
   ],
   groups: [
     {
@@ -374,13 +382,20 @@ export interface MenuOptions {
   showOnboarding: boolean
   /** Extra groups added at the end (e.g. Running costs for non-admins). */
   extraGroups?: MenuGroup[]
+  /** True shows links marked onlyWithEventPlans ("Event plans"). Left out = hidden. */
+  showEventPlans?: boolean
 }
 
-/** The menu this person sees: links whose feature is off or whose onboarding is done are dropped, and empty groups hidden. */
+/**
+ * The menu this person sees: links whose feature is off, whose onboarding is done, or (Event plans) that the
+ * layout didn't switch on are dropped, and empty groups hidden.
+ */
 export function visibleMenu(menu: RoleMenu, opts: MenuOptions): RoleMenu {
   const on = opts.enabledFeatures ? new Set(opts.enabledFeatures) : null
   const keep = (l: MenuLink) =>
-    (!l.feature || !on || on.has(l.feature)) && (!l.onlyWhileOnboarding || opts.showOnboarding)
+    (!l.feature || !on || on.has(l.feature)) &&
+    (!l.onlyWhileOnboarding || opts.showOnboarding) &&
+    (!l.onlyWithEventPlans || opts.showEventPlans === true)
   return {
     top: menu.top.filter(keep),
     groups: [...menu.groups, ...(opts.extraGroups ?? [])]

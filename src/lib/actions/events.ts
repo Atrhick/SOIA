@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { movePlanForEvent } from '@/lib/event-plans/server'
 
 // Validation schemas
 const createEventSchema = z.object({
@@ -123,6 +124,8 @@ export async function updateEvent(eventId: string, formData: FormData) {
   }
 
   try {
+    const before = await prisma.event.findUnique({ where: { id: eventId }, select: { startDate: true } })
+    const newStart = new Date(validated.data.startDate)
     await prisma.event.update({
       where: { id: eventId },
       data: {
@@ -137,6 +140,15 @@ export async function updateEvent(eventId: string, formData: FormData) {
       },
     })
 
+    // Event plans: a new day moves the plan's open tasks and milestones with it (never fails the save).
+    if (before) {
+      const session = await auth()
+      if (session) await movePlanForEvent(eventId, before.startDate, newStart, session.user.id)
+      revalidatePath('/admin/plans', 'layout')
+      revalidatePath('/coach/plans', 'layout')
+      revalidatePath('/ambassador/plans', 'layout')
+    }
+
     revalidatePath('/admin/events')
     revalidatePath('/coach/events')
     return { success: true }
@@ -146,6 +158,8 @@ export async function updateEvent(eventId: string, formData: FormData) {
   }
 }
 
+const EVENT_HAS_PLAN_ERROR = "This event has a plan, so it can't be deleted. Open the plan to archive it instead."
+
 // Admin: Delete event
 export async function deleteEvent(eventId: string) {
   if (!(await isAdmin())) {
@@ -153,6 +167,11 @@ export async function deleteEvent(eventId: string) {
   }
 
   try {
+    // An event with a plan (archived or not) is never deleted: the plan owns a project, its tasks and its channels,
+    // and deleting the event would leave them behind. The plan is archived instead.
+    const plan = await prisma.eventPlan.findUnique({ where: { eventId }, select: { id: true } })
+    if (plan) return { error: EVENT_HAS_PLAN_ERROR }
+
     await prisma.event.delete({
       where: { id: eventId },
     })
