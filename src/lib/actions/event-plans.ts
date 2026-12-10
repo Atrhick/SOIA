@@ -28,6 +28,9 @@ import { dueFromOffset, keyToDate, planZone } from '@/lib/event-plans/dates'
 import { decisionsForPost, nextCheckIn, suggestStatus } from '@/lib/event-plans/status'
 import { notifyAddedToTeam, notifyBlockerDone, notifyPlanTaskAssigned } from '@/lib/event-plans/notify'
 import type { ActionResult, PlanKindValue, PlanViewer, PlanViewerRole } from '@/lib/event-plans/types'
+// P3-14 (COACH-EVENTS): coaches plan their own events; approved safeguarding leads; under-18s need one first.
+import { canPlanEvent, checkSafeguardingLeadChoice, isCoachEvent } from '@/lib/event-plans/coach-events'
+import { checkCoachPeople, coachEventsOn, minorsAllowedOnPlan, safeguardingCandidate } from '@/lib/event-plans/coach-events-server'
 
 // ============================================
 // Shared
@@ -176,20 +179,37 @@ const createSchema = z.object({
   safeguardingLeadId: id.nullable(),
   teams: z.array(z.object({ key: z.string().min(1).max(40), include: z.boolean(), leadId: z.string().max(64) })).max(20),
   timeZone: z.string().max(64).refine(isValidTimeZone, 'Pick a time zone from the list').nullable().optional(),
+  // Phase 3: build from a saved template (admins only: createPlanRecords re-checks the creator against the DB).
+  savedTemplateId: id.nullable().optional(),
 })
 
 export async function createPlanFromEvent(input: unknown): Promise<ActionResult<{ planId: string }>> {
   const g = await gate()
   if (!g.ok) return g
-  if (!g.viewer.isAdmin) return fail('Only admins can create a plan.')
+  // P3-14: admins plan any event; a coach (in the coach view) only their own coach event, with
+  // "Available to Coaches" on. Ambassadors never. Checked again once the event is read from the database.
+  if (!g.viewer.isAdmin && g.viewer.roleView !== 'COACH') return fail('Only admins and coaches can create a plan.')
   const p = parse(createSchema, input)
   if (!p.ok) return p
   const d = p.data
+  // Saved templates stay admin-only.
+  if (!g.viewer.isAdmin && (d as { savedTemplateId?: string | null }).savedTemplateId) return fail('Saved templates are for admins only.')
   const included = d.teams.filter((t) => t.include)
   if (included.some((t) => !t.leadId)) return fail('Pick a lead for every team you include.')
 
-  const event = await prisma.event.findUnique({ where: { id: d.eventId }, select: { id: true, startDate: true, plan: { select: { id: true } } } })
+  const event = await prisma.event.findUnique({
+    where: { id: d.eventId },
+    select: { id: true, startDate: true, coachUserId: true, plan: { select: { id: true } } },
+  })
   if (!event) return fail('That event is not available. Reload the page and try again.')
+  const mayPlan = canPlanEvent({
+    isAdmin: g.viewer.isAdmin,
+    isCoach: g.viewer.roleView === 'COACH',
+    viewerId: g.viewer.userId,
+    coachUserId: event.coachUserId,
+    coachEventsOn: g.viewer.isAdmin ? true : await coachEventsOn(),
+  })
+  if (!mayPlan) return fail('That event is not available. Reload the page and try again.')
   if (event.plan) return fail('This event already has a plan.')
   // No plans for an event whose day has passed (in the plan's zone): every task would start overdue.
   if (eventDayKey(event.startDate) < planToday(new Date(), planZone({ timeZone: d.timeZone ?? null }))) {
@@ -206,6 +226,16 @@ export async function createPlanFromEvent(input: unknown): Promise<ActionResult<
     included.map((t) => checkLead({ isMinor: minors.has(t.leadId) })).find((e) => e) ??
     null
   if (leadError) return fail(leadError)
+  // P3-14: an approved safeguarding lead on a coach event, or whenever a non-admin chooses.
+  if (d.safeguardingLeadId) {
+    const candidate = await safeguardingCandidate(d.safeguardingLeadId)
+    if (!candidate) return fail('Pick someone with an active account.')
+    const sgError = checkSafeguardingLeadChoice({ candidate, coachEvent: isCoachEvent(event), setterIsAdmin: g.viewer.isAdmin })
+    if (sgError) return fail(sgError)
+  }
+  // P3-14: on a coach event, the event lead and team leads come from the coach's own people.
+  const peopleError = await checkCoachPeople(event.coachUserId, [d.eventLeadId, ...included.map((t) => t.leadId)])
+  if (peopleError) return fail(peopleError)
 
   try {
     const { planId } = await createPlanRecords({ ...d, createdById: g.viewer.userId })
@@ -247,6 +277,9 @@ export async function updatePlan(input: unknown): Promise<ActionResult> {
     if (inactive) return fail(inactive)
     const e = checkLead({ isMinor: await isMinorId(d.eventLeadId) }, 'event')
     if (e) return fail(e)
+    // P3-14: on a coach event, from the coach's own people or someone already on the plan.
+    const pe = await checkCoachPeople(plan.event.coachUserId, [d.eventLeadId], Array.from(planPeople(plan)))
+    if (pe) return fail(pe)
   }
   if (d.safeguardingLeadId !== undefined && d.safeguardingLeadId !== plan.safeguardingLeadId) {
     if (d.safeguardingLeadId) {
@@ -254,6 +287,11 @@ export async function updatePlan(input: unknown): Promise<ActionResult> {
       if (inactive) return fail(inactive)
       const e = checkLead({ isMinor: await isMinorId(d.safeguardingLeadId) }, 'safeguarding')
       if (e) return fail(e)
+      // P3-14: approved leads only on a coach event, and whenever a non-admin chooses.
+      const candidate = await safeguardingCandidate(d.safeguardingLeadId)
+      if (!candidate) return fail('Pick someone with an active account.')
+      const sg = checkSafeguardingLeadChoice({ candidate, coachEvent: isCoachEvent(plan.event), setterIsAdmin: g.viewer.isAdmin })
+      if (sg) return fail(sg)
     }
     // Every team with an under-18 must still have a safe channel.
     for (const t of plan.teams) {
@@ -396,6 +434,9 @@ export async function addTeam(input: unknown): Promise<ActionResult<{ teamId: st
   if (inactive) return fail(inactive)
   const e = checkLead({ isMinor: await isMinorId(d.leadId) })
   if (e) return fail(e)
+  // P3-14: on a coach event, the lead comes from the coach's own people or is already on the plan.
+  const pe = await checkCoachPeople(access.plan.event.coachUserId, [d.leadId], Array.from(planPeople(access.plan)))
+  if (pe) return fail(pe)
 
   const sortOrder = access.plan.teams.reduce((n, t) => Math.max(n, t.sortOrder + 1), 0)
   const team = await prisma.planTeam.create({
@@ -453,6 +494,9 @@ export async function updateTeam(input: unknown): Promise<ActionResult> {
     if (inactive) return fail(inactive)
     const e = checkLead({ isMinor: await isMinorId(newLead) })
     if (e) return fail(e)
+    // P3-14: on a coach event, the lead comes from the coach's own people or is already on the plan.
+    const pe = await checkCoachPeople(plan.event.coachUserId, [newLead], Array.from(planPeople(plan)))
+    if (pe) return fail(pe)
     const ids = Array.from(new Set([...team.members.map((m) => m.userId), newLead]))
     const ch = await teamChannelCheck(ids, newLead, plan.safeguardingLeadId)
     if (ch) return fail(ch)
@@ -521,8 +565,17 @@ export async function addTeamMember(input: unknown): Promise<ActionResult> {
   const inactive = await checkActive([d.userId, ...(d.supervisorId ? [d.supervisorId] : [])])
   if (inactive) return fail(inactive)
 
+  // P3-14: on a coach event, members and supervisors come from the coach's own people or are already on the plan.
+  const pe = await checkCoachPeople(plan.event.coachUserId, [d.userId, d.supervisorId], Array.from(planPeople(plan)))
+  if (pe) return fail(pe)
+
   const minors = await minorIdsAmong([d.userId, ...(d.supervisorId ? [d.supervisorId] : [])])
   const personIsMinor = minors.has(d.userId)
+  // P3-14: no under-18 joins until the plan has a safeguarding lead (an approved one on a coach event).
+  if (personIsMinor) {
+    const minorsError = await minorsAllowedOnPlan(plan.id)
+    if (minorsError) return fail(minorsError)
+  }
   const e = checkAddMember({
     teamAdultsOnly: team.adultsOnly,
     personIsMinor,
@@ -1180,8 +1233,8 @@ export async function saveCheckInNotes(input: unknown): Promise<ActionResult> {
 
 const dateSchema = z.object({ planId: id, eventDay: dayKey })
 
-/** Moves the event (keeping its time of day) and every open plan task and milestone with it. */
-export async function changeEventDate(input: unknown): Promise<ActionResult<{ moved: number }>> {
+/** Moves the event (keeping its time of day) and every open plan task, milestone and run-of-show row with it. */
+export async function changeEventDate(input: unknown): Promise<ActionResult<{ moved: number; runOfShow: number }>> {
   const g = await gate()
   if (!g.ok) return g
   const p = parse(dateSchema, input)
@@ -1205,12 +1258,13 @@ export async function changeEventDate(input: unknown): Promise<ActionResult<{ mo
     })
     await audit(g.viewer.userId, 'PLAN_EVENT_DATE', 'EventPlan', plan.id, { from: oldDay, to: d.eventDay })
   }
-  // Also re-runs when the day is unchanged, so items left behind by an earlier failure catch up.
-  const { moved } = await movePlanDates(plan.id, d.eventDay, g.viewer.userId)
+  // Also re-runs when the day is unchanged, so items left behind by an earlier failure catch up. The old day lets
+  // the run of show move by the same number of days (F16; it has no offsets, so it moves only on a real change).
+  const { moved, runOfShow } = await movePlanDates(plan.id, d.eventDay, g.viewer.userId, { fromEventDay: oldDay })
   revalidate()
   revalidatePath('/admin/events')
   revalidatePath('/coach/events')
-  return { ok: true, data: { moved } }
+  return { ok: true, data: { moved, runOfShow } }
 }
 
 // ============================================

@@ -7,6 +7,7 @@ import { kit } from '@/components/ui/kit/styles'
 import { addTeamMember, removeTeamMember } from '@/lib/actions/event-plans'
 import type { PlanAdultDTO, PlanMemberDTO, PlanTeamDTO } from '@/lib/event-plans/types'
 import { cn } from '@/lib/utils'
+import { nb, NoBreak } from '@/components/ui/no-break'
 
 function Avatar({ initials }: { initials: string }) {
   return (
@@ -63,7 +64,7 @@ export function TeamMembers({
             <Avatar initials={m.person.initials} />
             <div className="min-w-0 flex-1">
               <div className="break-words text-sm font-semibold text-gray-900">{m.person.name}</div>
-              <div className="text-[13px] text-gray-600">{m.isLead ? 'Lead' : m.roleLabel}</div>
+              <div className="text-[13px] text-gray-600"><NoBreak>{m.isLead ? 'Lead' : m.roleLabel}</NoBreak></div>
               <MinorDetails m={m} />
             </div>
             {team.canEdit && !m.isLead && (
@@ -189,16 +190,16 @@ function AddMemberForm({ team, assignable, canTakeMinors }: { team: PlanTeamDTO;
         </select>
         {minorsLeftOut && (
           <p className="mt-1 text-sm text-gray-700">
-            {team.adultsOnly
-              ? 'This team is adults only, so under-18s aren\'t listed.'
-              : 'Under-18s aren\'t listed until the plan has a safeguarding lead.'}
+            <NoBreak>{team.adultsOnly
+              ? nb('This team is adults only, so under-18s aren\'t listed.')
+              : nb('Under-18s aren\'t listed until the plan has a safeguarding lead.')}</NoBreak>
           </p>
         )}
       </div>
       {person?.isMinor && (
         <>
           <p className="text-sm text-gray-700">
-            {person.name} is under 18. Name the adult who supervises them on the day, and record the parent consent.
+            {person.plainName} is <NoBreak>under 18</NoBreak>. Name the adult who supervises them on the day, and record the parent consent.
           </p>
           <div>
             <label htmlFor={`${id}-sup`} className="mb-1.5 block text-sm font-semibold text-gray-900">
@@ -234,7 +235,7 @@ function AddMemberForm({ team, assignable, canTakeMinors }: { team: PlanTeamDTO;
       )}
       {error && (
         <p role="alert" className="text-sm font-semibold text-red-700">
-          {error}
+          <NoBreak>{error}</NoBreak>
         </p>
       )}
       <div className="flex flex-wrap gap-3">

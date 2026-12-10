@@ -168,7 +168,9 @@ export function waitingWords(t: PlanTaskDTO): string | null {
 
 /** Who may log a decision: admin, the event lead and team leads. */
 export function canLogDecision(plan: PlanAdultDTO): boolean {
-  return plan.header.canEditPlan || plan.header.viewerRole === 'TEAM_LEAD' || plan.teams.some((t) => t.canEdit)
+  // A team lead always leads a team with canEdit (canEditTeam), so the flags alone decide; that way the
+  // read-only plan an admin gets while viewing as someone (read-only.ts) offers no "Log a decision".
+  return plan.header.canEditPlan || plan.teams.some((t) => t.canEdit)
 }
 
 /** Teams the viewer may add a task to (all of them for admin / event lead, else the teams they lead). */

@@ -99,6 +99,7 @@ const CONFERENCE_TEAMS: TemplateTeam[] = [
     owns: 'Sign-ups, badges, check-in',
     doesntOwn: 'Invitations (Marketing)',
     adultsOnly: false,
+    handlesGuests: true,
     tasks: [
       t('Set up the sign-up form', -150),
       t('Set ticket prices', -145),
@@ -225,6 +226,7 @@ export const PLAN_TEMPLATES: Record<PlanKindValue, PlanTemplate> = {
         owns: 'Agenda, room or video link, invitations, notes',
         doesntOwn: 'Anything outside this meeting',
         adultsOnly: false,
+        handlesGuests: true,
         tasks: [
           t('Agree the goal of the meeting', -21),
           t('Book the room or video link', -14),

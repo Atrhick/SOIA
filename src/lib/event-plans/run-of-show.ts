@@ -10,7 +10,7 @@
  *   added in version N keeps previousStart = NEW_IN_VERSION (it had no start in version N - 1).
  */
 
-import { dueFromOffset } from './dates'
+import { dueFromOffset, fmtClock, fmtPlanClock, offsetFromDue, planZone, zoneLabel, zonedInstant } from './dates'
 import type { PlanViewerRole } from './types'
 
 export const LOCK_OFFSET_DAYS = -2
@@ -122,12 +122,18 @@ function savedStartOf(previousStart: string | null): string | null {
  * "Was 09:30 in version 2", or null when the start didn't move, or the row didn't exist in the previous
  * version (added in this one).
  */
-export function changedNote(row: MarkRow, version: number, versionOpenedAt?: Date | string | null): string | null {
+export function changedNote(
+  row: MarkRow,
+  version: number,
+  versionOpenedAt?: Date | string | null,
+  /** How to show the earlier start (A14: "9:30 am CT", rosTime); default as stored. */
+  fmtTime: (hhmm: string) => string = (t) => t
+): string | null {
   if (version <= 1 || row.changedInVersion !== version) return null
   if (isNewInVersion(row, version, versionOpenedAt)) return null
   const prev = savedStartOf(row.previousStart)
   if (!prev) return null
-  return `Was ${prev} in version ${version - 1}`
+  return `Was ${fmtTime(prev)} in version ${version - 1}`
 }
 
 /**
@@ -195,7 +201,39 @@ export function sortRows<T extends Sortable>(rows: T[]): T[] {
   return [...rows].sort(compareRows)
 }
 
-/** "07:00–17:30" for the rows on one day (latest end), or null with no rows. */
+/**
+ * A14 (QA round 4): run-of-show times read like the rest of the app ("6 pm CT"; fmtClock keeps minutes that
+ * aren't :00). The zone label is the one in force at that time on that day (daylight saving).
+ * rosTime("08:30", "America/Chicago", "2027-03-01") -> "8:30 am CT".
+ */
+export function rosTime(hhmm: string, zone: string, dayKey: string): string {
+  return fmtPlanClock(hhmm, planZone({ timeZone: zone }), dayKey)
+}
+
+/**
+ * "8 am – 2 pm CT": a start and end with the zone shown once (taken at the start). An end at midnight or later
+ * reads as the clock time ("11 pm – 12:30 am CT").
+ */
+export function rosTimeRange(start: string, end: string, zone: string, dayKey: string): string {
+  const tz = planZone({ timeZone: zone })
+  // "8 – 8:30 am CT": when both ends share am/pm, say it once (QA B14). Non-breaking spaces keep "8:30 am CT" together.
+  const a = fmtClock(start)
+  const b = fmtClock(end)
+  const sameHalf = /(am|pm)$/.test(a) && a.slice(-2) === b.slice(-2)
+  const from = sameHalf ? a.slice(0, -3) : a
+  return `${from} – ${b} ${zoneLabel(tz, zonedInstant(dayKey, start, tz))}`.replace(/ (am|pm)/g, '\u00a0$1').replace(/ ([A-Z]{2,5})$/, '\u00a0$1')
+}
+
+/** "8 am – 2 pm CT" for the rows on one day (earliest start to latest end), or null with no rows. */
+export function dayRangeLabel(rows: { day: string; startTime: string; minutes: number }[], day: string, zone: string): string | null {
+  const own = rows.filter((r) => r.day === day)
+  if (!own.length) return null
+  const start = Math.min(...own.map((r) => toMinutes(r.startTime)))
+  const end = Math.max(...own.map((r) => toMinutes(r.startTime) + r.minutes))
+  return rosTimeRange(fromMinutes(start), fromMinutes(end), zone, day)
+}
+
+/** "07:00–17:30" for the rows on one day (latest end), or null with no rows. Raw 24-hour; screens use dayRangeLabel. */
 export function dayRange(rows: { day: string; startTime: string; minutes: number }[], day: string): string | null {
   const own = rows.filter((r) => r.day === day)
   if (!own.length) return null
@@ -396,4 +434,62 @@ export function canPrintRowsFor(input: { role: PlanViewerRole; viewerId: string;
   if (input.role === 'MINOR') return false
   if (input.targetId === input.viewerId) return true
   return input.role === 'ADMIN' || input.role === 'EVENT_LEAD' || input.role === 'TEAM_LEAD' || input.leadsATeam
+}
+
+/**
+ * F16 (QA round 3): moving the event moves the run of show with it. Every row moves by the same number of whole
+ * calendar days as the event (from `fromEventDay` to `toEventDay`), so a row on "the day before" stays on the day
+ * before. The start time is a wall-clock time in the plan's zone and is kept as it is: 07:00 stays 07:00 in the
+ * plan's zone on the new day, across a daylight-saving change too (day keys are calendar days, not 24-hour steps).
+ * Returns only rows whose day changes; nothing when the event day is unchanged or a day is not a valid key.
+ */
+export function rosDayMoves<T extends { id: string; day: string }>(
+  rows: readonly T[],
+  fromEventDay: string,
+  toEventDay: string
+): (T & { newDay: string })[] {
+  const key = /^\d{4}-\d{2}-\d{2}$/
+  if (!key.test(fromEventDay) || !key.test(toEventDay)) return []
+  const shift = offsetFromDue(fromEventDay, toEventDay)
+  if (!shift || !Number.isFinite(shift)) return []
+  return rows.filter((r) => key.test(r.day)).map((r) => ({ ...r, newDay: dueFromOffset(r.day, shift) }))
+}
+
+/**
+ * A5 (QA round 4): the run-of-show line of the "what moved" notice, "Run of show: 3 rows moved to Mon 15 Mar,
+ * times unchanged." Rows that land on several days list them ("to Sun 14 Mar and Mon 15 Mar"; more than three
+ * days read as a range). Null when no row moved. `fmtDay` turns a day key into words (formatDueDay).
+ */
+export function rosMovedLine(newDays: readonly string[], fmtDay: (key: string) => string): string | null {
+  if (!newDays.length) return null
+  const days = Array.from(new Set(newDays)).sort()
+  const words = days.map(fmtDay)
+  const where =
+    words.length === 1
+      ? words[0]
+      : words.length <= 3
+        ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
+        : `${words[0]} to ${words[words.length - 1]}`
+  return `Run of show: ${newDays.length} ${newDays.length === 1 ? 'row' : 'rows'} moved to ${where}, times unchanged.`
+}
+
+/**
+ * A5: the body of one owner's "what moved" notice. The run-of-show line comes first and stands on its own, so it is
+ * never folded into "and 11 more" (and survives a two-line preview); then up to five tasks/milestones by new date.
+ */
+export function dateMovedMessage(
+  input: { items: readonly { title: string; newDue: string }[]; rosNewDays: readonly string[] },
+  fmtDay: (key: string) => string,
+  shownMax = 5
+): string {
+  const lines: string[] = []
+  const ros = rosMovedLine(input.rosNewDays, fmtDay)
+  if (ros) lines.push(ros)
+  if (input.items.length) {
+    const sorted = [...input.items].sort((a, b) => a.newDue.localeCompare(b.newDue))
+    const shown = sorted.slice(0, shownMax).map((i) => `${i.title} (now ${fmtDay(i.newDue)})`).join('; ')
+    const more = sorted.length > shownMax ? `; and ${sorted.length - shownMax} more` : ''
+    lines.push(`Your dates moved with it: ${shown}${more}.`)
+  }
+  return lines.join('\n')
 }

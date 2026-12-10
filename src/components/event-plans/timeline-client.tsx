@@ -8,6 +8,7 @@ import type { PlanAdultDTO, PlanMilestoneDTO, PlanTaskDTO } from '@/lib/event-pl
 import { cn } from '@/lib/utils'
 import { daysAwayText, formatDay, formatShortDay, todayKeyFrom } from './task-row'
 import { AddMilestoneForm, ChangeEventDate, MilestoneDoneButton } from './timeline-forms'
+import { NoBreak } from '@/components/ui/no-break'
 
 function taskOffset(t: PlanTaskDTO, eventDay: string): number | null {
   if (t.dueOffsetDays !== null) return t.dueOffsetDays
@@ -80,7 +81,7 @@ function MilestoneCard({ m, todayKey, eventDay, canEdit }: { m: PlanMilestoneDTO
       </div>
       <div className="mt-0.5">
         {m.done ? (
-          <span className={cn('inline-flex rounded-full px-2 py-0.5 font-semibold', DONE_META.className)}>{DONE_META.word}</span>
+          <span className={cn('inline-flex rounded-full px-2 py-0.5 font-semibold', DONE_META.className)}><NoBreak>{DONE_META.word}</NoBreak></span>
         ) : m.overdue ? (
           <span className="font-semibold text-[#B91C1C]">{plural(overdueDays, 'day', 'days')} overdue</span>
         ) : (
@@ -138,9 +139,9 @@ export function TimelineClient({ plan }: { plan: PlanAdultDTO }) {
               <div className="text-[13px] text-gray-700">Next milestone</div>
               {nextMs ? (
                 <>
-                  <div className="mt-0.5 font-semibold text-gray-900">{nextMs.name}</div>
+                  <div className="mt-0.5 font-semibold text-gray-900"><NoBreak>{nextMs.name}</NoBreak></div>
                   <div className="text-[13px] text-gray-700">
-                    {milestoneOwner(nextMs)} · {formatDay(nextMs.dueDay)} · {nextMs.dueDay ? daysAwayText(nextMs.dueDay, todayKey) : ''}
+                    <NoBreak>{milestoneOwner(nextMs)}</NoBreak> · <NoBreak>{formatDay(nextMs.dueDay)}</NoBreak> · <NoBreak>{nextMs.dueDay ? daysAwayText(nextMs.dueDay, todayKey) : ''}</NoBreak>
                   </div>
                 </>
               ) : (
@@ -174,7 +175,7 @@ export function TimelineClient({ plan }: { plan: PlanAdultDTO }) {
             </h2>
             <p className="text-sm text-gray-700">
               {teamName ? `${teamName} · ` : ''}
-              {plural(milestones.length, 'milestone', 'milestones')} by phase · {plural(tasks.length, 'task', 'tasks')}, {doneTasks} done
+              {plural(milestones.length, 'milestone', 'milestones')} by phase · {plural(tasks.length, 'task', 'tasks')}, <NoBreak>{doneTasks}</NoBreak> done
             </p>
           </div>
           <p className="flex flex-wrap gap-3 text-[13px] font-semibold">
@@ -203,10 +204,10 @@ export function TimelineClient({ plan }: { plan: PlanAdultDTO }) {
             return (
               <li key={phase.key} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 md:flex-row">
                 <div className="min-w-0 md:w-[210px] md:flex-none">
-                  <h3 className={cn('text-[15px] font-semibold', isEventDay ? 'text-[#0C4A6E]' : 'text-gray-900')}>{phase.key === 'after' ? 'After the event' : phase.label}</h3>
+                  <h3 className={cn('text-[15px] font-semibold', isEventDay ? 'text-[#0C4A6E]' : 'text-gray-900')}><NoBreak>{phase.key === 'after' ? 'After the event' : phase.label}</NoBreak></h3>
                   <div className="text-[13px] text-gray-700">
                     {phaseRange(phase.key, phase.from, phase.to, eventDay)} · {plural(pTasks.length, 'task', 'tasks')}
-                    {pDone > 0 ? `, ${pDone} done` : ''}
+                    <NoBreak>{pDone > 0 ? `, ${pDone} done` : ''}</NoBreak>
                   </div>
                   {pOverdue > 0 && (
                     <div className="text-[13px] font-semibold text-[#B91C1C]">

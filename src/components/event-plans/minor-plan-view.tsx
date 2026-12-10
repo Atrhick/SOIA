@@ -15,6 +15,8 @@ import { setPlanTaskStatus } from '@/lib/actions/event-plans'
 import type { PlanMinorDTO, TaskGroupValue } from '@/lib/event-plans/types'
 import { daysToGo as daysBetween, dueFromOffset, dueInWords, planZone } from '@/lib/event-plans/dates'
 import { PlanTaskComments } from './teams-task-comments'
+import { AlertBanner } from '@/components/ui/alert-banner'
+import { NoBreak } from '@/components/ui/no-break'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -52,7 +54,7 @@ function dueWhen(dueKey: string, todayKey: string, done: boolean): string {
   return dueInWords(n)
 }
 
-function TaskCard({ task, eventDay, todayKey, zone }: { task: MinorTask; eventDay: string; todayKey: string; zone: string }) {
+function TaskCard({ task, eventDay, todayKey, zone, readOnly }: { task: MinorTask; eventDay: string; todayKey: string; zone: string; readOnly: boolean }) {
   const router = useRouter()
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [group, setGroup] = useState<TaskGroupValue>(task.group)
@@ -60,7 +62,7 @@ function TaskCard({ task, eventDay, todayKey, zone }: { task: MinorTask; eventDa
   const [pending, startTransition] = useTransition()
 
   const change = (next: TaskGroupValue) => {
-    if (next === group || pending) return
+    if (next === group || pending || readOnly) return
     const before = group
     setGroup(next)
     setError(null)
@@ -81,14 +83,14 @@ function TaskCard({ task, eventDay, todayKey, zone }: { task: MinorTask; eventDa
 
   return (
     <li className="rounded-xl border border-gray-200 bg-white p-3">
-      <h3 className="break-words text-[15px] font-semibold leading-5 text-gray-900">{task.title}</h3>
+      <h3 className="break-words text-[15px] font-semibold leading-5 text-gray-900"><NoBreak>{task.title}</NoBreak></h3>
       {due && (
         <p className={`mt-1 text-[13px] leading-[18px] ${late ? 'font-semibold text-[#B91C1C]' : 'text-gray-600'}`}>
           {late && <span aria-hidden="true">▲ </span>}
           {due}
         </p>
       )}
-      {task.note && <p className="mt-1.5 break-words text-[13px] leading-[18px] text-gray-600">{task.note}</p>}
+      {task.note && <p className="mt-1.5 break-words text-[13px] leading-[18px] text-gray-600"><NoBreak>{task.note}</NoBreak></p>}
 
       {/* The status shows once: the pressed choice carries its colour, shape and word. */}
       <div role="group" aria-label={`Status of ${task.title}`} className="mt-2.5 grid grid-cols-3 gap-2">
@@ -99,7 +101,7 @@ function TaskCard({ task, eventDay, todayKey, zone }: { task: MinorTask; eventDa
               key={g}
               type="button"
               aria-pressed={active}
-              disabled={pending}
+              disabled={pending || readOnly}
               onClick={() => change(g)}
               className={`min-h-[44px] rounded-lg px-1 text-sm transition-colors disabled:opacity-60 ${
                 active
@@ -108,14 +110,14 @@ function TaskCard({ task, eventDay, todayKey, zone }: { task: MinorTask; eventDa
               }`}
             >
               <span aria-hidden="true">{GROUP_META[g].shape} </span>
-              {GROUP_META[g].word}
+              <NoBreak>{GROUP_META[g].word}</NoBreak>
             </button>
           )
         })}
       </div>
       {error && (
         <p role="alert" className="mt-2 rounded-md bg-red-50 px-2 py-1.5 text-[13px] text-red-700">
-          {error}{' '}
+          <NoBreak>{error}</NoBreak>{' '}
           <Link href={`/ambassador/tasks?task=${encodeURIComponent(task.id)}`} className="font-semibold underline">
             Open in My tasks
           </Link>
@@ -123,7 +125,7 @@ function TaskCard({ task, eventDay, todayKey, zone }: { task: MinorTask; eventDa
       )}
       <details className="mt-2" onToggle={(e) => setCommentsOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-primary-700">
-          Comments<span className="sr-only"> on {task.title}</span>
+          Comments<span className="sr-only"> on <NoBreak>{task.title}</NoBreak></span>
         </summary>
         {commentsOpen && (
           <PlanTaskComments
@@ -138,7 +140,8 @@ function TaskCard({ task, eventDay, todayKey, zone }: { task: MinorTask; eventDa
   )
 }
 
-export function MinorPlanView({ plan, viewerFirstName }: { plan: PlanMinorDTO; viewerFirstName?: string }) {
+/** `readOnly`: an admin viewing as this ambassador sees the page with the status buttons turned off. */
+export function MinorPlanView({ plan, viewerFirstName, readOnly = false }: { plan: PlanMinorDTO; viewerFirstName?: string; readOnly?: boolean }) {
   const total = plan.tasks.length
   const done = plan.tasks.filter((t) => t.group === 'DONE').length
   const firstName = viewerFirstName?.trim()
@@ -152,19 +155,27 @@ export function MinorPlanView({ plan, viewerFirstName }: { plan: PlanMinorDTO; v
     <div className="mx-auto w-full max-w-md min-w-0 space-y-4">
       <header className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3">
         <div className="min-w-0">
-          <p className="truncate text-[13px] leading-[18px] text-gray-600">My tasks · {plan.teamName}</p>
+          <p className="truncate text-[13px] leading-[18px] text-gray-600">My tasks · <NoBreak>{plan.teamName}</NoBreak></p>
           <h1 className="mt-1 break-words text-xl font-semibold leading-[26px] text-gray-900">
-            {plan.eventName}
-            {plan.daysToGo >= 0 && <span className="sr-only"> · {plan.daysToGo} {daysWord}</span>}
+            <NoBreak>{plan.eventName}</NoBreak>
+            {plan.daysToGo >= 0 && <span className="sr-only"> · <NoBreak>{plan.daysToGo}</NoBreak> {daysWord}</span>}
           </h1>
         </div>
         {plan.daysToGo >= 0 && (
           <div aria-hidden="true" className="flex-none rounded-[10px] bg-sky-900 px-2.5 py-2 text-center text-white">
-            <div className="text-[22px] font-bold leading-[22px]">{plan.daysToGo}</div>
+            <div className="text-[22px] font-bold leading-[22px]"><NoBreak>{plan.daysToGo}</NoBreak></div>
             <div className="mt-0.5 text-[11px] leading-[14px] text-sky-100">{daysWord}</div>
           </div>
         )}
       </header>
+
+      {readOnly && (
+        <AlertBanner
+          variant="warning"
+          title="Viewing as this user"
+          message="You can see their plan, but changing it is turned off while viewing as someone else."
+        />
+      )}
 
       <section aria-labelledby="minor-tasks-h">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -173,7 +184,7 @@ export function MinorPlanView({ plan, viewerFirstName }: { plan: PlanMinorDTO; v
             {total} {total === 1 ? 'task' : 'tasks'}
           </h2>
           <span className="text-[13px] leading-[18px] text-gray-600">
-            {done} of {total} done
+            <NoBreak>{done}</NoBreak> of {total} done
           </span>
         </div>
         {total === 0 ? (
@@ -183,7 +194,7 @@ export function MinorPlanView({ plan, viewerFirstName }: { plan: PlanMinorDTO; v
         ) : (
           <ul className="mt-2.5 flex flex-col gap-2">
             {plan.tasks.map((t) => (
-              <TaskCard key={t.id} task={t} eventDay={plan.eventDay} todayKey={todayKey} zone={zone} />
+              <TaskCard key={t.id} task={t} eventDay={plan.eventDay} todayKey={todayKey} zone={zone} readOnly={readOnly} />
             ))}
           </ul>
         )}
@@ -198,11 +209,11 @@ export function MinorPlanView({ plan, viewerFirstName }: { plan: PlanMinorDTO; v
             aria-hidden="true"
             className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-sky-50 text-[13px] font-semibold text-sky-900"
           >
-            {plan.teamLead.initials}
+            <NoBreak>{plan.teamLead.initials}</NoBreak>
           </span>
           <div className="min-w-0">
-            <div className="break-words text-[15px] font-semibold leading-5 text-gray-900">{plan.teamLead.name}</div>
-            <div className="truncate text-[13px] leading-[18px] text-gray-600">{plan.teamName}</div>
+            <div className="break-words text-[15px] font-semibold leading-5 text-gray-900"><NoBreak>{plan.teamLead.name}</NoBreak></div>
+            <div className="truncate text-[13px] leading-[18px] text-gray-600"><NoBreak>{plan.teamName}</NoBreak></div>
           </div>
         </div>
         {plan.channelHref ? (
@@ -219,7 +230,7 @@ export function MinorPlanView({ plan, viewerFirstName }: { plan: PlanMinorDTO; v
           </p>
         )}
         <p className="mt-2 text-xs leading-4 text-gray-600">
-          Your team talks in the team channel, with at least two adults in it. Adults don&apos;t message you one-to-one.
+          Your team talks in the team channel, with at least two adults in it. Adults don&apos;t message you <NoBreak>one-to-one</NoBreak>.
         </p>
       </section>
 
@@ -233,20 +244,20 @@ export function MinorPlanView({ plan, viewerFirstName }: { plan: PlanMinorDTO; v
           </h2>
           {plan.supervisor && (
             <div className="mt-0.5 break-words text-[15px] font-semibold leading-5">
-              Your supervisor is {plan.supervisor.name}
+              Your supervisor is <NoBreak>{plan.supervisor.name}</NoBreak>
             </div>
           )}
           <div className="mt-0.5 break-words text-[13px] leading-[18px]">
-            {dayLabel(plan.eventDay)}
-            {plan.dayRole ? ` · ${plan.dayRole}` : ''}
+            <NoBreak>{dayLabel(plan.eventDay)}</NoBreak>
+            <NoBreak>{plan.dayRole ? ` · ${plan.dayRole}` : ''}</NoBreak>
           </div>
           {daySchedule.length > 0 && (
             <ul className="mt-1.5 space-y-0.5">
               {daySchedule.map((r, i) => (
                 <li key={`${r.day}-${r.time}-${i}`} className="break-words text-[13px] leading-[18px]">
                   {r.day !== plan.eventDay && <>{dayLabel(r.day)} · </>}
-                  <span className="font-semibold">{r.time}</span> · {r.title}
-                  {r.place ? `, ${r.place}` : ''}
+                  <span className="font-semibold">{r.time}</span> · <NoBreak>{r.title}</NoBreak>
+                  <NoBreak>{r.place ? `, ${r.place}` : ''}</NoBreak>
                 </li>
               ))}
             </ul>

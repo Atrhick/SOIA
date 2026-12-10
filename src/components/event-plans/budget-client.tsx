@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { StatusPill } from './status-pill'
 import { ApproverForm, DecideDialog, LineDialog, type LineDialogState } from './budget-forms'
 import { daysBetween, firstName, fmtDay, fmtIsoDay, plural } from './overview-format'
+import { nb, NoBreak } from '@/components/ui/no-break'
 
 export type BudgetSummary = {
   today: string
@@ -22,6 +23,17 @@ export type BudgetSummary = {
   teams: { id: string; name: string }[]
   /** Places at the event, when known. */
   capacity: number | null
+  /** Phase 3 (GUESTS, from guestCounts): REGISTERED guests, of them under 18, and the public price note. */
+  registered?: number | null
+  minorsRegistered?: number | null
+  priceNote?: string | null
+}
+
+/** An income line for under-18 places ("Under-18 places", "Youth tickets"): it gets "○ 29 registered". */
+const MINOR_PLACES_RE = /under[-\u2011 ]18|youth/i
+
+function minorPlacesNote(name: string, minors: number | null | undefined): string {
+  return minors !== null && minors !== undefined && MINOR_PLACES_RE.test(name) ? ` · ○ ${minors} registered` : ''
 }
 
 /** A line action; `el` is the button pressed, so closing the dialog it opens (Esc too) puts focus back there. */
@@ -44,7 +56,7 @@ function Bar({ pctValue, color }: { pctValue: number; color: string }) {
 function Card({ title, value, children, valueClass }: { title: string; value: string; children?: React.ReactNode; valueClass?: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-gray-200 bg-white p-4">
-      <div className="text-[13px] text-gray-600">{title}</div>
+      <div className="text-[13px] text-gray-600"><NoBreak>{title}</NoBreak></div>
       <div className={cn('mt-1 text-[26px] font-bold tabular-nums text-gray-900', valueClass)}>{value}</div>
       {children}
     </div>
@@ -122,7 +134,7 @@ function SignOff({ b, s }: { b: BudgetDTO; s: BudgetSummary }) {
           </div>
         )}
         <h2 id="budget-ms-h" className="text-base font-semibold text-gray-900">
-          {s.milestone ? `${s.milestone.name}${s.milestone.dueDay ? ` · ${fmtDay(s.milestone.dueDay)}` : ''}` : 'Budget sign-off'}
+          {s.milestone ? `${s.milestone.name}${s.milestone.dueDay ? ` · ${fmtDay(s.milestone.dueDay)}` : ''}` : nb('Budget sign-off')}
         </h2>
         {s.team && (
           <div className="flex flex-wrap items-center gap-2">
@@ -131,25 +143,25 @@ function SignOff({ b, s }: { b: BudgetDTO; s: BudgetSummary }) {
             <span className="text-[13px] text-gray-600">Lead: {s.team.lead}</span>
           </div>
         )}
-        {s.team?.statusNote && <p className="text-[13px] text-gray-700">{s.team.statusNote}</p>}
+        {s.team?.statusNote && <p className="text-[13px] text-gray-700"><NoBreak>{s.team.statusNote}</NoBreak></p>}
       </div>
       {(s.overdueTasks.length > 0 || pending.length > 0 || b.totals.balanceCents < 0 || s.upcomingTasks.length > 0) && (
         <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1.5">
-          <div className="text-[13px] font-semibold text-gray-900">Before sign-off</div>
+          <div className="text-[13px] font-semibold text-gray-900">Before <NoBreak>sign-off</NoBreak></div>
           <ul className="flex flex-col gap-1.5">
             {s.overdueTasks.map((t) => (
               <li key={t.title}>
                 <span className="font-semibold text-[#B91C1C]">
                   <span aria-hidden="true">▲</span> Overdue
                 </span>{' '}
-                · {t.title}
+                · <NoBreak>{t.title}</NoBreak>
                 {t.dueDay ? ` (was due ${fmtDay(t.dueDay)})` : ''}
               </li>
             ))}
             {b.totals.balanceCents < 0 && (
               <li>
                 <span className="font-semibold text-[#B45309]">
-                  <span aria-hidden="true">◆</span> Blocks sign-off
+                  <span aria-hidden="true">◆</span> Blocks <NoBreak>sign-off</NoBreak>
                 </span>{' '}
                 · Close or accept the {formatMoney(-b.totals.balanceCents)} gap
               </li>
@@ -157,7 +169,7 @@ function SignOff({ b, s }: { b: BudgetDTO; s: BudgetSummary }) {
             {pending.map((l) => (
               <li key={l.id}>
                 <span className="font-semibold text-[#B45309]">
-                  <span aria-hidden="true">◆</span> Blocks sign-off
+                  <span aria-hidden="true">◆</span> Blocks <NoBreak>sign-off</NoBreak>
                 </span>{' '}
                 · Approve or cut the {formatMoney(l.pending!.overByCents)} extra on {l.name}
               </li>
@@ -167,7 +179,7 @@ function SignOff({ b, s }: { b: BudgetDTO; s: BudgetSummary }) {
                 <span className="font-semibold text-gray-700">
                   <span aria-hidden="true">○</span> To do
                 </span>{' '}
-                · {t.title}
+                · <NoBreak>{t.title}</NoBreak>
                 {t.dueDay ? ` (due ${fmtDay(t.dueDay)})` : ''}
               </li>
             ))}
@@ -199,7 +211,7 @@ function CostStatus({ l, b, today, onDecide }: { l: BudgetLineDTO; b: BudgetDTO;
         <span aria-hidden="true">{meta.shape}</span>
         {costStatusWords(l.status, l.overByCents)}
       </span>
-      {notes.length > 0 && <div className="text-[13px] text-gray-600">{withWeekdays(notes.join(' · '), today)}</div>}
+      {notes.length > 0 && <div className="text-[13px] text-gray-600"><NoBreak>{withWeekdays(notes.join(' · '), today)}</NoBreak></div>}
       {l.pending?.canDecide && (
         <button type="button" onClick={(e) => onDecide(l, e.currentTarget)} className={cn(kit.quiet, 'min-w-[44px] justify-center text-sm')}>
           Approve or decline
@@ -282,9 +294,9 @@ function CostLines({ b, today, onAdd, onEdit, onDecide }: { b: BudgetDTO; today:
       <Legend />
       {b.costs.length === 0 ? (
         <p className="px-4 pb-4 text-sm text-gray-700">
-          {b.fullView
+          <NoBreak>{b.fullView
             ? `No budget lines yet.${b.addTeams.length > 0 ? ' Add the first one.' : ''}`
-            : `Your team has no budget lines yet. The whole plan: ${formatMoney(t.plannedCents)} planned, ${formatMoney(t.committedCents)} committed, ${formatMoney(t.spentCents)} spent.`}
+            : `Your team has no budget lines yet. The whole plan: ${formatMoney(t.plannedCents)} planned, ${formatMoney(t.committedCents)} committed, ${formatMoney(t.spentCents)} spent.`}</NoBreak>
         </p>
       ) : (
         <>
@@ -327,7 +339,7 @@ function CostLines({ b, today, onAdd, onEdit, onDecide }: { b: BudgetDTO; today:
                 ))}
                 <tr>
                   <th scope="row" className={cn(tdTotal, 'text-left font-semibold text-gray-900')}>
-                    {b.fullView ? 'Total' : 'Total, all lines'}
+                    <NoBreak>{b.fullView ? 'Total' : 'Total, all lines'}</NoBreak>
                   </th>
                   <td className={cn(tdTotal, 'font-semibold', num)}>{formatMoney(t.plannedCents)}</td>
                   <td className={cn(tdTotal, 'font-semibold', num)}>{formatMoney(t.committedCents)}</td>
@@ -369,7 +381,7 @@ function CostLines({ b, today, onAdd, onEdit, onDecide }: { b: BudgetDTO; today:
               </li>
             ))}
             <li className="border-t border-gray-200 bg-gray-50 px-4 py-3 text-sm">
-              <div className="font-semibold text-gray-900">{b.fullView ? 'Total' : 'Total, all lines'}</div>
+              <div className="font-semibold text-gray-900"><NoBreak>{b.fullView ? 'Total' : 'Total, all lines'}</NoBreak></div>
               <div className="mt-1 tabular-nums text-gray-900">
                 Planned {formatMoney(t.plannedCents)} · Committed {formatMoney(t.committedCents)} · Spent {formatMoney(t.spentCents)}
               </div>
@@ -429,14 +441,14 @@ function IncomeStatusPill({ l, today }: { l: BudgetLineDTO; today: string }) {
     <div className="flex min-w-0 flex-col items-start gap-1.5">
       <span className={cn(pill, meta.className)}>
         <span aria-hidden="true">{meta.shape}</span>
-        {meta.word}
+        <NoBreak>{meta.word}</NoBreak>
       </span>
-      {l.note && <div className="text-[13px] text-gray-600">{withWeekdays(l.note, today)}</div>}
+      {l.note && <div className="text-[13px] text-gray-600"><NoBreak>{withWeekdays(l.note, today)}</NoBreak></div>}
     </div>
   )
 }
 
-function IncomeLines({ b, today, onAdd, onEdit }: { b: BudgetDTO; today: string; onAdd: (el: HTMLElement) => void; onEdit: OnLine }) {
+function IncomeLines({ b, today, onAdd, onEdit, guests }: { b: BudgetDTO; today: string; onAdd: (el: HTMLElement) => void; onEdit: OnLine; guests?: { minors: number | null; priceNote: string | null } }) {
   const t = b.totals
   const sp = b.incomeSplit
   const split = sp
@@ -449,6 +461,7 @@ function IncomeLines({ b, today, onAdd, onEdit }: { b: BudgetDTO; today: string;
         <h2 id="budget-income-h" className="text-base font-semibold text-gray-900">
           Income
         </h2>
+        {guests?.priceNote && <p className="w-full text-[13px] text-gray-700 order-last"><NoBreak>{guests.priceNote}</NoBreak></p>}
         {b.addTeams.length > 0 && (
           <button type="button" onClick={(e) => onAdd(e.currentTarget)} className={cn(kit.secondary, 'h-11 rounded-lg text-sm')}>
             Add income
@@ -483,6 +496,7 @@ function IncomeLines({ b, today, onAdd, onEdit }: { b: BudgetDTO; today: string;
                       <span className="block text-[13px] text-gray-600">
                         {typeText(l)}
                         {l.owner ? ` · Owner: ${l.owner.name}` : ''}
+                        {minorPlacesNote(l.name, guests?.minors)}
                       </span>
                     </th>
                     <td className={cn(td, num)}>{formatMoney(l.plannedCents)}</td>
@@ -519,6 +533,7 @@ function IncomeLines({ b, today, onAdd, onEdit }: { b: BudgetDTO; today: string;
                     <div className="text-[13px] text-gray-600">
                       {typeText(l)}
                       {l.owner ? ` · Owner: ${l.owner.name}` : ''}
+                      {minorPlacesNote(l.name, guests?.minors)}
                     </div>
                   </div>
                   <EditButton l={l} onEdit={onEdit} />
@@ -563,13 +578,18 @@ export function BudgetClient({ budget: b, summary: s }: { budget: BudgetDTO; sum
     opener.current = el
     then()
   }
-  const summaryLine = [b.eventLength, s.capacity ? `${s.capacity} places` : null, 'committed includes spent'].filter(Boolean).join(' · ')
+  const summaryLine = [
+    b.eventLength,
+    s.capacity ? `${s.capacity} places` : null,
+    s.registered !== null && s.registered !== undefined ? (s.capacity ? `${s.registered} of ${s.capacity} registered` : `${s.registered} registered`) : null,
+    'committed includes spent',
+  ].filter(Boolean).join(' · ')
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold text-gray-900">Money at a glance</h2>
-        <span className="text-[13px] text-gray-600">{summaryLine}</span>
+        <span className="text-[13px] text-gray-600"><NoBreak>{summaryLine}</NoBreak></span>
       </div>
       {!b.fullView && (
         <p className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-700">
@@ -589,6 +609,7 @@ export function BudgetClient({ budget: b, summary: s }: { budget: BudgetDTO; sum
         <IncomeLines
           b={b}
           today={s.today}
+          guests={{ minors: s.minorsRegistered ?? null, priceNote: s.priceNote ?? null }}
           onAdd={(el) => openWith(el, () => setLineDialog({ mode: 'add', kind: 'INCOME' }))}
           onEdit={(l, el) => openWith(el, () => setLineDialog({ mode: 'edit', line: l }))}
         />

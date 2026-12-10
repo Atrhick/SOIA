@@ -244,3 +244,58 @@ export function fmtPlanClock(time: string, zone: string, dayKey?: string): strin
   const tz = validZone(zone) ? zone : PLAN_DEFAULT_ZONE
   return `${fmtClock(time)} ${zoneLabel(tz, dayKey ? zonedInstant(dayKey, time, tz) : new Date())}`
 }
+
+// ---------------------------------------------------------------------------
+// Event start/end storage. Event.startDate/endDate hold the wall-clock time in the EVENT'S zone (the plan's
+// timeZone, else PLAN_DEFAULT_ZONE) in the Date's UTC fields: "8:00 am PT on 24 Apr" is stored as
+// 2027-04-24T08:00:00.000Z. Every reader (eventDayKey, eventWhen, the lists, the plan date moves, the desk purge)
+// reads the UTC fields, so the server's own zone never matters. The forms MUST go through these helpers: never
+// `new Date('2027-04-24T08:00')` (that uses the server's zone) and never Date#getHours/getDate.
+// The real moment, when one is needed (reminders, "has it started?"), is eventInstant(stored, zone).
+// ---------------------------------------------------------------------------
+
+const EVENT_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?$/
+
+/** A datetime-local value ("2027-04-24T08:00") -> the stored Date (UTC fields = the typed wall clock). Null if not valid. */
+export function eventInputToStored(value: string | null | undefined): Date | null {
+  const m = EVENT_INPUT.exec((value ?? '').trim())
+  if (!m) return null
+  const [y, mo, d, h, mi] = m.slice(1, 6).map(Number)
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return null
+  const ms = Date.UTC(y, mo - 1, d, h, mi)
+  const back = new Date(ms)
+  // Reject days that roll over (31 Feb).
+  if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d) return null
+  return back
+}
+
+/** The stored Date (or its ISO string) -> the datetime-local value to pre-fill the form with ("2027-04-24T08:00"). */
+export function eventStoredToInput(stored: Date | string): string {
+  const iso = typeof stored === 'string' ? stored : stored.toISOString()
+  return iso.slice(0, 16)
+}
+
+/** The event's zone: its plan's zone when it has a plan, else the app default (America/Chicago). */
+export function eventZone(plan?: { timeZone: string | null } | null): string {
+  return plan ? planZone(plan) : PLAN_DEFAULT_ZONE
+}
+
+/** The real moment a stored event time happens, in `zone`. */
+export function eventInstant(stored: Date | string, zone: string): Date {
+  const iso = typeof stored === 'string' ? stored : stored.toISOString()
+  return zonedInstant(iso.slice(0, 10), iso.slice(11, 16), zone)
+}
+
+/** A stored event time as "8 am PT" (zone label as on that day). */
+export function eventClockText(stored: Date | string, zone: string): string {
+  const iso = typeof stored === 'string' ? stored : stored.toISOString()
+  return fmtPlanClock(iso.slice(11, 16), zone, iso.slice(0, 10))
+}
+
+/** Now as a wall clock in `zone`, "yyyy-mm-ddTHH:mm", to compare with eventStoredToInput(...) ("Past" / "Upcoming"). */
+export function eventNowKey(zone: string, now: Date = new Date()): string {
+  const tz = validZone(zone) ? zone : PLAN_DEFAULT_ZONE
+  const p = zonedParts(now, tz)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${p.y}-${pad(p.mo)}-${pad(p.d)}T${pad(p.h)}:${pad(p.mi)}`
+}

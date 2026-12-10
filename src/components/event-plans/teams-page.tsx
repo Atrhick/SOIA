@@ -26,7 +26,7 @@ export async function TeamsPage({
   if (plan.kind === 'minor') return null // guardPlanPage already redirected; keeps TypeScript narrow
   const teamParam = Array.isArray(team) ? team[0] : team
   return (
-    <PlanShell header={plan.header} current="teams" addTask={addTaskProps(plan)}>
+    <PlanShell header={plan.header} current="teams" addTask={addTaskProps(plan)} readOnly={viewer.isImpersonating}>
       <TeamsClient plan={plan} viewerId={viewer.userId} teamParam={teamParam ?? null} />
     </PlanShell>
   )

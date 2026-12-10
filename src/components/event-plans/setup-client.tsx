@@ -6,9 +6,12 @@ import { useRouter } from 'next/navigation'
 import { createPlanFromEvent } from '@/lib/actions/event-plans'
 import { TimeZoneSelect } from '@/components/get-involved/time-zone-select'
 import { PLAN_DEFAULT_ZONE } from '@/lib/event-plans/dates'
-import type { PlanKindValue } from '@/lib/event-plans/types'
+import type { PlanKindValue, SafeguardingLeadOption } from '@/lib/event-plans/types'
 import { cn } from '@/lib/utils'
 import { daysToGoWords, fmtDay, plural } from './overview-format'
+import type { SavedSetupOption } from '@/lib/event-plans/saved-templates'
+import { SavedTemplatesPicker, savedExtrasLine, savedSetupTemplate } from './saved-templates-picker'
+import { nb, NoBreak } from '@/components/ui/no-break'
 
 export type SetupTemplate = {
   kind: PlanKindValue
@@ -22,9 +25,14 @@ export type SetupTemplate = {
 
 export type SetupData = {
   event: { id: string; name: string; eventDay: string; location: string | null; existingPlanId: string | null }
-  /** name = profile name, or the email for a nameless login; role = "Admin", "Coach, Ambassador"...; label from adultPickerLabel. */
-  adults: { id: string; name: string; role: string; email: string; label: string }[]
+  /**
+   * name = profile name, or "Admin team"/"Team member" for a nameless login; role = "Admin", "Coach, Ambassador"...;
+   * label = "Name · Role", plus a number (or, for admins only, the email) when two share both. No email field (N5).
+   */
+  adults: { id: string; name: string; role: string; label: string }[]
   templates: SetupTemplate[]
+  /** Phase 3: saved templates (admins only). Empty or missing = no "Saved" group. */
+  saved?: SavedSetupOption[]
 }
 
 type TeamChoice = { include: boolean; leadId: string }
@@ -49,16 +57,17 @@ function PeopleOptions({ adults }: { adults: SetupData['adults'] }) {
 }
 
 /**
- * The chosen person in full under a picker: a closed select cuts long labels ("qa-coach@nowtra…"), so the
- * name, role and email are repeated here, wrapping as needed.
+ * The chosen person in full under a picker: a closed select cuts long labels, so the whole label is repeated
+ * here, wrapping as needed (name in bold, the rest after it).
  */
 function ChosenPerson({ adults, id }: { adults: SetupData['adults']; id: string }) {
   const a = id ? adults.find((x) => x.id === id) : undefined
   if (!a) return null
+  const rest = a.label.startsWith(a.name) ? a.label.slice(a.name.length) : ` · ${a.label}`
   return (
     <p className="mt-1 break-words text-[13px] text-gray-900 [overflow-wrap:anywhere]">
       <span className="font-medium">{a.name}</span>
-      <span className="text-gray-600"> · {a.role}{a.name === a.email ? '' : ` · ${a.email}`}</span>
+      <span className="text-gray-600">{rest}</span>
     </p>
   )
 }
@@ -77,19 +86,37 @@ function initialTeams(t: SetupTemplate | undefined): Record<string, TeamChoice> 
 }
 
 /** /admin/events/[eventId]/plan/new (PlanSetup.dc.html): template, date + leads, teams. */
-export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: number }) {
+export function SetupClient({
+  data,
+  daysToGo,
+  safeguardingChoices,
+  basePath = '/admin',
+  defaultEventLeadId = '',
+}: {
+  data: SetupData
+  daysToGo: number
+  /** P3-14 (coach set-up): only approved safeguarding leads are offered. Omitted = every adult, as before. */
+  safeguardingChoices?: SafeguardingLeadOption[]
+  /** '/admin' or '/coach': where the back links and the new plan live. */
+  basePath?: string
+  /** P3-14: the coach is the event lead by default. */
+  defaultEventLeadId?: string
+}) {
   const router = useRouter()
   const first = data.templates.find((t) => t.kind === 'CONFERENCE') ?? data.templates[0]
   const [kind, setKind] = useState<PlanKindValue>(first?.kind ?? 'BLANK')
-  const [eventLeadId, setEventLeadId] = useState('')
+  const [eventLeadId, setEventLeadId] = useState(defaultEventLeadId)
   const [safeguardingLeadId, setSafeguardingLeadId] = useState('')
   const [timeZone, setTimeZone] = useState(PLAN_DEFAULT_ZONE)
   const [teams, setTeams] = useState<Record<string, TeamChoice>>(() => initialTeams(first))
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Phase 3: a saved template picked in step 1 (null = a built-in one).
+  const [savedId, setSavedId] = useState<string | null>(null)
+  const savedPick = savedId ? data.saved?.find((s) => s.id === savedId) : undefined
 
-  const template = data.templates.find((t) => t.kind === kind)
+  const template = savedPick ? savedSetupTemplate(savedPick) : data.templates.find((t) => t.kind === kind)
   const included = (template?.teams ?? []).filter((t) => teams[t.key]?.include)
   const missingLeads = included.filter((t) => !teams[t.key]?.leadId)
   const taskCount = included.reduce((n, t) => n + t.tasks, 0)
@@ -109,8 +136,15 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
   }, [eventLeadId, missingLeads])
 
   const pickTemplate = (k: PlanKindValue) => {
+    setSavedId(null)
     setKind(k)
     setTeams(initialTeams(data.templates.find((t) => t.kind === k)))
+  }
+
+  const pickSaved = (s: SavedSetupOption) => {
+    setSavedId(s.id)
+    setKind(s.kind)
+    setTeams(initialTeams(savedSetupTemplate(s)))
   }
 
   const setTeam = (key: string, patch: Partial<TeamChoice>) =>
@@ -126,6 +160,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
       const res = await createPlanFromEvent({
         eventId: data.event.id,
         kind,
+        savedTemplateId: savedPick ? savedPick.id : null,
         eventLeadId,
         safeguardingLeadId: safeguardingLeadId || null,
         timeZone,
@@ -141,7 +176,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
         return
       }
       const planId = res.data?.planId
-      router.push(planId ? `/admin/plans/${planId}` : '/admin/plans')
+      router.push(planId ? `${basePath}/plans/${planId}` : `${basePath}/plans`)
     } catch {
       setError('Could not create the plan. Please try again.')
       setBusy(false)
@@ -153,7 +188,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <nav aria-label="Breadcrumb" className="text-[13px] text-gray-600">
-            <Link href="/admin/events" className="text-primary-700 hover:underline">Events</Link>
+            <Link href={`${basePath}/events`} className="inline-flex min-h-[44px] items-center text-primary-700 underline underline-offset-2 hover:text-primary-900">Events</Link>
             <span aria-hidden="true"> / </span>
             <span className="break-words">{data.event.name}</span>
             <span aria-hidden="true"> / </span>
@@ -166,7 +201,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
           <li className="rounded-full bg-gray-100 px-2.5 py-1 text-gray-700">{data.event.name}</li>
           <li className="rounded-full bg-gray-100 px-2.5 py-1 text-gray-700">
             {fmtDay(data.event.eventDay, { year: true })}
-            {data.event.location ? ` · ${data.event.location}` : ''}
+            <NoBreak>{data.event.location ? ` · ${data.event.location}` : ''}</NoBreak>
           </li>
           <li className="rounded-full bg-primary-50 px-2.5 py-1 font-medium text-primary-900">
             {togo.big === 'Today' ? 'Event day is today' : `${togo.big} ${togo.small}`}
@@ -185,7 +220,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
           </p>
           <p className="mt-1">If it is happening again, change the event&apos;s date on the Events page first.</p>
           <Link
-            href="/admin/events"
+            href={`${basePath}/events`}
             className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50"
           >
             Back to events
@@ -202,7 +237,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
             </p>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               {data.templates.map((t) => {
-                const checked = t.kind === kind
+                const checked = !savedPick && t.kind === kind
                 return (
                   <label
                     key={t.kind}
@@ -221,7 +256,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
                     />
                     <span className="flex min-w-0 flex-col gap-1">
                       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-gray-900">
-                        {t.label}
+                        <NoBreak>{t.label}</NoBreak>
                         {t.kind === 'CONFERENCE' && (
                           <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-900">Suggested</span>
                         )}
@@ -237,6 +272,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
                 )
               })}
             </div>
+            <SavedTemplatesPicker saved={data.saved} savedId={savedPick ? savedPick.id : null} onPick={pickSaved} />
           </fieldset>
 
           {/* Step 2 */}
@@ -266,7 +302,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
                 </select>
                 <ChosenPerson adults={data.adults} id={eventLeadId} />
                 <p id="event-lead-hint" className={cn('mt-1 text-[13px]', tried && !eventLeadId ? 'text-red-700' : 'text-gray-600')}>
-                  {tried && !eventLeadId ? '▲ Choose the event lead' : 'Sees the whole plan and runs the weekly check-in.'}
+                  <NoBreak>{tried && !eventLeadId ? '▲ Choose the event lead' : nb('Sees the whole plan and runs the weekly check-in.')}</NoBreak>
                 </p>
               </div>
               <div className="min-w-0">
@@ -278,17 +314,35 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
                   className={field}
                   aria-describedby="sg-lead-hint"
                 >
-                  <PeopleOptions adults={data.adults} />
+                  {safeguardingChoices ? (
+                    <>
+                      <option value="">{safeguardingChoices.length ? PICK : 'No one to choose yet'}</option>
+                      {safeguardingChoices.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </>
+                  ) : (
+                    <PeopleOptions adults={data.adults} />
+                  )}
                 </select>
-                <ChosenPerson adults={data.adults} id={safeguardingLeadId} />
+                {!safeguardingChoices && <ChosenPerson adults={data.adults} id={safeguardingLeadId} />}
+                {safeguardingChoices && safeguardingChoices.length === 0 && (
+                  <p className="mt-1 text-[13px] text-amber-700">
+                    <span aria-hidden="true">◆ </span>No one is approved as a safeguarding lead yet. Ask an admin.
+                  </p>
+                )}
                 <p id="sg-lead-hint" className="mt-1 text-[13px] text-gray-600">
-                  You can choose later. Needed before anyone under 18 joins a team. Joins every channel with an under-18.
+                  {safeguardingChoices
+                    ? nb('Only people an admin has approved are listed. You can choose later, but no one under 18 can join or sign up until one is set.')
+                    : nb('You can choose later. Needed before anyone under 18 joins a team. Joins every channel with an under-18.')}
                 </p>
               </div>
               <div className="min-w-0 md:col-span-2">
                 <label htmlFor="plan-zone" className="mb-1 block text-sm font-medium text-gray-700">Time zone</label>
                 <TimeZoneSelect id="plan-zone" value={timeZone} onChange={setTimeZone} className={cn(field, 'md:max-w-md')} />
-                <p id="plan-zone-hint" className="mt-1 text-[13px] text-gray-600">Check-in and run-of-show times show in this zone.</p>
+                <p id="plan-zone-hint" className="mt-1 text-[13px] text-gray-600"><NoBreak>Check-in</NoBreak> and <NoBreak>run-of-show</NoBreak> times show in this zone.</p>
               </div>
             </div>
             <p className="mt-3 text-[13px] text-gray-600">Only adults are listed: leads must be 18 or over.</p>
@@ -372,7 +426,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
               {missingLeads.length > 0 && (
                 <div className="text-[13px] text-amber-700">
                   <span aria-hidden="true">◆ </span>
-                  {missingLeads.length === 1 ? `${missingLeads[0].name} still needs a lead` : `${missingLeads.length} teams still need a lead`} (step 3)
+                  <NoBreak>{missingLeads.length === 1 ? `${missingLeads[0].name} still needs a lead` : `${missingLeads.length} teams still need a lead`}</NoBreak> (step 3)
                 </div>
               )}
             </div>
@@ -395,10 +449,18 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
               <div className="font-medium text-gray-900">{plural(template?.milestones ?? 0, 'milestone')}</div>
               <div className="text-[13px] text-gray-600">Including the event day and a debrief. See them on the Timeline once created.</div>
             </div>
+            {savedPick && savedExtrasLine(savedPick) && (
+              <div>
+                <div className="font-medium text-gray-900">From the saved template</div>
+                <div className="text-[13px] text-gray-600">
+                  <NoBreak>{savedExtrasLine(savedPick)}</NoBreak>. <NoBreak>Run-of-show</NoBreak> rows start as a draft, on point = the team lead or &quot;Not assigned&quot;.
+                </div>
+              </div>
+            )}
             <div>
               <div className="font-medium text-gray-900">Plan channel and team channels</div>
               <div className="text-[13px] text-gray-600">
-                A plan channel for the adults on the plan, and a channel for each team. Under-18s see only their own team&apos;s channel.
+                A plan channel for the adults on the plan, and a channel for each team. <NoBreak>Under-18s</NoBreak> see only their own team&apos;s channel.
               </div>
             </div>
             <div>
@@ -410,7 +472,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
           <section className="rounded-xl border border-gray-200 bg-gray-50 p-5 text-sm text-gray-700" aria-labelledby="sg-h">
             <h2 id="sg-h" className="font-semibold text-gray-900">Safeguarding</h2>
             <p className="mt-1">
-              Under-18 members only see their own tasks and their team&apos;s channel. No one&apos;s contact details are shown to
+              <NoBreak>Under-18</NoBreak> members only see their own tasks and their team&apos;s channel. No one&apos;s contact details are shown to
               them, and an adult is named as their supervisor on the day.
             </p>
           </section>
@@ -423,7 +485,7 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
             </div>
           )}
           {error && (
-            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"><NoBreak>{error}</NoBreak></div>
           )}
           <div className="flex flex-wrap gap-2">
             <button
@@ -431,10 +493,10 @@ export function SetupClient({ data, daysToGo }: { data: SetupData; daysToGo: num
               disabled={busy}
               className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-primary-700 px-5 text-sm font-semibold text-white hover:bg-primary-800 disabled:opacity-60"
             >
-              {busy ? 'Creating...' : 'Create plan'}
+              <NoBreak>{busy ? 'Creating...' : 'Create plan'}</NoBreak>
             </button>
             <Link
-              href="/admin/events"
+              href={`${basePath}/events`}
               className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50"
             >
               Cancel

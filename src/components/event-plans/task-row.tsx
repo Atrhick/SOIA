@@ -7,6 +7,7 @@ import { setPlanTaskStatus } from '@/lib/actions/event-plans'
 import { daysToGo, dueFromOffset, dueInWords, offsetLabel, overdueWords } from '@/lib/event-plans/dates'
 import type { PlanTaskDTO, TaskGroupValue } from '@/lib/event-plans/types'
 import { cn } from '@/lib/utils'
+import { NoBreak } from '@/components/ui/no-break'
 
 // ============================================
 // Formatting (plan screens): "Tue 15 Dec", "6 pm"
@@ -144,7 +145,7 @@ export function TaskStatusBadge({ task }: { task: PlanTaskDTO }) {
         <span aria-hidden className="mr-1">
           {meta.shape}
         </span>
-        {meta.word}
+        <NoBreak>{meta.word}</NoBreak>
       </span>
       {isWaitingTask(task) && (
         <span className="inline-flex items-center whitespace-nowrap rounded-full bg-[#FFFBEB] px-2.5 py-1 text-[13px] font-semibold text-[#B45309]">
@@ -168,7 +169,7 @@ export function TaskStatusControl({ task, idPrefix }: { task: PlanTaskDTO; idPre
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="sr-only">
-        Status of {task.title}
+        Status of <NoBreak>{task.title}</NoBreak>
       </label>
       <select
         id={id}
@@ -204,7 +205,7 @@ export function TaskStatusControl({ task, idPrefix }: { task: PlanTaskDTO; idPre
       )}
       {error && (
         <p role="alert" className="mt-1 text-sm text-red-700">
-          {error}
+          <NoBreak>{error}</NoBreak>
         </p>
       )}
     </div>
@@ -225,7 +226,7 @@ function TaskTitleBlock({ task, onOpen, current }: { task: PlanTaskDTO; onOpen: 
         aria-current={current ? 'true' : undefined}
         className="flex min-h-[44px] w-full items-start break-words text-left font-semibold text-gray-900 underline decoration-gray-400 underline-offset-2 hover:decoration-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 [overflow-wrap:anywhere]"
       >
-        {task.title}
+        <NoBreak>{task.title}</NoBreak>
       </button>
       {task.blocks.length > 0 && <div className="text-[13px] font-normal text-gray-600">Blocks: {task.blocks.map((b) => b.title).join(', ')}</div>}
       {waiting && (
@@ -262,7 +263,7 @@ function CommentsCount({ task, onOpen, withIcon = false }: { task: PlanTaskDTO; 
     >
       {withIcon && <MessageSquare aria-hidden className="mr-1 h-4 w-4" />}
       {task.commentCount}
-      <span className="sr-only"> {task.commentCount === 1 ? 'comment' : 'comments'} on {task.title}</span>
+      <span className="sr-only"> {task.commentCount === 1 ? 'comment' : 'comments'} on <NoBreak>{task.title}</NoBreak></span>
     </button>
   )
 }

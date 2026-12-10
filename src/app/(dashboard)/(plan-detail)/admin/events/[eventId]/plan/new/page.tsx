@@ -11,7 +11,8 @@ export default async function PlanThisEventPage({ params }: { params: { eventId:
   if (!viewer) redirect(await noPlanViewerPath())
   if (!viewer.isAdmin || viewer.roleView !== 'ADMIN') notFound()
 
-  const data = await getPlanSetupData(params.eventId)
+  // Admins only here, so two people with the same name and role are told apart by email (N5).
+  const data = await getPlanSetupData(params.eventId, { showEmails: true })
   if (!data) notFound()
   if (data.event.existingPlanId) redirect(`/admin/plans/${data.event.existingPlanId}`)
 

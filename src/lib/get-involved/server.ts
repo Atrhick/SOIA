@@ -16,6 +16,7 @@ import {
 } from './core'
 import * as mail from './emails'
 import { primeEmailFooter } from './emails/footer-settings'
+import { createRateLimiter } from './rate-limit'
 
 export const newToken = () => crypto.randomBytes(24).toString('base64url')
 
@@ -84,14 +85,10 @@ export const INVITER_WHERE: Prisma.UserWhereInput = {
 
 // ---------- rate limiting (in-memory, per instance, same approach as login) ----------
 
-const hits = new Map<string, number[]>()
+// Bounded at 5000 keys; over the cap it evicts expired, then lowest-count keys, never everything (rate-limit.ts).
+const limiter = createRateLimiter(5000)
 export function rateLimited(key: string, max: number, windowMs: number): boolean {
-  const now = Date.now()
-  const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs)
-  list.push(now)
-  hits.set(key, list)
-  if (hits.size > 5000) hits.clear()
-  return list.length > max
+  return limiter.hit(key, max, windowMs)
 }
 
 export async function clientIp(): Promise<string> {

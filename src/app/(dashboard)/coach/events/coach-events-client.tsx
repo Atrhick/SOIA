@@ -5,6 +5,9 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { submitRSVP } from '@/lib/actions/events'
+import { fmtDay } from '@/components/event-plans/overview-format'
+import { cn } from '@/lib/utils'
+import { CoachEventActions, NewCoachEventButton, type CoachOwnEvent, type CoachProgramOption } from '@/components/event-plans/coach-event-form'
 import {
   Calendar,
   MapPin,
@@ -13,6 +16,11 @@ import {
   AlertCircle,
   Clock,
 } from 'lucide-react'
+import { NoBreak } from '@/components/ui/no-break'
+
+// Event dates are stored as typed (the wall clock in the event's zone, in the UTC fields), so the day is read straight from
+// the string: "Sat 20 Feb 2027" on the server and in every browser, whatever its zone (as /admin/events).
+const showDay = (iso: string) => fmtDay(iso.slice(0, 10), { year: true })
 
 interface Event {
   id: string
@@ -21,19 +29,31 @@ interface Event {
   location: string | null
   startDate: string
   endDate: string | null
+  /** The start time with the event's zone label, "8 am PT". */
+  startClock: string
   requireOnboardingComplete: boolean
   requiredApprovedAmbassadors: number
   rsvpStatus: 'YES' | 'NO' | 'MAYBE' | null
   isQualified: boolean
   qualificationReasons: string[]
+  /** P3-14: set when this is the coach's own event. */
+  own?: CoachOwnEvent | null
 }
 
 export function CoachEventsClient({
   upcomingEvents,
   pastEvents,
+  canRunEvents = false,
+  programs = [],
+  newEventZoneLabel = 'CT',
 }: {
   upcomingEvents: Event[]
   pastEvents: Event[]
+  /** P3-14: "Available to Coaches" is on: show "New event" and the own-event actions. */
+  canRunEvents?: boolean
+  programs?: CoachProgramOption[]
+  /** The app default zone's label: a new event has no plan, so its times are in that zone. */
+  newEventZoneLabel?: string
 }) {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
@@ -54,9 +74,12 @@ export function CoachEventsClient({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Events</h1>
-        <p className="text-gray-600">View upcoming events and RSVP</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold text-gray-900">Events</h1>
+          <p className="text-gray-600">{canRunEvents ? 'View upcoming events and RSVP, or make an event for your program' : 'View upcoming events and RSVP'}</p>
+        </div>
+        {canRunEvents && <NewCoachEventButton programs={programs} zoneLabel={newEventZoneLabel} />}
       </div>
 
       {/* Stats */}
@@ -107,7 +130,7 @@ export function CoachEventsClient({
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 text-red-600 rounded-lg">{error}</div>
+        <div className="p-4 bg-red-50 text-red-600 rounded-lg"><NoBreak>{error}</NoBreak></div>
       )}
 
       {/* Tabs */}
@@ -157,6 +180,7 @@ export function CoachEventsClient({
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="font-medium">{event.name}</h4>
+                        {event.own && <Badge variant="secondary" className="text-xs">Your event</Badge>}
                         {event.isQualified ? (
                           <Badge variant="success" className="text-xs">
                             <CheckCircle className="h-3 w-3 mr-1" />
@@ -183,17 +207,17 @@ export function CoachEventsClient({
                           </Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-4 mt-1 text-sm text-gray-500">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-gray-500">
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
-                          {new Date(event.startDate).toLocaleDateString()}
-                          {event.endDate &&
-                            ` - ${new Date(event.endDate).toLocaleDateString()}`}
+                          {showDay(event.startDate)} · {event.startClock}
+                          {event.endDate && event.endDate.slice(0, 10) !== event.startDate.slice(0, 10) &&
+                            ` - ${showDay(event.endDate)}`}
                         </span>
                         {event.location && (
                           <span className="flex items-center gap-1">
                             <MapPin className="h-3 w-3" />
-                            {event.location}
+                            <NoBreak>{event.location}</NoBreak>
                           </span>
                         )}
                       </div>
@@ -201,7 +225,7 @@ export function CoachEventsClient({
                   </div>
 
                   {event.description && (
-                    <p className="text-sm text-gray-600">{event.description}</p>
+                    <p className="text-sm text-gray-600"><NoBreak>{event.description}</NoBreak></p>
                   )}
 
                   {/* Qualification Reasons */}
@@ -213,25 +237,26 @@ export function CoachEventsClient({
                       </p>
                       <ul className="mt-1 text-sm text-yellow-700 list-disc list-inside">
                         {event.qualificationReasons.map((reason, i) => (
-                          <li key={i}>{reason}</li>
+                          <li key={i}><NoBreak>{reason}</NoBreak></li>
                         ))}
                       </ul>
                     </div>
                   )}
 
+                  {canRunEvents && event.own && <CoachEventActions event={event.own} programs={programs} />}
+
                   {/* RSVP Buttons */}
                   {activeTab === 'upcoming' && event.isQualified && (
-                    <div className="flex gap-2 pt-2 border-t">
+                    <div className="flex flex-wrap gap-2 pt-2 border-t">
                       <Button
                         size="sm"
                         variant={event.rsvpStatus === 'YES' ? 'default' : 'outline'}
                         onClick={() => handleRSVP(event.id, 'YES')}
                         disabled={isLoading}
-                        className={
-                          event.rsvpStatus === 'YES'
-                            ? 'bg-green-600 hover:bg-green-700'
-                            : ''
-                        }
+                        className={cn(
+                          'h-11 min-w-[44px] text-sm',
+                          event.rsvpStatus === 'YES' && 'bg-green-600 hover:bg-green-700'
+                        )}
                       >
                         <CheckCircle className="h-4 w-4 mr-1" />
                         Yes
@@ -241,11 +266,10 @@ export function CoachEventsClient({
                         variant={event.rsvpStatus === 'MAYBE' ? 'default' : 'outline'}
                         onClick={() => handleRSVP(event.id, 'MAYBE')}
                         disabled={isLoading}
-                        className={
-                          event.rsvpStatus === 'MAYBE'
-                            ? 'bg-yellow-600 hover:bg-yellow-700'
-                            : ''
-                        }
+                        className={cn(
+                          'h-11 min-w-[44px] text-sm',
+                          event.rsvpStatus === 'MAYBE' && 'bg-yellow-600 hover:bg-yellow-700'
+                        )}
                       >
                         Maybe
                       </Button>
@@ -254,11 +278,10 @@ export function CoachEventsClient({
                         variant={event.rsvpStatus === 'NO' ? 'default' : 'outline'}
                         onClick={() => handleRSVP(event.id, 'NO')}
                         disabled={isLoading}
-                        className={
-                          event.rsvpStatus === 'NO'
-                            ? 'bg-gray-600 hover:bg-gray-700'
-                            : ''
-                        }
+                        className={cn(
+                          'h-11 min-w-[44px] text-sm',
+                          event.rsvpStatus === 'NO' && 'bg-gray-600 hover:bg-gray-700'
+                        )}
                       >
                         <XCircle className="h-4 w-4 mr-1" />
                         No

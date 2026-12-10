@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { formatDay, isWaitingTask, lateText, TaskStatusControl, useReturnFocus, waitingLine } from './task-row'
 import { PlanTaskComments } from './teams-task-comments'
 import { headerZone } from './overview-format'
+import { NoBreak } from '@/components/ui/no-break'
 
 /** The open task (?task=<id>): owner, due, status, waiting on, blocks, comments (plan-aware: getPlanTaskComments / addPlanTaskComment). */
 export function PlanTaskPanel({
@@ -42,7 +43,7 @@ export function PlanTaskPanel({
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
-      <dt className="text-gray-600">{label}</dt>
+      <dt className="text-gray-600"><NoBreak>{label}</NoBreak></dt>
       <dd className="min-w-0 break-words text-gray-900">{children}</dd>
     </>
   )
@@ -54,7 +55,7 @@ function PanelBody({ task, plan, todayKey, onEdit }: { task: PlanTaskDTO; plan: 
     <div className="flex min-w-0 flex-col gap-4">
       <DialogHeader className="pr-10 text-left">
         <p className="text-[13px] font-semibold text-gray-600">{task.teamName ?? 'No team'} · task</p>
-        <DialogTitle className="break-words text-[17px] font-semibold">{task.title}</DialogTitle>
+        <DialogTitle className="break-words text-[17px] font-semibold"><NoBreak>{task.title}</NoBreak></DialogTitle>
         <DialogDescription className="sr-only">Details, status and comments for this task.</DialogDescription>
       </DialogHeader>
 
@@ -76,8 +77,8 @@ function PanelBody({ task, plan, todayKey, onEdit }: { task: PlanTaskDTO; plan: 
         <Row label="Status">
           <TaskStatusControl task={task} idPrefix="panel" />
         </Row>
-        {waiting && <Row label="Waiting on">{waiting.replace(/^Waiting on /, '')}</Row>}
-        {task.blocks.length > 0 && <Row label="Blocks">{task.blocks.map((b) => b.title).join(', ')}</Row>}
+        {waiting && <Row label="Waiting on"><NoBreak>{waiting.replace(/^Waiting on /, '')}</NoBreak></Row>}
+        {task.blocks.length > 0 && <Row label="Blocks"><NoBreak>{task.blocks.map((b) => b.title).join(', ')}</NoBreak></Row>}
       </dl>
 
       {task.blocks.length > 0 && (
@@ -187,7 +188,7 @@ function BlockerForm({ task, plan }: { task: PlanTaskDTO; plan: PlanAdultDTO }) 
                 )}
               >
                 <input type="radio" name={`${id}-kind`} checked={kind === k} onChange={() => setKind(k)} className="h-4 w-4" />
-                {label}
+                <NoBreak>{label}</NoBreak>
               </label>
             ))}
           </div>
@@ -225,7 +226,7 @@ function BlockerForm({ task, plan }: { task: PlanTaskDTO; plan: PlanAdultDTO }) 
         )}
         <div>
           <label htmlFor={`${id}-note`} className="mb-1.5 block text-sm font-semibold text-gray-900">
-            {kind === 'note' ? 'Who or what it waits on' : 'Note (optional)'}
+            <NoBreak>{kind === 'note' ? 'Who or what it waits on' : 'Note (optional)'}</NoBreak>
           </label>
           <input
             id={`${id}-note`}
@@ -238,12 +239,12 @@ function BlockerForm({ task, plan }: { task: PlanTaskDTO; plan: PlanAdultDTO }) 
         </div>
         {error && (
           <p role="alert" className="text-sm font-semibold text-red-700">
-            {error}
+            <NoBreak>{error}</NoBreak>
           </p>
         )}
         {saved && !error && (
           <p role="status" className="text-sm font-semibold text-[#15803D]">
-            {saved}
+            <NoBreak>{saved}</NoBreak>
           </p>
         )}
         <div className="flex flex-wrap gap-3">

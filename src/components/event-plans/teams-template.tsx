@@ -10,6 +10,7 @@ import { datedTemplatePicks } from '@/lib/event-plans/templates'
 import { cn } from '@/lib/utils'
 import { fmtDay } from './overview-format'
 import { useReturnFocus } from './task-row'
+import { NoBreak } from '@/components/ui/no-break'
 
 export type TemplateSuggestion = { title: string; offset: number }
 
@@ -146,7 +147,7 @@ export function TemplateTasksDialog({
                           className="mt-0.5 h-5 w-5 flex-none"
                         />
                         <span className="min-w-0">
-                          <span className="block break-words text-[15px] font-medium text-gray-900">{s.title}</span>
+                          <span className="block break-words text-[15px] font-medium text-gray-900"><NoBreak>{s.title}</NoBreak></span>
                           <span className="block text-[13px] text-gray-600">
                             {offsetLabel(s.offset)} · {realDay}
                             {s.past && (
@@ -182,12 +183,13 @@ export function TemplateTasksDialog({
             </fieldset>
             {error && (
               <p role="alert" className="text-sm font-semibold text-red-700">
-                {error}
+                <NoBreak>{error}</NoBreak>
               </p>
             )}
             <div className="flex flex-wrap gap-3">
-              <button type="submit" disabled={pending} className={cn(kit.primary, 'h-11')}>
-                {pending ? 'Adding…' : picked.size === 1 ? 'Add 1 task' : `Add ${picked.size} tasks`}
+              {/* Nothing ticked: the button is off and reads "Add tasks" (never "Add 0 tasks"). */}
+              <button type="submit" disabled={pending || picked.size === 0} className={cn(kit.primary, 'h-11')}>
+                {pending ? 'Adding…' : picked.size === 0 ? 'Add tasks' : picked.size === 1 ? 'Add 1 task' : `Add ${picked.size} tasks`}
               </button>
               <button type="button" onClick={onClose} className={cn(kit.secondary, 'h-11')}>
                 Cancel

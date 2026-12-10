@@ -12,6 +12,9 @@ import { cn } from '@/lib/utils'
 import { fmtDay } from './overview-format'
 import { FirstAidForm, RosRowForm, WhatIfForm } from './ros-forms'
 import { rosStateText, showDayFor } from './ros-format'
+import { RosCheckInCard } from '@/components/event-desk/ros-check-in-card'
+import type { GuestCountsDTO } from '@/lib/event-plans/types'
+import { nb, NoBreak } from '@/components/ui/no-break'
 
 const card = 'flex min-w-0 flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4'
 const btn = cn(kit.secondary, 'h-11 rounded-lg px-4 text-sm')
@@ -35,7 +38,7 @@ export function RosStatusPill({ status }: { status: RosStatus }) {
   const m = ROS_STATUS_META[status]
   return (
     <span className={cn('whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] font-semibold', m.className)}>
-      <span aria-hidden="true">{m.shape}</span> {m.word}
+      <span aria-hidden="true">{m.shape}</span> <NoBreak>{m.word}</NoBreak>
     </span>
   )
 }
@@ -45,7 +48,7 @@ export function RosSummaryLine({ ros }: { ros: Pick<RosDTO, 'summary'> }) {
   return (
     <span className="text-[13px] text-gray-700">
       <span className={cn('font-semibold', ROS_STATUS_META.READY.textClass)}>● Ready</span> {s.ready} ·{' '}
-      <span className={cn('font-semibold', ROS_STATUS_META.NEEDS_OWNER.textClass)}>▲ Needs owner</span> {s.needsOwner}
+      <span className={cn('font-semibold', ROS_STATUS_META.NEEDS_OWNER.textClass)}>▲ Needs owner</span> <NoBreak>{s.needsOwner}</NoBreak>
       {s.sinceVersion !== null && (
         <>
           {' '}
@@ -56,7 +59,16 @@ export function RosSummaryLine({ ros }: { ros: Pick<RosDTO, 'summary'> }) {
   )
 }
 
-export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }) {
+export function RosClient({
+  ros,
+  printBase,
+  checkIn,
+}: {
+  ros: RosDTO
+  printBase: string
+  /** Phase 3: the Check-in card (counts only; deskHref for FULL and DESK viewers). */
+  checkIn?: { counts: GuestCountsDTO; deskHref: string | null }
+}) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -155,8 +167,8 @@ export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }
           </div>
           <p className="text-sm text-gray-700">
             {ros.range ?? 'No times yet'}
-            {place} · {ros.eventLead.name} runs the day (show caller).
-            {!ros.locked && ' Every row needs one person on point before the lock.'}
+            <NoBreak>{place}</NoBreak> · {ros.eventLead.name} runs the day (show caller).
+            <NoBreak>{!ros.locked && ' Every row needs one person on point before the lock.'}</NoBreak>
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
@@ -172,7 +184,7 @@ export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }
                 Speakers
               </Link>
               <Link href={`${printBase}?for=check-in`} className={btn}>
-                Check-in desk
+                <span><NoBreak>Check-in</NoBreak> desk</span>
               </Link>
               <Link href={`${printBase}?for=${encodeURIComponent(ros.viewerId)}`} className={btn}>
                 My rows
@@ -203,12 +215,12 @@ export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }
 
       {error && (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">
-          {error}
+          <NoBreak>{error}</NoBreak>
         </p>
       )}
       {notice && (
         <p role="status" className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-[#15803D]">
-          {notice}
+          <NoBreak>{notice}</NoBreak>
         </p>
       )}
       {ros.locked && !ros.canEdit && (
@@ -224,7 +236,7 @@ export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }
           <dl className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
             {ros.contacts.map((c) => (
               <div key={c.label} className="min-w-0">
-                <dt className="text-xs text-gray-600">{c.label}</dt>
+                <dt className="text-xs text-gray-600"><NoBreak>{c.label}</NoBreak></dt>
                 <dd className="break-words text-sm font-medium text-gray-900">{c.person ? c.person.name : 'Not set yet'}</dd>
               </div>
             ))}
@@ -265,20 +277,22 @@ export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }
           )}
           <p className="text-[13px] text-gray-600">
             {ros.firstAid.phone
-              ? 'Only admins and the event lead see the first aid phone here; everyone else gets it on the adults’ printed copy. Under-18s reach the team through the Team channel.'
-              : 'Phone numbers are on the adults’ printed copy only. Under-18s reach the team through the Team channel.'}
+              ? nb('Only admins and the event lead see the first aid phone here; everyone else gets it on the adults’ printed copy. Under-18s reach the team through the Team channel.')
+              : nb('Phone numbers are on the adults’ printed copy only. Under-18s reach the team through the Team channel.')}
           </p>
         </section>
+
+        {checkIn && <RosCheckInCard counts={checkIn.counts} deskHref={checkIn.deskHref} rows={ros.rows} eventDay={ros.eventDay} zone={ros.zone} />}
 
         <section aria-labelledby="ros-safe" className={card}>
           <h2 id="ros-safe" className="text-base font-semibold text-gray-900">
             Safeguarding
           </h2>
           {ros.minors.length === 0 ? (
-            <p className="text-sm text-gray-700">No under-18s are on this plan.</p>
+            <p className="text-sm text-gray-700">No <NoBreak>under-18s</NoBreak> are on this plan.</p>
           ) : (
             <>
-              <p className="text-sm text-gray-700">Every under-18 ambassador has a named adult supervisor for the whole day.</p>
+              <p className="text-sm text-gray-700">Every <NoBreak>under-18</NoBreak> ambassador has a named adult supervisor for the whole day.</p>
               <ul className="flex flex-col">
                 {ros.minors.map((m, i) => (
                   <li
@@ -287,7 +301,7 @@ export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }
                   >
                     <div>
                       <div className="font-medium text-gray-900">{m.firstName}</div>
-                      <div className="text-xs text-gray-600">Ambassador · Under 18</div>
+                      <div className="text-xs text-gray-600">Ambassador · <NoBreak>Under 18</NoBreak></div>
                     </div>
                     <div className="text-right">
                       <div className="text-gray-900">Supervisor: {m.supervisor ?? <span className="font-semibold text-[#B91C1C]">▲ not named</span>}</div>
@@ -321,22 +335,24 @@ export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }
           </div>
         </div>
         {ros.rows.length === 0 ? (
-          <p className="px-4 pb-4 text-sm text-gray-700">No rows yet.{ros.canEdit ? ' Add the first one: when the team arrives.' : ''}</p>
+          <p className="px-4 pb-4 text-sm text-gray-700">No rows yet.<NoBreak>{ros.canEdit ? ' Add the first one: when the team arrives.' : ''}</NoBreak></p>
         ) : (
           <>
           {/* Phones, tablets and small laptops: one card per row. The table from 1280px (xl). */}
           <ol className="divide-y divide-gray-100 border-t border-gray-100 xl:hidden">
             {ros.rows.map((r, i) => (
               <li key={r.id} className="px-4 py-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
+                {/* No wrap: the text takes the room left and wraps inside itself, so the pill stays top right on
+                    every row (the first row's day label used to push it below the title at 375px). */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
                     <div className="text-sm text-gray-700">
                       {showDayFor(ros.rows, i, ros.eventDay) && <span className="mr-1">{fmtDay(r.day)} ·</span>}
-                      <span className="font-semibold text-gray-900">{r.startTime}</span> · {r.minutes} min{r.place ? ` · ${r.place}` : ''}
+                      <span className="font-semibold text-gray-900">{r.timeLabel}</span> · {r.minutes} min<NoBreak>{r.place ? ` · ${r.place}` : ''}</NoBreak>
                     </div>
-                    <h3 className="mt-0.5 break-words font-semibold text-gray-900">{r.title}</h3>
+                    <h3 className="mt-0.5 break-words font-semibold text-gray-900"><NoBreak>{r.title}</NoBreak></h3>
                   </div>
-                  <RosStatusPill status={r.status} />
+                  <span className="shrink-0"><RosStatusPill status={r.status} /></span>
                 </div>
                 <dl className="mt-1.5 grid grid-cols-1 gap-1 text-sm">
                   <div>
@@ -346,11 +362,11 @@ export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }
                   {r.support && (
                     <div>
                       <dt className="inline text-gray-600">Support: </dt>
-                      <dd className="inline">{r.support}</dd>
+                      <dd className="inline"><NoBreak>{r.support}</NoBreak></dd>
                     </div>
                   )}
                 </dl>
-                {r.notes && <p className="mt-1 break-words text-[13px] text-gray-700">{r.notes}</p>}
+                {r.notes && <p className="mt-1 break-words text-[13px] text-gray-700"><NoBreak>{r.notes}</NoBreak></p>}
                 {r.changedNote && <p className="mt-1 text-[13px] font-medium text-[#0369A1]">{r.changedNote}</p>}
                 {ros.canEdit && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -412,20 +428,20 @@ export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }
                   <tr key={r.id}>
                     <td className={std}>
                       {showDayFor(ros.rows, i, ros.eventDay) && <div className="whitespace-nowrap text-gray-700">{fmtDay(r.day)}</div>}
-                      <div className="font-medium text-gray-900">{r.startTime}</div>
+                      <div className="whitespace-nowrap font-medium text-gray-900">{r.timeLabel}</div>
                     </td>
                     <td className={cn(std, 'whitespace-nowrap')}>{r.minutes} min</td>
                     <th scope="row" className={cn(std, 'text-left font-semibold text-gray-900')}>
-                      {r.title}
+                      <NoBreak>{r.title}</NoBreak>
                     </th>
-                    <td className={std}>{r.place ?? ''}</td>
+                    <td className={std}><NoBreak>{r.place ?? ''}</NoBreak></td>
                     <td className={std}>{r.owner ? r.owner.name : <span className="font-semibold text-[#B91C1C]">Not assigned</span>}</td>
-                    <td className={std}>{r.support ?? ''}</td>
+                    <td className={std}><NoBreak>{r.support ?? ''}</NoBreak></td>
                     <td className={cn(std, 'text-[13px] text-gray-700')}>
-                      {r.notes}
+                      <NoBreak>{r.notes}</NoBreak>
                       {r.audiences.length > 0 && (
                         <div className="mt-1 text-xs text-gray-600">
-                          Printed for: {r.audiences.map((a) => (a === 'SPEAKERS' ? 'Speakers' : a === 'CHECK_IN' ? 'Check-in desk' : a)).join(', ')}
+                          Printed for: <NoBreak>{r.audiences.map((a) => (a === 'SPEAKERS' ? 'Speakers' : a === 'CHECK_IN' ? 'Check-in desk' : a)).join(', ')}</NoBreak>
                         </div>
                       )}
                     </td>
@@ -505,7 +521,7 @@ export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }
           <ul className="divide-y divide-gray-100 border-t border-gray-100 lg:hidden">
             {ros.whatIfs.map((w) => (
               <li key={w.id} className="px-4 py-3 text-sm">
-                <h3 className="break-words font-semibold text-gray-900">If: {w.situation}</h3>
+                <h3 className="break-words font-semibold text-gray-900">If: <NoBreak>{w.situation}</NoBreak></h3>
                 <p className="mt-1 break-words text-gray-800">{w.response}</p>
                 <p className="mt-1 text-gray-700">
                   Who decides: {w.decider.name}
@@ -553,7 +569,7 @@ export function RosClient({ ros, printBase }: { ros: RosDTO; printBase: string }
                 {ros.whatIfs.map((w) => (
                   <tr key={w.id}>
                     <th scope="row" className={cn(td, 'text-left font-semibold text-gray-900')}>
-                      {w.situation}
+                      <NoBreak>{w.situation}</NoBreak>
                     </th>
                     <td className={td}>{w.response}</td>
                     <td className={td}>

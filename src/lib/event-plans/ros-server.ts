@@ -8,8 +8,8 @@ import { minorIdsAmong } from './safeguarding-server'
 import { eventDayKey, eventPlanningOn, loadPlanAccess, type PlanAccess } from './server'
 import { dayKeyInZone, planZone } from './dates'
 import {
-  canAddWhatIf, canEditRunOfShow, canEditWhatIf, canLockRunOfShow, canPrintRowsFor, canSeeMinorConsent, changeSummary, changedNote, dayRange, endTime, isLocked, isVenueTeam,
-  isSensitiveWhatIf, lockDay, rowStatus, rowsForView, sortRows, type PrintView, type RosStatus, type RosSummary,
+  canAddWhatIf, canEditRunOfShow, canEditWhatIf, canLockRunOfShow, canPrintRowsFor, canSeeMinorConsent, changeSummary, changedNote, dayRangeLabel, endTime, isLocked, isVenueTeam,
+  isSensitiveWhatIf, lockDay, rosTime, rosTimeRange, rowStatus, rowsForView, sortRows, type PrintView, type RosStatus, type RosSummary,
 } from './run-of-show'
 import type { PersonRef, PlanViewer, PlanViewerRole } from './types'
 
@@ -19,6 +19,10 @@ export type RosRowDTO = {
   startTime: string
   minutes: number
   endTime: string
+  /** A14: the start as the app shows times, "8:30 am CT" (zone as on that day). */
+  timeLabel: string
+  /** A14: start to end with the zone once, "8 am – 9:30 am CT". */
+  rangeLabel: string
   title: string
   place: string | null
   owner: PersonRef | null
@@ -73,7 +77,7 @@ export type RosDTO = {
   canPrintOthers: boolean
   rows: RosRowDTO[]
   summary: RosSummary
-  range: string | null // "07:00–17:30" on the event day
+  range: string | null // "7 am – 5:30 pm CT" on the event day (A14)
   contacts: RosContactDTO[]
   firstAid: RosFirstAidDTO
   /** May set the first aid contact (admin, event lead). */
@@ -186,12 +190,15 @@ async function buildRos(access: PlanAccess, viewer: PlanViewer): Promise<RosDTO>
   const minors = await minorIdsAmong(onPlan)
 
   const sorted = sortRows(items)
+  const zone = rights.zone
   const rows: RosRowDTO[] = sorted.map((i) => ({
     id: i.id,
     day: i.day,
     startTime: i.startTime,
     minutes: i.minutes,
     endTime: endTime(i.startTime, i.minutes).time,
+    timeLabel: rosTime(i.startTime, zone, i.day),
+    rangeLabel: rosTimeRange(i.startTime, endTime(i.startTime, i.minutes).time, zone, i.day),
     title: i.title,
     place: i.place,
     owner: i.ownerId ? ref(i.ownerId, people) : null,
@@ -199,7 +206,7 @@ async function buildRos(access: PlanAccess, viewer: PlanViewer): Promise<RosDTO>
     notes: i.notes,
     audiences: i.audiences,
     status: rowStatus(i, version),
-    changedNote: changedNote(i, version, openedAt),
+    changedNote: changedNote(i, version, openedAt, (t) => rosTime(t, zone, i.day)),
   }))
 
   const venueTeam = plan.teams.find((t) => isVenueTeam(t.name))
@@ -257,7 +264,7 @@ async function buildRos(access: PlanAccess, viewer: PlanViewer): Promise<RosDTO>
     canPrintOthers: canPrintRowsFor({ role, viewerId: viewer.userId, targetId: '', leadsATeam: rights.leadsATeam }),
     rows,
     summary: changeSummary(sorted, version),
-    range: dayRange(sorted, rights.eventDay),
+    range: dayRangeLabel(sorted, rights.eventDay, rights.zone),
     contacts,
     firstAid: { name: plan.firstAidName ?? null, ...(rights.canLock ? { phone: plan.firstAidPhone ?? null } : {}) },
     canEditFirstAid: rights.canLock,

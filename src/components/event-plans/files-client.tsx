@@ -8,6 +8,7 @@ import { addPlanFile, deletePlanFile, type PlanFileDTO } from '@/lib/actions/eve
 import { cn } from '@/lib/utils'
 import { PersonChip } from './person-chip'
 import { fmtIsoDay } from './overview-format'
+import { NoBreak } from '@/components/ui/no-break'
 
 /**
  * The plan's Files tab: add a file by link (like the general Files area), open it, and remove it
@@ -143,7 +144,7 @@ export function PlanFilesClient({
           </div>
           {error && (
             <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
+              <NoBreak>{error}</NoBreak>
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -159,7 +160,7 @@ export function PlanFilesClient({
 
       {files.length === 0 ? (
         <p className="rounded-xl border border-dashed border-gray-300 px-4 py-6 text-center text-sm text-gray-600">
-          No files yet.{!readOnly && ' Add the first one, like the venue contract or the floor plan.'}
+          No files yet.<NoBreak>{!readOnly && ' Add the first one, like the venue contract or the floor plan.'}</NoBreak>
         </p>
       ) : (
         <ul className="flex flex-col divide-y divide-gray-200" aria-label="Files">
@@ -174,11 +175,11 @@ export function PlanFilesClient({
                     rel="noopener noreferrer"
                     className="inline-flex min-h-[44px] items-center gap-1.5 break-words text-base font-semibold text-primary-700 hover:underline"
                   >
-                    {f.title}
+                    <NoBreak>{f.title}</NoBreak>
                     <ExternalLink aria-hidden="true" className="h-4 w-4 flex-none" />
                     <span className="sr-only">(opens in a new tab)</span>
                   </a>
-                  {f.description && <p className="break-words text-sm text-gray-700">{f.description}</p>}
+                  {f.description && <p className="break-words text-sm text-gray-700"><NoBreak>{f.description}</NoBreak></p>}
                   <div className="mt-1">
                     <PersonChip person={f.addedBy} note={`Added ${fmtIsoDay(f.addedAt)}`} />
                   </div>
@@ -211,7 +212,7 @@ export function PlanFilesClient({
                   )}
                   {rowError?.id === f.id && (
                     <p role="alert" className="text-sm text-red-700">
-                      {rowError.text}
+                      <NoBreak>{rowError.text}</NoBreak>
                     </p>
                   )}
                 </div>

@@ -10,6 +10,7 @@ import { setMinorDayDetails } from '@/lib/actions/event-plans'
 import type { MinorPlaceDTO, PeopleDTO, PeopleRowDTO } from '@/lib/event-plans/contacts'
 import { cn } from '@/lib/utils'
 import { fmtDay, plural } from './overview-format'
+import { NoBreak } from '@/components/ui/no-break'
 
 const pill = 'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] font-semibold'
 const small = 'text-[13px] text-gray-600'
@@ -39,7 +40,7 @@ export function PeopleTeamList({ data }: { data: PeopleDTO }) {
           <h2 id="who-h" className="text-base font-semibold text-gray-900">
             Who&apos;s on each team
           </h2>
-          <p className="mt-1 text-[13px] text-gray-600">{subtitle}</p>
+          <p className="mt-1 text-[13px] text-gray-600"><NoBreak>{subtitle}</NoBreak></p>
         </div>
         <Link
           href={data.teamsPath}
@@ -141,7 +142,7 @@ export function PeopleTeamList({ data }: { data: PeopleDTO }) {
 function Pair({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-wrap gap-x-2">
-      <dt className="text-gray-600">{label}:</dt>
+      <dt className="text-gray-600"><NoBreak>{label}</NoBreak>:</dt>
       <dd className="min-w-0 text-gray-900">{children}</dd>
     </div>
   )
@@ -157,20 +158,19 @@ function SafeguardingBanner({ data }: { data: PeopleDTO }) {
       <div className="min-w-0">
         {leadName ? (
           <p>
-            <strong className="font-semibold">Safeguarding lead: {leadName}</strong>, reachable all day on <span className="whitespace-nowrap">{fmtDay(data.eventDay)}</span>.
-            Under-18s see only their own tasks and the team channel, and are contacted through the team channel only. {leadName} is added
-            to every channel with an under-18, so at least two adults are always in it. They never see anyone&apos;s contact details or own a
+            <strong className="font-semibold">Safeguarding lead: {leadName}</strong>, reachable all day on <span className="whitespace-nowrap">{fmtDay(data.eventDay)}</span>. <NoBreak>Under-18s</NoBreak> see only their own tasks and the team channel, and are contacted through the team channel only. {leadName} is added
+            to every channel with an <NoBreak>under-18</NoBreak>, so at least two adults are always in it. They never see anyone&apos;s contact details or own a
             contact, and each has an adult supervisor and a parent consent form.
           </p>
         ) : (
           <p>
-            <strong className="font-semibold">No safeguarding lead is set yet.</strong> Set one before anyone under 18 joins. Under-18s see
+            <strong className="font-semibold">No safeguarding lead is set yet.</strong> Set one before anyone <NoBreak>under 18</NoBreak> joins. <NoBreak>Under-18s</NoBreak> see
             only their own tasks and the team channel, never anyone&apos;s contact details, and each needs an adult supervisor and a parent
             consent form.
           </p>
         )}
         <p className="mt-1.5">
-          <strong className="font-semibold">Under-18s on this plan:</strong>{' '}
+          <strong className="font-semibold"><NoBreak>Under-18s</NoBreak> on this plan:</strong>{' '}
           {s.minors === 0 ? (
             'none'
           ) : (
@@ -179,15 +179,19 @@ function SafeguardingBanner({ data }: { data: PeopleDTO }) {
               {s.consentOnFile !== null && missing !== null && s.supervised !== null && (
                 <>
                   {' · parent consent: '}
-                  {s.consentOnFile} ✓{missing > 0 ? <> · {missing} missing ▲</> : null}
+                  <NoBreak>{s.consentOnFile}</NoBreak> ✓{missing > 0 ? <> · {missing} missing ▲</> : null}
                   {' · supervisor named: '}
-                  {s.supervised} of {s.places}
+                  {s.supervised} of <NoBreak>{s.places}</NoBreak>
                   {s.supervised < s.places ? ' ▲' : ' ✓'}
                 </>
               )}
             </>
           )}
         </p>
+        {/* Phase 3 (GUESTS): guests coming to the event, from guestCounts (counts only). */}
+        {(data as PeopleDTO & { guestLine?: string | null }).guestLine && (
+          <p className="mt-1.5"><NoBreak>{(data as PeopleDTO & { guestLine?: string | null }).guestLine}</NoBreak></p>
+        )}
       </div>
     </div>
   )
@@ -197,7 +201,7 @@ function PersonCell({ row }: { row: PeopleRowDTO }) {
   return (
     <div className="min-w-0">
       <div className="break-words font-semibold text-gray-900">{row.person.name}</div>
-      {row.notes.length > 0 && <div className={cn(small, 'font-normal')}>{row.notes.join(' · ')}</div>}
+      {row.notes.length > 0 && <div className={cn(small, 'font-normal')}><NoBreak>{row.notes.join(' · ')}</NoBreak></div>}
     </div>
   )
 }
@@ -219,9 +223,9 @@ function RoleCell({ row }: { row: PeopleRowDTO }) {
       {row.roleLabel === 'Lead' ? (
         <span className={cn(pill, 'bg-[#E0F2FE] text-[#0C4A6E]')}>Lead</span>
       ) : row.roleLabel === 'Ambassador · Under 18' ? (
-        <span className={cn(pill, 'bg-[#FEF3C7] text-[#92400E]')}>Ambassador · Under 18</span>
+        <span className={cn(pill, 'bg-[#FEF3C7] text-[#92400E]')}><span>Ambassador · <NoBreak>Under 18</NoBreak></span></span>
       ) : (
-        <span className="text-gray-900">{row.roleLabel}</span>
+        <span className="text-gray-900"><NoBreak>{row.roleLabel}</NoBreak></span>
       )}
       {row.accountRole && (
         <span className="text-gray-600">
@@ -252,11 +256,11 @@ function SupervisorCell({ row, canEdit, onEdit }: { row: PeopleRowDTO; canEdit: 
       {row.minor.map((place) => (
         <li key={place.teamId} className="flex flex-wrap items-center gap-x-2">
           <span>
-            {placeLabel(row, place)}
+            <NoBreak>{placeLabel(row, place)}</NoBreak>
             {!place.shown ? (
               <span className={small}>Not shown</span>
             ) : place.supervisor ? (
-              <span className="text-gray-900">{place.supervisor.name}</span>
+              <span className="text-gray-900"><NoBreak>{place.supervisor.name}</NoBreak></span>
             ) : (
               <span className="font-semibold text-[#B91C1C]">▲ Not set</span>
             )}
@@ -282,7 +286,7 @@ function ConsentCell({ row }: { row: PeopleRowDTO }) {
     <ul className="flex flex-col gap-1">
       {row.minor.map((place) => (
         <li key={place.teamId}>
-          {placeLabel(row, place)}
+          <NoBreak>{placeLabel(row, place)}</NoBreak>
           {!place.shown || place.consentOnFile === null ? (
             <span className={small}>Not shown</span>
           ) : place.consentOnFile ? (
@@ -337,9 +341,9 @@ function MinorDetailsDialog({
         }}
       >
         <DialogHeader className="pr-10 text-left">
-          <DialogTitle className="break-words text-lg font-semibold">{row.person.name} on {place.teamName}</DialogTitle>
+          <DialogTitle className="break-words text-lg font-semibold">{row.person.name} on <NoBreak>{place.teamName}</NoBreak></DialogTitle>
           <DialogDescription className="text-sm text-gray-700">
-            Under 18: name the adult who supervises them on the day, and record the parent consent form.
+            <NoBreak>Under 18</NoBreak>: name the adult who supervises them on the day, and record the parent consent form.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -393,7 +397,7 @@ function MinorDetailsDialog({
           </label>
           {error && (
             <p role="alert" className="text-sm font-semibold text-red-700">
-              {error}
+              <NoBreak>{error}</NoBreak>
             </p>
           )}
           <div className="flex flex-wrap gap-3">

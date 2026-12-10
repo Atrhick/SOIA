@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { eventPlanningOn } from '@/lib/event-plans/server'
+import { PLAN_DEFAULT_ZONE, eventClockText, eventInstant, eventNowKey, eventStoredToInput, eventZone, zoneLabel } from '@/lib/event-plans/dates'
+import { coachNamesForEvents } from '@/lib/event-plans/coach-events-server'
 import { AdminEventsClient } from './admin-events-client'
 
 async function getAllEvents() {
@@ -18,6 +20,7 @@ async function getAllEvents() {
           coach: true,
         },
       },
+      plan: { select: { timeZone: true } },
     },
   })
 }
@@ -43,6 +46,15 @@ export default async function AdminEventsPage() {
     }
   }
 
+  // P3-14: "Coach: {name}" on events a coach made.
+  const coachNames = await coachNamesForEvents(events)
+
+  // Event times are stored as typed: the wall clock in the event's own zone (its plan's, else America/Chicago),
+  // held in the UTC fields (see eventInputToStored in dates.ts). So "now" is compared as a wall clock in each
+  // event's zone. Worked out here once and passed down, so the server and the browser agree on "Past".
+  const now = new Date()
+  const isPast = (e: (typeof events)[number]) => eventStoredToInput(e.startDate) < eventNowKey(eventZone(e.plan), now)
+
   // Serialize data
   const serializedEvents = events.map((e) => ({
     id: e.id,
@@ -61,16 +73,21 @@ export default async function AdminEventsPage() {
       maybe: e.rsvps.filter((r) => r.status === 'MAYBE').length,
     },
     qualifiedCount: e.qualifications.filter((q) => q.status === 'QUALIFIED').length,
+    coachName: coachNames[e.id] ?? null,
+    zoneLabel: zoneLabel(eventZone(e.plan), eventInstant(e.startDate, eventZone(e.plan))),
+    startClock: eventClockText(e.startDate, eventZone(e.plan)),
+    hasPlanZone: !!e.plan,
+    past: isPast(e),
   }))
 
-  // Stats
-  const now = new Date()
+  // A new event has no plan yet, so its times are in the app default zone.
+  const newEventZoneLabel = zoneLabel(PLAN_DEFAULT_ZONE, now)
   const stats = {
     total: events.length,
-    upcoming: events.filter((e) => new Date(e.startDate) > now).length,
+    upcoming: events.filter((e) => !isPast(e)).length,
     active: events.filter((e) => e.isActive).length,
     totalRsvps: events.reduce((sum, e) => sum + e.rsvps.filter((r) => r.status === 'YES').length, 0),
   }
 
-  return <AdminEventsClient events={serializedEvents} stats={stats} planningOn={planningOn} planIds={planIds} archivedPlanIds={archivedPlanIds} />
+  return <AdminEventsClient events={serializedEvents} stats={stats} newEventZoneLabel={newEventZoneLabel} planningOn={planningOn} planIds={planIds} archivedPlanIds={archivedPlanIds} />
 }

@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { firstName } from './overview-format'
 import { bad, useFieldErrors } from './ros-forms'
 import { useReturnFocus } from './task-row'
+import { NoBreak } from '@/components/ui/no-break'
 
 const label = 'mb-1.5 block text-sm font-semibold text-gray-900'
 const input = cn(kit.input, 'h-11 rounded-lg')
@@ -37,7 +38,7 @@ function MoneyField({
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={label}>
-        {text}
+        <NoBreak>{text}</NoBreak>
       </label>
       <div className="relative">
         <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-gray-600">
@@ -55,7 +56,7 @@ function MoneyField({
           aria-describedby={describedBy}
         />
       </div>
-      {message}
+      <NoBreak>{message}</NoBreak>
     </div>
   )
 }
@@ -208,13 +209,13 @@ export function LineDialog({
     <Dialog open={open} onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader className="pr-10 text-left">
-          <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
+          <DialogTitle className="text-lg font-semibold"><NoBreak>{title}</NoBreak></DialogTitle>
           <DialogDescription className="text-sm text-gray-700">
-            {isIncome
+            <NoBreak>{isIncome
               ? 'Pledged or expected is what you count on; received is what has arrived.'
               : full
                 ? 'Planned is the approved amount. Committed is quotes we plan to accept and contracts, including what’s paid.'
-                : `You can update committed and spent. Going over the plan of ${formatMoney(line?.plannedCents ?? 0)} needs ${firstName(budget.approver.name)}’s OK.`}
+                : `You can update committed and spent. Going over the plan of ${formatMoney(line?.plannedCents ?? 0)} needs ${firstName(budget.approver.name)}’s OK.`}</NoBreak>
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-4">
@@ -222,7 +223,7 @@ export function LineDialog({
             <>
               <div>
                 <label htmlFor={`${id}-name`} className={label}>
-                  {isIncome ? 'Source' : 'Line'}
+                  <NoBreak>{isIncome ? 'Source' : 'Line'}</NoBreak>
                 </label>
                 <input
                   {...f.field('name')}
@@ -231,7 +232,7 @@ export function LineDialog({
                   onChange={(e) => setName(e.target.value)}
                   className={cn(input, f.err?.field === 'name' && bad)}
                 />
-                {f.message('name')}
+                <NoBreak>{f.message('name')}</NoBreak>
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="min-w-0">
@@ -246,7 +247,7 @@ export function LineDialog({
                       </option>
                     ))}
                   </select>
-                  {f.message('team')}
+                  <NoBreak>{f.message('team')}</NoBreak>
                 </div>
                 <div className="min-w-0">
                   <label htmlFor={`${id}-owner`} className={label}>
@@ -260,7 +261,7 @@ export function LineDialog({
                       </option>
                     ))}
                   </select>
-                  {f.message('owner')}
+                  <NoBreak>{f.message('owner')}</NoBreak>
                 </div>
               </div>
               {isIncome && (
@@ -281,7 +282,7 @@ export function LineDialog({
                       </option>
                     ))}
                   </select>
-                  {f.message('contact')}
+                  <NoBreak>{f.message('contact')}</NoBreak>
                   {budget.sponsorContacts.length === 0 && <p className="mt-1 text-sm text-gray-600">No sponsor contacts on the People tab yet.</p>}
                 </div>
               )}
@@ -328,7 +329,7 @@ export function LineDialog({
                 onChange={(e) => setReason(e.target.value)}
                 className={cn(kit.textarea, 'rounded-lg', f.err?.field === 'reason' && bad)}
               />
-              {f.message('reason')}
+              <NoBreak>{f.message('reason')}</NoBreak>
             </div>
           )}
           {!isIncome && full && budget.canEditAny && (
@@ -348,7 +349,7 @@ export function LineDialog({
               onChange={(e) => setNote(e.target.value)}
               className={cn(input, f.err?.field === 'note' && bad)}
             />
-            {f.message('note')}
+            <NoBreak>{f.message('note')}</NoBreak>
           </div>
           {f.general()}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -373,7 +374,7 @@ export function LineDialog({
                 Cancel
               </button>
               <button type="submit" disabled={pending} className={cn(kit.primary, 'h-11')}>
-                {pending ? 'Saving…' : willAsk ? 'Ask for the OK' : state?.mode === 'add' ? 'Add line' : 'Save'}
+                <NoBreak>{pending ? 'Saving…' : willAsk ? 'Ask for the OK' : state?.mode === 'add' ? 'Add line' : 'Save'}</NoBreak>
               </button>
             </span>
           </div>
@@ -425,16 +426,16 @@ export function DecideDialog({
             {req && line ? `${formatMoney(req.overByCents, { sign: true })} over plan for ${line.name}?` : 'Spending request'}
           </DialogTitle>
           <DialogDescription className="text-sm text-gray-700">
-            {req && line
+            <NoBreak>{req && line
               ? `${req.requestedBy.name} asks to commit ${formatMoney(req.newCommittedCents)} against a plan of ${formatMoney(line.plannedCents)}. Approving sets the line’s committed figure and logs the decision.`
-              : ''}
+              : ''}</NoBreak>
           </DialogDescription>
         </DialogHeader>
         {req && (
           <div className="flex min-w-0 flex-col gap-4">
             <div className="rounded-lg bg-gray-50 p-3 text-sm text-gray-900">
               <span className="font-semibold">Their reason: </span>
-              {req.reason}
+              <NoBreak>{req.reason}</NoBreak>
             </div>
             <div>
               <label htmlFor={`${id}-note`} className={label}>
@@ -444,7 +445,7 @@ export function DecideDialog({
             </div>
             {error && (
               <p role="alert" className="text-sm font-semibold text-red-700">
-                {error}
+                <NoBreak>{error}</NoBreak>
               </p>
             )}
             <div className="flex flex-wrap justify-end gap-3">
@@ -534,7 +535,7 @@ export function ApproverForm({ budget }: { budget: BudgetDTO }) {
       </select>
       {error && (
         <p id={`${id}-approver-err`} className="text-sm font-semibold text-red-700">
-          {error}
+          <NoBreak>{error}</NoBreak>
         </p>
       )}
       <span className="flex flex-wrap gap-2">

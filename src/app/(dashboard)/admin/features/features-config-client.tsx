@@ -15,6 +15,7 @@ import {
   Settings2,
   Loader2,
   Wallet,
+  CalendarRange,
 } from 'lucide-react'
 import { updateFeatureConfig } from '@/lib/actions/feature-config'
 
@@ -79,6 +80,12 @@ const FEATURE_META: Record<string, {
     description: 'Monthly cost of the app and its services. Admins always see it; grant others per person in User Management',
     icon: Wallet,
     color: 'bg-emerald-500',
+  },
+  EVENT_PLANNING: {
+    label: 'Event planning',
+    description: 'Plan conferences and meetings with teams, tasks, check-ins, budget and run of show',
+    icon: CalendarRange,
+    color: 'bg-sky-600',
   },
 }
 

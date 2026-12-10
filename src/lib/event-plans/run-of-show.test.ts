@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canAddWhatIf, canEditRunOfShow, canEditWhatIf, canLockRunOfShow, canPrintRowsFor, canSeeMinorConsent, isSensitiveWhatIf, changeSummary, changedNote, compareRows, dayRange, editMarks, endTime, isLocked,
+  canAddWhatIf, canEditRunOfShow, canEditWhatIf, canLockRunOfShow, canPrintRowsFor, canSeeMinorConsent, isSensitiveWhatIf, changeSummary, changedNote, compareRows, dayRange, dayRangeLabel, rosTime, rosTimeRange, editMarks, endTime, isLocked,
   NEW_IN_VERSION, fullNameIn, isNewInVersion, lockDay, lockProblem, namedIn, namesASpeaker, newRowMarks, parsePrintView, rowStatus, rowsForView, sortRows, summaryText, swapPlan,
 } from './run-of-show'
 
@@ -333,5 +333,35 @@ describe('printing rows for a person', () => {
     expect(canPrintRowsFor({ role: 'MEMBER', viewerId: 'a', targetId: 'b', leadsATeam: false })).toBe(false)
     expect(canPrintRowsFor({ role: 'SAFEGUARDING_LEAD', viewerId: 'a', targetId: 'b', leadsATeam: false })).toBe(false)
     expect(canPrintRowsFor({ role: 'MINOR', viewerId: 'a', targetId: 'a', leadsATeam: false })).toBe(false)
+  })
+})
+
+// A14 (QA round 4): run-of-show times read like the rest of the app, "8:30 am CT", the zone once per range.
+describe('run-of-show time words', () => {
+  const zone = 'America/Chicago'
+  it('a start: "8 am CT", keeping minutes that are not :00', () => {
+    expect(rosTime('08:00', zone, '2027-03-01')).toBe('8 am CT')
+    expect(rosTime('08:30', zone, '2027-03-01')).toBe('8:30 am CT')
+    expect(rosTime('18:00', zone, '2027-03-01')).toBe('6 pm CT')
+  })
+  it('a range shows the zone once: "8 am – 2 pm CT"', () => {
+    expect(rosTimeRange('08:00', '14:00', zone, '2027-03-01')).toBe('8\u00a0am – 2\u00a0pm\u00a0CT')
+    expect(rosTimeRange('08:30', '09:15', zone, '2027-03-01')).toBe('8:30 – 9:15\u00a0am\u00a0CT')
+    expect(rosTimeRange('23:00', '00:30', zone, '2027-03-01')).toBe('11\u00a0pm – 12:30\u00a0am\u00a0CT')
+  })
+  it('the day range: earliest start to latest end on that day', () => {
+    const rows = [
+      { day: '2027-03-01', startTime: '08:00', minutes: 60 },
+      { day: '2027-03-01', startTime: '13:00', minutes: 60 },
+      { day: '2027-02-28', startTime: '18:00', minutes: 120 },
+    ]
+    expect(dayRangeLabel(rows, '2027-03-01', zone)).toBe('8\u00a0am – 2\u00a0pm\u00a0CT')
+    expect(dayRangeLabel(rows, '2027-03-05', zone)).toBeNull()
+    expect(dayRangeLabel(rows, '2027-03-01', 'Europe/London')).toBe('8\u00a0am – 2\u00a0pm\u00a0GMT')
+  })
+  it('the "changed" note uses the same words', () => {
+    expect(changedNote({ changedInVersion: 3, previousStart: '09:30' }, 3, null, (t) => rosTime(t, zone, '2027-03-01'))).toBe(
+      'Was 9:30 am CT in version 2'
+    )
   })
 })

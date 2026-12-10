@@ -12,6 +12,7 @@ import { getCoachDashboard } from '@/lib/actions/crm'
 import { AlertBanner } from '@/components/ui/alert-banner'
 import { WelcomeHeader, SectionHeader } from '@/components/ui/page-header'
 import { InlineEmptyState } from '@/components/ui/empty-state'
+import { coachEventsWhere } from '@/lib/event-plans/coach-events-server'
 import {
   Users,
   CheckSquare,
@@ -110,11 +111,11 @@ async function getOnboardingTasks() {
   })
 }
 
-async function getUpcomingEvents() {
+// P3-14: organization events, plus coach events of this coach or with them on the plan (coachEventsWhere).
+async function getUpcomingEvents(userId: string) {
   return prisma.event.findMany({
     where: {
-      isActive: true,
-      startDate: { gte: new Date() },
+      AND: [coachEventsWhere(userId), { startDate: { gte: new Date() } }],
     },
     orderBy: { startDate: 'asc' },
     take: 3,
@@ -144,7 +145,7 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
   const [coachData, onboardingTasks, upcomingEvents] = await Promise.all([
     getCoachData(session.user.id),
     getOnboardingTasks(),
-    getUpcomingEvents(),
+    getUpcomingEvents(session.user.id),
   ])
 
   if (!coachData) {

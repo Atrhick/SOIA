@@ -12,7 +12,7 @@ export async function FilesPage({ planId, role }: { planId: string; role: PlanRo
   const files = await getPlanFiles(plan.header.planId)
   if (!files) notFound()
   return (
-    <PlanShell header={plan.header} current="files" addTask={addTaskProps(plan)}>
+    <PlanShell header={plan.header} current="files" addTask={addTaskProps(plan)} readOnly={viewer.isImpersonating}>
       <PlanFilesClient planId={plan.header.planId} files={files} readOnly={viewer.isImpersonating} />
     </PlanShell>
   )

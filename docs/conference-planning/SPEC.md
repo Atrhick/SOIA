@@ -515,7 +515,7 @@ All use `layout(body, cta, after, { audience: 'prospect' })` and `esc()` from `s
 | G8 | Guest (or parent) | Your place at {Event} is cancelled | Sent when staff remove someone. "If you think this is a mistake, reply to this email." |
 
 - **Reply-to:** the event lead's email (not shown on the page).
-- **No staff emails.** Staff get in-app notices only: the guest-team lead and the safeguarding lead get one notice per plan per day listing under-18s whose consent was declined or expired (`guest-notify.ts`).
+- **No staff emails.** Staff get in-app notices only: the guest-team lead and the safeguarding lead get one notice per under-18 per day when their consent is declined or expires (race-safe; erased with that guest; QA N7, 2026-12-10) (`guest-notify.ts`).
 
 ### Scheduled job
 `runGuestJobs(now)` in `src/lib/event-plans/guests-jobs.ts` sends G5 and G6 and expires consent. Every claim is a conditional `updateMany`, as `nudges.ts` does. It is called from the existing `/api/cron/discovery-reminders` route: one added line, the same `CRON_SECRET`, so no new production scheduler entry is needed. It does nothing when the flag is off.
@@ -578,7 +578,7 @@ Every number is a count, with no names, so COUNTS viewers get the same figures.
 - A full-page link (`<a href>`, not `<Link>`) from the Guests tab, the run-of-show card and the plan header on the event day, so the service worker sees a real navigation.
 - **Server checks when online:** the flag, a session (else `/login?callbackUrl=`), plan access, FULL or DESK, not a minor, not view-as. Otherwise the page is a 404.
 - **What the server-rendered HTML holds:** only the plan id, the event name and day, the viewer's first name and the safeguarding lead's name. No guest data is in the HTML. Guest data comes only from the JSON API, so the cached page shell holds nothing private.
-- **Bottom bar:** Today · Check-in · Team channel (from PhoneDay; "Run of show" is the "Today" list). Each item is at least 44px, with word and icon.
+- **Bottom bar:** Today · Run of show · Check-in · Channel (the team channel; single-line 12px labels) (as in PhoneDay; QA F10, 2026-12-10). Run of show is read-only, comes from the run-of-show loader for that viewer, and is kept in the offline list. Each item is at least 44px, with word and icon. Check-in and sign-out are refused before the event day starts in the plan's zone (server clock; QA N4).
 
 ### "Today" view (PhoneDay)
 - "Now" and "Next" from the event-day run-of-show rows where the viewer is on point, with "in 50 min" countdowns.
@@ -648,7 +648,7 @@ Today it caches nothing on purpose. The change is narrow, and every other path k
 
 ### P3-7a. Server-ordered wipe (QA addition, 2026-12-09)
 - The device clock is not trusted for the wipe. Every desk sync and every list download answers with `purge: true` once the server's today (plan time zone) is past event day + `deskPurgeAfterDays`, or when the plan is archived, the viewer has lost desk access, or the sign-up is deleted. On `purge: true` the desk deletes its IndexedDB store, its queue and any cached list before doing anything else, and shows "This event's guest list has been removed from this device."
-- A desk that comes back online after the wipe day therefore holds nothing after its first contact with the server. Queued check-ins from the event day are still sent first (the server accepts them only up to the purge time; later ones are refused and dropped).
+- A desk that comes back online after the wipe day therefore holds nothing after its first contact with the server. Queued check-ins from the event day are still sent first. The server clamps each op's time to between the guest's sign-up and the moment it receives the op (the device clock is never trusted), and refuses ops that arrive after the purge time, except within a 15-minute grace period for an op whose clamped time is before the cut-off (QA S1, 2026-12-10). A sign-out to the pickup adult can't be undone at the desk.
 - The local clock-based wipe stays as a second safety net.
 - Tests: purge decision (pure, time-zone edges); sync after purge day returns `purge: true` and no guest data.
 
@@ -789,3 +789,93 @@ Route `/{role}/plans/[planId]/debrief` (tab "Debrief", after Budget), plus `/deb
 3. **How long we keep guest details.** **Default:** names, emails and phones are erased 180 days after the event (the counts and check-in totals stay for the debrief and funders). The job does it.
 4. **Parent phone numbers on the desk phones.** **Default: yes, for under-18s only.** Only on Registration adults' devices, and wiped the day after the event. Needed for sign-out and consent problems.
 5. **Youth voice in the debrief.** Should under-18 team members answer a short "What did you enjoy / what would you change" on their phone? **Default: not in Phase 3**; it can be added later as a minor-safe form.
+
+## P3-14. Coaches create and run events (owner, via QA, 2026-12-09)
+
+The owner's words: "coaches can create and run events". Everything else in sections 0 to 8, Phase 2 and P3-1 to P3-13 still applies. A plan a coach runs is an ordinary plan; only who may make it, who sees it and who approves it change. The build area is COACH-EVENTS in `BUILD-PHASE3.md`.
+
+### Words
+- A **coach event** is an event a coach made (`Event.coachUserId` set). Every older event, and every event an admin makes, is an **organization event**.
+- "Plan this event" is the existing set-up screen, reached from the coach's own event.
+
+### Data (additive; in the schema since step 0)
+- `Event.createdById String?`: who made it (admin or coach). Null on older events.
+- `Event.coachUserId String?` (indexed): the coach who owns the event (a User id). Null = organization event.
+- `Event.programId String?` → `CoachProgram` (SetNull): the coach's own program it is for. Optional; the picker lists only programs where `CoachProgram.coachId` is the coach's profile.
+- `User.safeguardingLeadApprovedAt DateTime?`, `User.safeguardingLeadApprovedById String?`: an admin has approved this adult as a plan safeguarding lead. Only admins set or clear it.
+- `EventPlan.signupApprovedAt DateTime?`, `EventPlan.signupApprovedById String?`: an admin's OK for a coach event's public sign-up page.
+
+### Pure rules (`src/lib/event-plans/coach-events.ts`, tested in `coach-events.test.ts`)
+- `isCoachEvent(event)`: `coachUserId` is set.
+- `signupApprovalState({ coachEvent, signupApprovedAt })`: `NOT_NEEDED` (organization event), `WAITING` or `APPROVED`.
+- `publicSignupState({ open, approval })`: `CLOSED`, `COMING_SOON` (open but WAITING) or `OPEN`.
+- `isApprovedSafeguardingLead(p)`: an adult who is an admin or has `safeguardingLeadApprovedAt`.
+- `checkSafeguardingLeadChoice({ candidate, coachEvent, setterIsAdmin })`: never an under-18; an approved lead is required on a coach event, and whenever the person choosing isn't an admin. So a coach can't name themselves (or any unapproved adult) on any plan, and an admin who wants an unapproved adult on a coach event approves that person first. On an organization event an admin may still pick any adult, as today.
+- `minorsAllowedError({ safeguardingLead, coachEvent })`: every plan needs a safeguarding lead before an under-18 joins a team or is added as a guest; on a coach event, it must be an approved one. A lead an admin already picked on an organization plan still counts, so existing plans keep working.
+- `canCreateEvents({ isAdmin, isCoach, coachEventsOn })`: admins always; coaches only when "Available to Coaches" is on; ambassadors never.
+- `canPlanEvent({ isAdmin, isCoach, viewerId, coachUserId, coachEventsOn })`: admins any event; a coach only their own coach event.
+- Server: `minorsAllowedOnPlan(planId)` and `signupApprovalForPlan(plan)` in `coach-events-server.ts`.
+
+### Feature switch
+- `coachEventsOn()` = FeatureConfig `EVENT_PLANNING` with `isEnabled` **and** `enabledForCoaches` ("Available to Coaches"). With it off, coaches see no "New event" or "Plan this event", and the coach routes below are 404s. Plans a coach already runs keep working (they are plans; the Phase 1 flag still governs them).
+- No new flag.
+
+### Create
+- `/coach/events` gets a **"New event"** button (today the page is RSVP only). The form: name, start date and time, end (optional), place, description, and "For which program?" (the coach's own programs, or "Not for one program").
+- The event is saved with `createdById` = `coachUserId` = the coach, `isActive: true`, and no qualification requirements.
+- A coach can edit their own event (same fields) and delete it while it has no plan. An event with a plan can't be deleted, only archived (unchanged).
+- Moving the date of an event with a plan goes through the existing `movePlanForEvent`.
+
+### Plan
+- **"Plan this event"** shows on the coach's own events with no plan yet, at `/coach/events/[eventId]/plan/new`. It is the existing set-up screen (Meeting, Conference or Blank). Saved templates stay admin-only.
+- The coach is the event lead by default. They may pick another adult from their own people.
+- **Their own people** are: their approved ambassadors (`CoachProfile.ambassadors`), other coaches, and admins. Anyone already on the plan also counts. This list feeds every lead, member and supervisor picker on a coach event. The server checks it too (`coachPeopleIds(coachUserId)`).
+- **The safeguarding lead picker** lists only approved leads (`SafeguardingLeadOption`, with admins marked). It may stay empty at set-up; under-18s are then refused until one is set. If the list is empty: "No one is approved as a safeguarding lead yet. Ask an admin." If the coach is approved, they may pick themselves.
+
+### Run
+The coach runs the plan as event lead, with the event lead's rights in section 2 and Phase 2 (teams, leads, check-in, decisions, people, budget, run of show, guests, debrief). There are no new permissions; the plan pages read the same `PlanViewerRole`.
+
+### Safeguarding (rules unchanged, one stricter check)
+- Sections 2 and P3-3 apply in full: two adults in any channel with an under-18, the safeguarding lead in every team channel with an under-18, consent, and a supervisor named.
+- New check on **every** under-18 path: team member add (`addTeamMember`) and guest add (public sign-up, hand-add, upload, walk-up). Each calls `minorsAllowedOnPlan(planId)` and refuses with its text.
+  - **Public sign-up:** "Are you 18 or older?" No → "This event can't take sign-ups from under-18s yet." Same if `minorsWelcome` is off.
+  - **Bringing a child:** an adult's "Bringing someone under 18?" is hidden when under-18s aren't allowed.
+- New check on **every** safeguarding lead change (`createPlanFromEvent`, `updatePlan`): `checkSafeguardingLeadChoice`.
+- Taking away a person's approval doesn't change plans where they're already the lead. On a coach event, new under-18s are then refused until an admin approves them again or a new lead is set. Admins see this on the oversight list: "Safeguarding lead not approved ▲".
+
+### Admin oversight
+- `/admin/plans/coach-events`: every coach event, newest first. Columns: event, day, coach, program, plan (link, or "No plan yet"), event lead, safeguarding lead (✓ approved / ▲ not approved / "None"), sign-up (Closed / ◆ Waiting for approval / ● Live), guests registered. Rows use `CoachEventRowDTO`.
+- **Row actions (admin only, not while viewing as someone else):**
+  - "Approve sign-up page" / "Take the page offline" (sets or clears `signupApprovedAt`);
+  - "Step in as event lead" (sets `eventLeadId` to the admin, through the same checks as `updatePlan`; audited);
+  - "Archive plan" (the existing `archivePlan`).
+- Admins see coach events on `/admin/events` as today, with a "Coach: {name}" line on each.
+- `/admin/plans` already lists every plan for admins; coach plans get the same "Coach: {name}" line.
+- **Approved safeguarding leads:** in Admin > Users, a user's settings get "Approved safeguarding lead" (a tick, adults only, admin only). It sets or clears the two User fields and writes an audit row (`USER_SAFEGUARDING_LEAD_APPROVED` / `..._REMOVED`).
+
+### Sign-up approval
+- An organization event's page works as P3-4 says.
+- A coach event's page: when `signupOpen` but not approved, `/event/[slug]` shows the event name, date and place and "Coming soon. Sign-up opens once it's ready." No form; the server refuses a submit. `PublicEventDTO.comingSoon` = true.
+- On the Guests tab, the sign-up panel shows "◆ Waiting for an admin to approve this page" (`SignupSettingsDTO.approval`).
+- Approval stays when the coach edits the intro or price note. An admin can take the page offline at any time.
+- The coach gets one in-app notice when the page is approved.
+
+### Limits
+- A coach sees and edits only coach events they created, plus any plan they are on (as Phases 1 and 2 already do).
+- **Event lists for coaches** (`/coach/events` and the upcoming events on `/coach`, today the only non-admin lists of `Event` rows; ambassadors have none, and RSVPs are coach-only):
+  - organization events show as today;
+  - a coach event shows only to its coach and to coaches on its plan.
+- Other coaches don't see it unless they are added to its plan.
+- Ambassadors never create or plan events.
+- Every coach action re-reads the event from the database and checks `coachUserId === viewer`. Nothing from the browser is trusted.
+
+### Tests (in `coach-events.test.ts`; the first four are written)
+- a coach can't plan an event that isn't theirs (`canPlanEvent`);
+- a coach can't make themselves safeguarding lead without approval (`checkSafeguardingLeadChoice`);
+- an under-18 is refused on a coach's plan until an approved safeguarding lead is set (`minorsAllowedError`);
+- a coach's public page stays hidden until approved (`signupApprovalState` + `publicSignupState`).
+
+COACH-EVENTS adds the following tests:
+- event visibility (`coachEventVisibleTo`, pure: organization events to all coaches; a coach event to its coach and coaches on its plan, never other coaches);
+- `coachPeopleIds` filtering for the lead and member pickers;
+- in `scripts/qa/event-guests-check.ts`, a second coach gets a 404 on the first coach's plan, event edit and set-up routes, and `/event/<slug>` of an unapproved coach page holds no form.

@@ -9,6 +9,7 @@ import { TEAM_NAME_MAX, TEAM_TEXT_MAX, teamFormProblems } from '@/lib/event-plan
 import type { PlanAdultDTO, PlanTeamDTO } from '@/lib/event-plans/types'
 import { cn } from '@/lib/utils'
 import { useReturnFocus } from './task-row'
+import { nb, NoBreak } from '@/components/ui/no-break'
 
 /**
  * "Add a team" (team = undefined) or "Edit team". Adding: admins and the event lead (addTeam). Editing: the
@@ -97,11 +98,11 @@ export function TeamFormDialog({
         <DialogHeader className="pr-10 text-left">
           <DialogTitle className="text-lg font-semibold">{isEdit ? `Edit team · ${team?.name}` : 'Add a team'}</DialogTitle>
           <DialogDescription className="text-sm text-gray-700">
-            {isEdit
+            <NoBreak>{isEdit
               ? canChangeLead
                 ? 'Change the name, the lead and what the team owns. A new lead joins the team and its channel.'
                 : 'Change the name and what the team owns. Only the event lead or an admin can change the lead.'
-              : 'Each team has one adult lead. The team gets its own private channel with the lead and the safeguarding lead; members join it as they are added.'}
+              : 'Each team has one adult lead. The team gets its own private channel with the lead and the safeguarding lead; members join it as they are added.'}</NoBreak>
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-4">
@@ -149,8 +150,8 @@ export function TeamFormDialog({
                 <span className="block font-medium">Adults only</span>
                 <span className="block text-[13px] text-gray-600">
                   {hasMinor && !adultsOnly
-                    ? 'Someone under 18 is on this team. Move them to another team first.'
-                    : 'For teams that hold contacts or money. Under-18s can’t be added.'}
+                    ? nb('Someone under 18 is on this team. Move them to another team first.')
+                    : nb('For teams that hold contacts or money. Under-18s can’t be added.')}
                 </span>
               </span>
             </label>
@@ -185,7 +186,7 @@ export function TeamFormDialog({
           </div>
           {error && (
             <p role="alert" className="text-sm font-semibold text-red-700">
-              {error}
+              <NoBreak>{error}</NoBreak>
             </p>
           )}
           <div className="flex flex-wrap gap-3">

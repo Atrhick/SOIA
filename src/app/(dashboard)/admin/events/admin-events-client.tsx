@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { createEvent, updateEvent, deleteEvent } from '@/lib/actions/events'
+import { fmtDay } from '@/components/event-plans/overview-format'
+import { eventStoredToInput } from '@/lib/event-plans/dates'
 import {
   Calendar,
   Plus,
@@ -17,6 +19,7 @@ import {
   CheckCircle,
   Clock,
 } from 'lucide-react'
+import { NoBreak } from '@/components/ui/no-break'
 
 interface Event {
   id: string
@@ -35,6 +38,16 @@ interface Event {
     maybe: number
   }
   qualifiedCount: number
+  /** P3-14: the coach who made it (a coach event), else null. */
+  coachName?: string | null
+  /** The event's zone label as on its day ("PT"): its plan's zone, else the app default. */
+  zoneLabel: string
+  /** The start time with its zone label, "8 am PT". */
+  startClock: string
+  /** The zone comes from the event's plan (not the app default). */
+  hasPlanZone: boolean
+  /** Started already (worked out on the server, in the event's zone). */
+  past: boolean
 }
 
 interface Stats {
@@ -47,12 +60,15 @@ interface Stats {
 export function AdminEventsClient({
   events,
   stats,
+  newEventZoneLabel,
   planningOn = false,
   planIds = {},
   archivedPlanIds = {},
 }: {
   events: Event[]
   stats: Stats
+  /** The app default zone's label ("CT"): a new event has no plan, so its times are in that zone. */
+  newEventZoneLabel: string
   /** Event planning (FeatureConfig EVENT_PLANNING) is on: show "Plan this event" / "Open plan". */
   planningOn?: boolean
   /** eventId -> planId for events that already have a plan. */
@@ -99,7 +115,9 @@ export function AdminEventsClient({
     setShowForm(true)
   }
 
-  const isPast = (dateStr: string) => new Date(dateStr) < new Date()
+  // Event dates are stored as typed (the wall clock in the event's zone, in the UTC fields; see eventInputToStored),
+  // so they are read straight from the string: the same day on the server and in every browser, whatever its zone.
+  const showDay = (dateStr: string) => fmtDay(dateStr.slice(0, 10), { year: true })
 
   return (
     <div className="space-y-6">
@@ -172,7 +190,7 @@ export function AdminEventsClient({
       </div>
 
       {error && (
-        <div role="alert" className="p-4 bg-red-50 text-red-700 rounded-lg">{error}</div>
+        <div role="alert" className="p-4 bg-red-50 text-red-700 rounded-lg"><NoBreak>{error}</NoBreak></div>
       )}
 
       {/* Create/Edit Form */}
@@ -219,16 +237,27 @@ export function AdminEventsClient({
                   name="startDate"
                   label="Start Date"
                   type="datetime-local"
-                  defaultValue={editingEvent?.startDate?.slice(0, 16)}
+                  defaultValue={editingEvent ? eventStoredToInput(editingEvent.startDate) : undefined}
                   required
                 />
                 <Input
                   name="endDate"
                   label="End Date (optional)"
                   type="datetime-local"
-                  defaultValue={editingEvent?.endDate?.slice(0, 16) || ''}
+                  defaultValue={editingEvent?.endDate ? eventStoredToInput(editingEvent.endDate) : ''}
                 />
               </div>
+              <p className="text-sm text-gray-700">
+                <NoBreak>{editingEvent?.hasPlanZone
+                  ? `Times are ${editingEvent.zoneLabel}, the time zone set on this event's plan.`
+                  : `Times are ${editingEvent?.zoneLabel ?? newEventZoneLabel} (Central Time).`}</NoBreak>
+              </p>
+              {editingEvent && (planIds[editingEvent.id] || archivedPlanIds[editingEvent.id]) && (
+                <p className="text-sm text-gray-700">
+                  This event has a plan. If you move the day, its open tasks and milestones move with it, and so does its run of
+                  show (same times, new day). Owners get one message listing what moved.
+                </p>
+              )}
 
               <div className="border-t pt-4">
                 <h4 className="font-medium mb-3">Qualification Requirements</h4>
@@ -311,22 +340,23 @@ export function AdminEventsClient({
                         {!event.isActive && (
                           <Badge variant="secondary">Inactive</Badge>
                         )}
-                        {isPast(event.startDate) && (
+                        {event.past && (
                           <Badge variant="secondary">Past</Badge>
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-gray-500">
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
-                          {new Date(event.startDate).toLocaleDateString()}
-                          {event.endDate && ` - ${new Date(event.endDate).toLocaleDateString()}`}
+                          {showDay(event.startDate)} · {event.startClock}
+                          {event.endDate && event.endDate.slice(0, 10) !== event.startDate.slice(0, 10) && ` - ${showDay(event.endDate)}`}
                         </span>
                         {event.location && (
                           <span className="flex items-center gap-1">
                             <MapPin className="h-3 w-3" />
-                            {event.location}
+                            <NoBreak>{event.location}</NoBreak>
                           </span>
                         )}
+                        {event.coachName && <span className="text-gray-700">Coach: {event.coachName}</span>}
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -350,13 +380,14 @@ export function AdminEventsClient({
                             ? 'inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-3.5 text-sm font-medium text-gray-700 hover:bg-gray-50'
                             : 'inline-flex min-h-[44px] items-center rounded-lg bg-primary-700 px-3.5 text-sm font-semibold text-white hover:bg-primary-800'}
                         >
-                          {planIds[event.id] ? 'Open plan' : 'Plan this event'}
+                          <NoBreak>{planIds[event.id] ? 'Open plan' : 'Plan this event'}</NoBreak>
                           <span className="sr-only"> for {event.name}</span>
                         </Link>
                       )}
                       <Button
                         size="sm"
                         variant="outline"
+                        className="h-11 min-w-[44px]"
                         onClick={() => handleEdit(event)}
                         aria-label={`Edit ${event.name}`}
                         title="Edit event"
@@ -366,7 +397,7 @@ export function AdminEventsClient({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="text-red-600"
+                        className="h-11 min-w-[44px] text-red-600"
                         onClick={() => handleDelete(event.id)}
                         aria-label={`Delete ${event.name}`}
                         title="Delete event"
@@ -377,23 +408,24 @@ export function AdminEventsClient({
                   </div>
 
                   {event.description && (
-                    <p className="text-sm text-gray-600">{event.description}</p>
+                    <p className="text-sm text-gray-600"><NoBreak>{event.description}</NoBreak></p>
                   )}
 
-                  <div className="flex gap-4 text-sm">
-                    <div className="flex items-center gap-1">
-                      <span className="text-gray-500">RSVPs:</span>
-                      <Badge variant="success" className="text-xs">
+                  {/* QA D4: each pill stays on one line ("0 Yes", "Qualified: 0"); the row wraps between pills. */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="whitespace-nowrap text-gray-500">RSVPs:</span>
+                      <Badge variant="success" className="whitespace-nowrap text-xs">
                         {event.rsvpCounts.yes} Yes
                       </Badge>
-                      <Badge variant="secondary" className="text-xs">
+                      <Badge variant="secondary" className="whitespace-nowrap text-xs">
                         {event.rsvpCounts.maybe} Maybe
                       </Badge>
-                      <Badge variant="destructive" className="text-xs">
+                      <Badge variant="destructive" className="whitespace-nowrap text-xs">
                         {event.rsvpCounts.no} No
                       </Badge>
                     </div>
-                    <span className="text-gray-500">
+                    <span className="whitespace-nowrap text-gray-500">
                       Qualified: {event.qualifiedCount}
                     </span>
                   </div>

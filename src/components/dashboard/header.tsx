@@ -23,6 +23,7 @@ import { ASSOCIATE_LABELS, ROLE_VIEW_NAMES, isAssociateRole, isSwitchableRole } 
 import { useToast } from '@/components/ui/kit/toast'
 import { setMessageEmails } from '@/lib/actions/message-settings'
 import { updateSession } from '@/lib/session-update'
+import { clearDeskData } from '@/components/event-desk/desk-store'
 
 interface HeaderProps {
   user: {
@@ -128,7 +129,7 @@ export function Header({ user }: HeaderProps) {
       <header className="fixed top-0 left-0 right-0 z-30 bg-white border-b border-gray-200 lg:left-64">
         {/* Impersonation Banner */}
         {user.isImpersonating && (
-          <div className="bg-amber-400 text-amber-950 px-4 py-1.5">
+          <div className="bg-amber-400 text-amber-950 px-4 py-1">
             <div className="flex items-center justify-center gap-3">
               <Shield className="w-4 h-4 shrink-0" />
               <span className="min-w-0 truncate text-sm font-medium" title={user.email}>
@@ -139,9 +140,10 @@ export function Header({ user }: HeaderProps) {
                 size="sm"
                 variant="secondary"
                 onClick={handleStopImpersonating}
-                className="h-6 px-2 text-xs bg-white text-amber-900 hover:bg-amber-50"
+                className="h-11 shrink-0 px-3 text-sm bg-white text-amber-900 hover:bg-amber-50"
               >
-                <ArrowLeftRight className="w-3 h-3 mr-1" />
+                {/* 44px tall: a comfortable tap target. The banner is 52px; the dashboard layout's main padding allows for it. */}
+                <ArrowLeftRight className="w-4 h-4 mr-1.5" />
                 Switch Back
               </Button>
             </div>
@@ -156,7 +158,7 @@ export function Header({ user }: HeaderProps) {
               aria-label="Open menu"
               aria-controls="dashboard-sidebar"
               aria-expanded={mobileNav.open}
-              className="-ml-2 rounded-md p-2 text-gray-600 hover:bg-gray-100 lg:hidden"
+              className="-ml-2 inline-flex h-11 w-11 flex-none items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -273,7 +275,15 @@ export function Header({ user }: HeaderProps) {
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem
-                  onClick={() => signOut({ callbackUrl: '/login' })}
+                  onClick={async () => {
+                    // Event plans Phase 3: the Check-in desk's stored guest list goes with the sign-out.
+                    try {
+                      await clearDeskData()
+                    } catch {
+                      /* nothing stored */
+                    }
+                    await signOut({ callbackUrl: '/login' })
+                  }}
                   className="text-red-600 cursor-pointer"
                 >
                   <LogOut className="mr-2 h-4 w-4" />

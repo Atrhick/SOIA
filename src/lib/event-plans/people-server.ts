@@ -15,6 +15,8 @@ import {
   type PeopleRowDTO, type PlanContactDTO,
 } from './contacts'
 import type { PersonRef, PlanViewer } from './types'
+import { guestCounts } from './guests-server' // Phase 3 (GUESTS)
+import { minorGuestLine } from './guests' // Phase 3 (GUESTS)
 
 /** The account role, worded as Teams & tasks words it (server.ts roleLabelFor): Coach, Ambassador, Admin. */
 function accountRoleOf(p: PersonInfo | undefined): string | null {
@@ -25,7 +27,7 @@ function accountRoleOf(p: PersonInfo | undefined): string | null {
   return roleWord(p.role) || null
 }
 
-export async function getPeopleForViewer(planId: string, viewer: PlanViewer): Promise<PeopleDTO | null> {
+export async function getPeopleForViewer(planId: string, viewer: PlanViewer): Promise<(PeopleDTO & { guestLine?: string | null }) | null> {
   if (!(await eventPlanningOn())) return null
   if (viewer.isMinor) return null
   const access = await loadPlanAccess(planId, viewer)
@@ -165,8 +167,12 @@ export async function getPeopleForViewer(planId: string, viewer: PlanViewer): Pr
     .sort((a, b) => a.name.localeCompare(b.name))
   const mayAdd = canAddContact({ role, leadsATeam })
   const canEditMinorDetails = seesAllMinors
+  // Phase 3 (GUESTS): the under-18 guest line in the safeguarding banner (counts only, no names).
+  const gc = await guestCounts(plan.id)
+  const guestLine = gc.registered > 0 || gc.waitlisted > 0 || gc.signupOpen ? `${minorGuestLine(gc)}. A guest without consent can't be checked in.` : null
 
   return {
+    guestLine,
     planId: plan.id,
     teamsPath: `${planBasePath(viewer, plan.id)}/teams`,
     eventDay: eventDayKey(plan.event.startDate),

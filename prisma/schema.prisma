@@ -31,21 +31,24 @@ enum UserStatus {
 }
 
 model User {
-  id               String     @id @default(cuid())
-  email            String     @unique
-  password         String
-  role             UserRole   @default(COACH)
+  id                           String     @id @default(cuid())
+  email                        String     @unique
+  password                     String
+  role                         UserRole   @default(COACH)
   // Other roles this login can switch to (ADMIN, COACH, AMBASSADOR). `role` is always the highest one held,
   // so "all admins" queries still find them; the active view lives in the session (see role-view.ts).
-  extraRoles       UserRole[] @default([])
-  status           UserStatus @default(ACTIVE)
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  extraRoles                   UserRole[] @default([])
+  status                       UserStatus @default(ACTIVE)
+  createdAt                    DateTime   @default(now())
+  updatedAt                    DateTime   @updatedAt
   // Admin person page: last successful sign-in, and last time they used the app (updated at most every 10 minutes).
-  lastLoginAt      DateTime?
-  lastSeenAt       DateTime?
+  lastLoginAt                  DateTime?
+  lastSeenAt                   DateTime?
   // Off = no emails about unread direct messages (bell and phone notices still come). Set from the menu under their name.
-  messageEmailsOff Boolean    @default(false)
+  messageEmailsOff             Boolean    @default(false)
+  // Event plans P3-14: an admin has approved this adult as a plan safeguarding lead (admins never need it).
+  safeguardingLeadApprovedAt   DateTime?
+  safeguardingLeadApprovedById String?
 
   // Relations
   coachProfile        CoachProfile?
@@ -921,6 +924,12 @@ model Event {
 
   isActive Boolean @default(true)
 
+  // Event plans P3-14 (coaches create and run events). Null on every older event.
+  createdById String? // User ID of whoever made it (admin or coach)
+  coachUserId String? // the coach who owns it (User ID); null = an organization event made by an admin
+  programId   String? // the coach's own program it is for, if any
+  program     CoachProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -929,6 +938,7 @@ model Event {
   rsvps          EventRSVP[]
   plan           EventPlan?
 
+  @@index([coachUserId])
   @@map("events")
 }
 
@@ -2948,6 +2958,7 @@ model CoachProgram {
   infoQuestions       ProgramInfoQuestion[]
   pageEvents          ProgramPageEvent[]
   tasks               Task[]
+  events              Event[] // P3-14: events a coach made for this program
 
   @@index([ambassadorId])
   @@index([coachId])
@@ -3749,14 +3760,34 @@ model EventPlan {
   // First aid on the day (optional; often venue staff, so free text, not a user). Adults only: never shown to under-18s.
   firstAidName        String?
   firstAidPhone       String?
+  // Phase 3: guest sign-up (P3-2). Null capacity = no limit and no waiting list.
+  guestCapacity       Int?
+  signupOpen          Boolean   @default(false)
+  signupSlug          String?   @unique // public link /event/<slug>
+  signupClosesOn      String? // yyyy-mm-dd, end of day in the plan zone; null = when the event starts
+  signupIntro         String?   @db.Text // public text for guests (never the event description)
+  guestPriceNote      String? // display text only; no payment in Phase 3
+  minorsWelcome       Boolean   @default(true)
+  deskPurgeAfterDays  Int       @default(1) // desks wipe their guest list this many days after the event day
+  guestSeq            Int       @default(0) // plan-wide guest change counter; a desk's cursor
+  // P3-14: a coach's event needs an admin's OK before its public sign-up page goes live ("Coming soon" until then).
+  signupApprovedAt    DateTime?
+  signupApprovedById  String?
 
-  teams       PlanTeam[]
-  decisions   PlanDecision[]
-  checkIns    PlanCheckIn[]
-  contacts    PlanContact[]
-  budgetLines PlanBudgetLine[]
-  runOfShow   RunOfShowItem[]
-  whatIfs     PlanWhatIf[]
+  teams           PlanTeam[]
+  decisions       PlanDecision[]
+  checkIns        PlanCheckIn[]
+  contacts        PlanContact[]
+  budgetLines     PlanBudgetLine[]
+  runOfShow       RunOfShowItem[]
+  whatIfs         PlanWhatIf[]
+  // Phase 3
+  guests          EventGuest[]
+  guestDeskEvents GuestDeskEvent[]
+  guestImports    GuestImportBatch[]
+  debrief         PlanDebrief?
+  lessons         PlanLesson[]
+  savedTemplates  PlanSavedTemplate[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3765,16 +3796,17 @@ model EventPlan {
 }
 
 model PlanTeam {
-  id         String    @id @default(cuid())
-  planId     String
-  plan       EventPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-  name       String
-  owns       String?   @db.Text
-  doesntOwn  String?   @db.Text
-  leadId     String // User ID, an adult
-  sortOrder  Int       @default(0)
-  adultsOnly Boolean   @default(false) // holds contacts or money: no under-18s
-  channelId  String? // this team's own channel: members + lead + safeguarding lead; under-18s see only this one
+  id            String    @id @default(cuid())
+  planId        String
+  plan          EventPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  name          String
+  owns          String?   @db.Text
+  doesntOwn     String?   @db.Text
+  leadId        String // User ID, an adult
+  sortOrder     Int       @default(0)
+  adultsOnly    Boolean   @default(false) // holds contacts or money: no under-18s
+  channelId     String? // this team's own channel: members + lead + safeguarding lead; under-18s see only this one
+  handlesGuests Boolean   @default(false) // Phase 3: runs sign-ups and check-in (isGuestTeam also matches /registration/i)
 
   status        PlanTeamStatus?
   statusNote    String?         @db.Text
@@ -3785,6 +3817,8 @@ model PlanTeam {
   statusUpdates PlanStatusUpdate[]
   tasks         Task[]
   decisions     PlanDecision[]
+  debriefs      PlanTeamDebrief[]
+  lessons       PlanLesson[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -4013,4 +4047,245 @@ model PlanWhatIf {
 
   @@index([planId])
   @@map("plan_what_ifs")
+}
+
+// ---------- Event plans, Phase 3: guests, check-in desk, debrief, saved templates (SPEC.md P3-2) ----------
+
+enum GuestStatus {
+  REGISTERED
+  WAITLISTED
+  CANCELLED
+}
+
+enum GuestConsent {
+  NOT_NEEDED // adult
+  PENDING // parent emailed, waiting
+  MISSING // under-18 with no parent email (e.g. from an upload)
+  CONFIRMED
+  DECLINED
+  EXPIRED
+}
+
+enum GuestSource {
+  SIGNUP
+  ADDED
+  UPLOAD
+  WALK_UP
+}
+
+enum GuestDeskEventKind {
+  CHECK_IN
+  UNDO_CHECK_IN
+  CHECK_OUT
+  WALK_UP
+}
+
+enum GuestDeskOutcome {
+  APPLIED
+  ALREADY
+  REFUSED_CONSENT
+  REFUSED_STATUS
+  NOT_FOUND
+  UNDO_STALE
+}
+
+enum DebriefLessonKind {
+  TASK_NOTE
+  NEW_TASK
+  DECISION
+}
+
+// A person coming to the event. Under-18s: no own email/phone; all contact goes through the parent.
+// Emails and phones are removed in loaders below FULL guest access (guestForViewer / deskGuestFrom).
+model EventGuest {
+  id              String            @id @default(cuid())
+  planId          String
+  plan            EventPlan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  firstName       String // up to 60 characters
+  lastName        String // up to 60 characters
+  isMinor         Boolean           @default(false)
+  email           String? // adults only
+  phone           String? // adults only
+  needs           String?           @db.Text // access or dietary, up to 300; FULL only, else stripContactText
+  status          GuestStatus       @default(REGISTERED)
+  waitlistedAt    DateTime?
+  promotedAt      DateTime?
+  cancelledAt     DateTime?
+  cancelledReason String? // "Guest cancelled" | "Consent expired" | "Removed by staff"
+  source          GuestSource       @default(SIGNUP)
+  addedById       String? // null for public sign-ups
+  importBatchId   String?
+  importBatch     GuestImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  bookedById      String? // the adult guest who signed this under-18 up as "someone coming with me"
+
+  // Parent fields, under-18 guests only
+  parentName          String?
+  parentEmail         String?
+  parentPhone         String?
+  parentRelationship  String? // "Parent" | "Legal guardian"
+  consent             GuestConsent @default(NOT_NEEDED)
+  consentTokenHash    String?      @unique // SHA-256; the raw token lives only in the email
+  consentRequestedAt  DateTime?
+  consentRemindedAt   DateTime?
+  consentRequestCount Int          @default(0)
+  consentConfirmedAt  DateTime?
+  consentSignature    String?
+  pickupName          String?
+  pickupPhone         String?
+  photoConsent        Boolean? // null = not asked
+
+  manageTokenHash String? @unique // SHA-256 of the "my place" link token (the parent's, for an under-18)
+  dedupeKey       String? // adult: lower(email); under-18: lower(parentEmail)|lower(first)|lower(last)
+
+  // Check-in state, kept up to date from GuestDeskEvent
+  checkedInAt    DateTime?
+  checkedInById  String?
+  checkedInOpId  String? // the desk event (clientOpId) that did it
+  checkedOutAt   DateTime?
+  checkedOutById String?
+
+  changeSeq Int @default(0) // stamped from EventPlan.guestSeq on every write
+
+  deskEvents GuestDeskEvent[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([planId, dedupeKey])
+  @@index([planId, status])
+  @@index([planId, changeSeq])
+  @@map("event_guests")
+}
+
+// Append-only log of every desk action, applied or not. Ordering = receivedAt (server), never happenedAt.
+model GuestDeskEvent {
+  id            String             @id @default(cuid())
+  planId        String
+  plan          EventPlan          @relation(fields: [planId], references: [id], onDelete: Cascade)
+  guestId       String? // null only for NOT_FOUND (the device's id is kept in clientGuestId)
+  guest         EventGuest?        @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  clientGuestId String? // the guest id the device sent
+  kind          GuestDeskEventKind
+  clientOpId    String             @unique // made by the device; a retried sync is a no-op
+  deviceId      String
+  byId          String
+  happenedAt    DateTime // device clock: shown, never trusted
+  receivedAt    DateTime           @default(now())
+  outcome       GuestDeskOutcome
+  undoOfOpId    String?
+  note          String?
+
+  @@index([planId, receivedAt])
+  @@index([guestId])
+  @@map("guest_desk_events")
+}
+
+// One CSV upload. The file itself is not kept.
+model GuestImportBatch {
+  id          String    @id @default(cuid())
+  planId      String
+  plan        EventPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  fileName    String
+  rows        Int       @default(0)
+  added       Int       @default(0)
+  skipped     Int       @default(0)
+  createdById String
+
+  guests EventGuest[]
+
+  createdAt DateTime @default(now())
+
+  @@index([planId])
+  @@map("guest_import_batches")
+}
+
+// One per plan. goals = DebriefGoalRow[] (Zod-checked); snapshot = numbers frozen at "Close the debrief".
+model PlanDebrief {
+  id            String    @id @default(cuid())
+  planId        String    @unique
+  plan          EventPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  heldOn        String? // yyyy-mm-dd
+  heldAt        String? // "18:00"
+  facilitatorId String? // an adult on the plan
+  goals         Json      @default("[]")
+  summary       String?   @db.Text
+  askedAt       DateTime?
+  snapshot      Json?
+  closedAt      DateTime?
+  closedById    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("plan_debriefs")
+}
+
+// One answer per adult per team. The lead's row is the team's answer; submittedAt null = draft.
+model PlanTeamDebrief {
+  id             String    @id @default(cuid())
+  planId         String
+  teamId         String
+  team           PlanTeam  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId         String
+  wentWell       String?   @db.Text // up to 1,500
+  toChange       String?   @db.Text
+  toKeep         String?   @db.Text
+  numbersNote    String?   @db.Text
+  submittedAt    DateTime?
+  lastReminderAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([teamId, userId])
+  @@index([planId])
+  @@map("plan_team_debriefs")
+}
+
+model PlanLesson {
+  id                String            @id @default(cuid())
+  planId            String
+  plan              EventPlan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  teamId            String?
+  team              PlanTeam?         @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  text              String // up to 300
+  kind              DebriefLessonKind @default(TASK_NOTE)
+  taskTitle         String? // TASK_NOTE: the task the note belongs to (by title, so it survives into a template)
+  offsetDays        Int? // NEW_TASK
+  includeInTemplate Boolean           @default(true)
+  taskId            String? // the plan task made from it
+  decisionId        String? // the PlanDecision made from it
+  createdById       String
+  sortOrder         Int               @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([planId])
+  @@map("plan_lessons")
+}
+
+// A finished plan saved as a reusable template (admins only). data = SavedTemplateData (v: 1, Zod-checked).
+// Holds no names, user ids, contacts, guest data or dates (offsets only). EventPlan.templateId points here when used.
+model PlanSavedTemplate {
+  id             String     @id @default(cuid())
+  name           String // unique among non-archived templates (checked in code)
+  kind           PlanKind
+  fromPlanId     String?
+  fromPlan       EventPlan? @relation(fields: [fromPlanId], references: [id], onDelete: SetNull)
+  fromEventName  String
+  fromEventDay   String // yyyy-mm-dd
+  data           Json
+  teamCount      Int        @default(0)
+  taskCount      Int        @default(0)
+  milestoneCount Int        @default(0)
+  report         Json? // SavedTemplateReport, names removed
+  createdById    String
+  archivedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([fromPlanId])
+  @@map("plan_saved_templates")
 }

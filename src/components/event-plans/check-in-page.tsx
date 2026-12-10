@@ -19,6 +19,7 @@ import {
   waitingWords,
   weekdayLong,
 } from './overview-format'
+import { NoBreak } from '@/components/ui/no-break'
 
 /**
  * "You are waiting on Jordan for 3 days", "Casey can't start until "Shortlist venues" is done".
@@ -41,7 +42,7 @@ type CheckInNotesDTO = { heldOn: string; notes: string | null; postedAt: string 
 
 /**
  * Extras the loader puts beside CheckInDTO (types.ts is not ours): the shown check-in's own saved notes,
- * whatever its date, and the "Decided by" choices ("Name · Role · email").
+ * whatever its date, and the "Decided by" choices ("Name · Role"; a number, or for admins and FULL viewers the email, only when two share both).
  */
 function checkInExtras(plan: PlanAdultDTO): { current: CheckInNotesDTO | null; decisionPeople: { id: string; label: string }[] } {
   const c = plan.checkIn as PlanAdultDTO['checkIn'] & { current?: CheckInNotesDTO | null; decisionPeople?: { id: string; label: string }[] }
@@ -62,11 +63,11 @@ const openBtn =
 
 /** /{role}/plans/[planId]/check-in (CheckIn.dc.html). */
 export async function CheckInPage({ role, planId }: { role: PlanRouteRole; planId: string }) {
-  const { plan } = await guardPlanPage(role, planId, { sub: '/check-in' })
+  const { viewer, plan } = await guardPlanPage(role, planId, { sub: '/check-in' })
   if (plan.kind === 'minor') return null // guardPlanPage already redirected; keeps TypeScript narrow
 
   return (
-    <PlanShell header={plan.header} current="check-in" addTask={addTaskProps(plan)}>
+    <PlanShell header={plan.header} current="check-in" addTask={addTaskProps(plan)} readOnly={viewer.isImpersonating}>
       <div className="flex min-w-0 flex-col gap-5">
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
           <NextCheckIn plan={plan} />
@@ -115,14 +116,14 @@ function NextCheckIn({ plan }: { plan: PlanAdultDTO }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1.5">
           <p className="text-[13px] font-semibold text-primary-700">
-            Next check-in · a recurring meeting, every {weekdayLong(c.nextOn)}
+            Next <NoBreak>check-in</NoBreak> · a recurring meeting, every <NoBreak>{weekdayLong(c.nextOn)}</NoBreak>
           </p>
           <h2 id="next-h" className="text-xl font-semibold text-gray-900">
-            Weekly check-in · {fmtPlanTime(c.time, zone, c.nextOn)}
-            {c.link ? (isZoom ? ' · Zoom' : ' · online') : ''}
+            Weekly <NoBreak>check-in</NoBreak> · {fmtPlanTime(c.time, zone, c.nextOn)}
+            <NoBreak>{c.link ? (isZoom ? ' · Zoom' : ' · online') : ''}</NoBreak>
           </h2>
           <p className="text-sm text-gray-600">
-            {when} · all team leads · {plan.header.eventLead.name} runs it · notes go to the plan channel the same evening
+            <NoBreak>{when}</NoBreak> · all team leads · <NoBreak>{plan.header.eventLead.name}</NoBreak> runs it · notes go to the plan channel the same evening
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -143,7 +144,7 @@ function NextCheckIn({ plan }: { plan: PlanAdultDTO }) {
               href="#notes"
               className="inline-flex min-h-[44px] items-center rounded-lg bg-primary-700 px-4 text-sm font-semibold text-white hover:bg-primary-800"
             >
-              Run the check-in
+              <span>Run the <NoBreak>check-in</NoBreak></span>
             </a>
           )}
         </div>
@@ -168,20 +169,20 @@ function NextCheckIn({ plan }: { plan: PlanAdultDTO }) {
         {c.last ? (
           <>
             <span>
-              <span className="font-semibold text-gray-900">Last check-in:</span> {fmtDay(c.last.heldOn)}
-              {c.last.postedAt ? ' · notes posted to the plan channel' : c.last.notes ? ' · notes saved' : ' · no notes'}
+              <span className="font-semibold text-gray-900">Last <NoBreak>check-in</NoBreak>:</span> {fmtDay(c.last.heldOn)}
+              <NoBreak>{c.last.postedAt ? ' · notes posted to the plan channel' : c.last.notes ? ' · notes saved' : ' · no notes'}</NoBreak>
             </span>
             {c.last.notes && (
               <details className="w-full">
                 <summary className="flex min-h-[44px] cursor-pointer items-center font-medium text-primary-700">
                   Read the last notes
                 </summary>
-                <p className="whitespace-pre-wrap break-words pb-3 text-gray-800">{c.last.notes}</p>
+                <p className="whitespace-pre-wrap break-words pb-3 text-gray-800"><NoBreak>{c.last.notes}</NoBreak></p>
               </details>
             )}
           </>
         ) : (
-          <span className="py-3">No check-in held yet.</span>
+          <span className="py-3">No <NoBreak>check-in</NoBreak> held yet.</span>
         )}
       </div>
       {plan.header.canEditPlan && (
@@ -201,14 +202,14 @@ function WaitItem({ t, line, href }: { t: PlanTaskDTO; line: string; href: strin
   return (
     <li className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2.5">
       <div className="min-w-0">
-        <div className="text-sm font-medium text-gray-900">{t.title}</div>
+        <div className="text-sm font-medium text-gray-900"><NoBreak>{t.title}</NoBreak></div>
         <div className="text-[13px] text-amber-700">
           <span aria-hidden="true">◷ </span>
-          {line}
+          <NoBreak>{line}</NoBreak>
         </div>
       </div>
       <Link href={href} className={openBtn}>
-        Open<span className="sr-only"> {t.title}</span>
+        Open<span className="sr-only"> <NoBreak>{t.title}</NoBreak></span>
       </Link>
     </li>
   )
@@ -292,7 +293,7 @@ function Agenda({ plan }: { plan: PlanAdultDTO }) {
                       {m.dueDay && <LateChip dueDay={m.dueDay} today={today} />}
                     </div>
                     <div className="text-gray-600">
-                      Brings it: {(m.teamId && leadOf.get(m.teamId)) || plan.header.eventLead.name}
+                      Brings it: <NoBreak>{(m.teamId && leadOf.get(m.teamId)) || plan.header.eventLead.name}</NoBreak>
                       {m.dueDay ? ` · was due ${fmtDay(m.dueDay)}` : ''}
                     </div>
                   </li>
@@ -300,12 +301,12 @@ function Agenda({ plan }: { plan: PlanAdultDTO }) {
                 {shownTasks.map((t) => (
                   <li key={t.id}>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-medium text-gray-900">{t.title}</span>
+                      <span className="font-medium text-gray-900"><NoBreak>{t.title}</NoBreak></span>
                       {t.dueDay && <LateChip dueDay={t.dueDay} today={today} />}
                     </div>
                     <div className="text-gray-600">
                       Brings it: {t.owner?.name ?? 'no owner yet'}
-                      {t.blocks.length > 0 && ` · also holding up ${t.blocks.map((b) => `"${b.title}"`).join(', ')}`}
+                      <NoBreak>{t.blocks.length > 0 && ` · also holding up ${t.blocks.map((b) => `"${b.title}"`).join(', ')}`}</NoBreak>
                     </div>
                   </li>
                 ))}
@@ -330,7 +331,7 @@ function Agenda({ plan }: { plan: PlanAdultDTO }) {
               <ul className="mt-1.5 flex flex-col gap-1.5">
                 {waiting.map((t) => (
                   <li key={t.id}>
-                    <span className="font-medium text-gray-900">{t.title}</span>{' '}
+                    <span className="font-medium text-gray-900"><NoBreak>{t.title}</NoBreak></span>{' '}
                     <span className="text-gray-600">
                       · {waitSentence(t.owner ? firstName(t.owner.name) : 'Someone', t)} · brings it: {t.owner ? firstName(t.owner.name) : 'anyone'}
                     </span>
@@ -350,7 +351,7 @@ function Agenda({ plan }: { plan: PlanAdultDTO }) {
               <ul className="mt-1.5 flex flex-col gap-1.5">
                 {needsDecision.map((d, i) => (
                   <li key={`${d.teamName}-${i}`}>
-                    <span className="font-medium text-gray-900">{d.text}</span>{' '}
+                    <span className="font-medium text-gray-900"><NoBreak>{d.text}</NoBreak></span>{' '}
                     <span className="text-gray-600">· from {d.teamName}</span>
                   </li>
                 ))}
@@ -384,7 +385,7 @@ function LateChip({ dueDay, today }: { dueDay: string; today: string }) {
   return (
     <span className="whitespace-nowrap rounded-full bg-[#FEF2F2] px-2 py-0.5 text-xs font-semibold text-[#B91C1C]">
       <span aria-hidden="true">▲&nbsp;</span>
-      {overdueWords(dueDay, today)}
+      <NoBreak>{overdueWords(dueDay, today)}</NoBreak>
     </span>
   )
 }

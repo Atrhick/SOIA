@@ -9,6 +9,7 @@ import { dueFromOffset, offsetFromDue, offsetLabel } from '@/lib/event-plans/dat
 import type { PlanAdultDTO, PlanTaskDTO, PlanTeamDTO } from '@/lib/event-plans/types'
 import { cn } from '@/lib/utils'
 import { formatDay, useReturnFocus } from './task-row'
+import { NoBreak } from '@/components/ui/no-break'
 
 // ============================================
 // "When": weeks or days before/after the event, or a date. Stored as an offset from the event day.
@@ -72,7 +73,7 @@ export function WhenInput({ eventDay, value, onChange, legend = 'When' }: { even
               }}
               className="h-4 w-4"
             />
-            {label}
+            <NoBreak>{label}</NoBreak>
           </label>
         ))}
       </div>
@@ -112,7 +113,7 @@ export function WhenInput({ eventDay, value, onChange, legend = 'When' }: { even
         </div>
       )}
       <p className="mt-2 text-sm text-gray-700" aria-live="polite">
-        {offset === null ? 'Pick when it is due.' : `Due ${formatDay(dueFromOffset(eventDay, offset), true)} · ${offsetLabel(offset)}`}
+        <NoBreak>{offset === null ? 'Pick when it is due.' : `Due ${formatDay(dueFromOffset(eventDay, offset), true)} · ${offsetLabel(offset)}`}</NoBreak>
       </p>
     </fieldset>
   )
@@ -238,7 +239,7 @@ export function PlanTaskForm({
                 </option>
               ))}
             </select>
-            {adultsOnly && <p className="mt-1 text-sm text-gray-700">This team is adults only, so under-18s can&apos;t own its tasks.</p>}
+            {adultsOnly && <p className="mt-1 text-sm text-gray-700">This team is adults only, so <NoBreak>under-18s</NoBreak> can&apos;t own its tasks.</p>}
           </div>
           <WhenInput eventDay={eventDay} value={when} onChange={setWhen} />
           {!task && (
@@ -251,7 +252,7 @@ export function PlanTaskForm({
           )}
           {error && (
             <p role="alert" className="text-sm font-semibold text-red-700">
-              {error}
+              <NoBreak>{error}</NoBreak>
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-3">

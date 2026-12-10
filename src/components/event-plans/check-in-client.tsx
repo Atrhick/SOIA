@@ -9,6 +9,7 @@ import type { PlanDecisionDTO, TeamStatusValue, TeamUpdateDTO } from '@/lib/even
 import { cn } from '@/lib/utils'
 import { StatusPill } from './status-pill'
 import { firstName, fmtDay, fmtIsoDay } from './overview-format'
+import { NoBreak } from '@/components/ui/no-break'
 
 const STATUSES: TeamStatusValue[] = ['ON_TRACK', 'AT_RISK', 'BEHIND']
 const card = 'rounded-xl border border-gray-200 bg-white'
@@ -22,7 +23,7 @@ function ErrorBox({ error }: { error: string | null }) {
   if (!error) return null
   return (
     <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-      {error}
+      <NoBreak>{error}</NoBreak>
     </div>
   )
 }
@@ -59,11 +60,11 @@ export function TeamUpdates({
         : 'Not confirmed for this check-in yet'
     return (
       <>
-        <div className="mt-1 text-[13px] text-gray-600">{first}</div>
+        <div className="mt-1 text-[13px] text-gray-600"><NoBreak>{first}</NoBreak></div>
         {shown !== u.suggested && (
           <div className="mt-0.5 text-[13px] text-gray-700">
             Suggested: <span aria-hidden="true">{sug.shape}&nbsp;</span>
-            {sug.word}
+            <NoBreak>{sug.word}</NoBreak>
           </div>
         )}
       </>
@@ -100,7 +101,7 @@ export function TeamUpdates({
     <section className={cn(card, 'min-w-0')} aria-labelledby="upd-h">
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 pb-3 pt-4">
         <div className="min-w-0">
-          <h2 id="upd-h" className="text-base font-semibold text-gray-900">Team updates for this check-in</h2>
+          <h2 id="upd-h" className="text-base font-semibold text-gray-900">Team updates for this <NoBreak>check-in</NoBreak></h2>
           <p className="mt-1 text-[13px] text-gray-600">The app suggests a status and the lead confirms or changes it: {STATUS_LEGEND}</p>
         </div>
         <span className="text-sm font-medium text-gray-700">
@@ -123,14 +124,14 @@ export function TeamUpdates({
                   </div>
                   <div className="text-right">
                     <StatusPill status={u.status ?? u.suggested} />
-                    {statusNote(u)}
+                    <NoBreak>{statusNote(u)}</NoBreak>
                   </div>
                 </div>
                 {u.updated ? (
                   <dl className="grid grid-cols-1 gap-1">
-                    <div><dt className="inline font-medium text-gray-700">Done: </dt><dd className="inline text-gray-900">{u.done || 'Nothing noted'}</dd></div>
-                    <div><dt className="inline font-medium text-gray-700">Next: </dt><dd className="inline text-gray-900">{u.next || 'Nothing noted'}</dd></div>
-                    <div><dt className="inline font-medium text-gray-700">Needs help with: </dt><dd className="inline text-gray-900">{u.needsHelp || 'Nothing this week'}</dd></div>
+                    <div><dt className="inline font-medium text-gray-700">Done: </dt><dd className="inline text-gray-900"><NoBreak>{u.done || 'Nothing noted'}</NoBreak></dd></div>
+                    <div><dt className="inline font-medium text-gray-700">Next: </dt><dd className="inline text-gray-900"><NoBreak>{u.next || 'Nothing noted'}</NoBreak></dd></div>
+                    <div><dt className="inline font-medium text-gray-700">Needs help with: </dt><dd className="inline text-gray-900"><NoBreak>{u.needsHelp || 'Nothing this week'}</NoBreak></dd></div>
                   </dl>
                 ) : (
                   <div className="text-gray-600">No update yet</div>
@@ -170,11 +171,11 @@ export function TeamUpdates({
                       <td className={`${td} text-gray-900`}>{u.lead.name}</td>
                       <td className={td}>
                         <StatusPill status={u.status ?? u.suggested} />
-                        {statusNote(u)}
+                        <NoBreak>{statusNote(u)}</NoBreak>
                       </td>
-                      <td className={`${td} ${u.updated ? 'text-gray-900' : 'text-gray-600'}`}>{u.updated ? u.done || '' : 'No update yet'}</td>
-                      <td className={`${td} text-gray-900`}>{u.updated ? u.next || '' : ''}</td>
-                      <td className={`${td} text-gray-900`}>{u.updated ? u.needsHelp || 'Nothing this week' : ''}</td>
+                      <td className={`${td} ${u.updated ? 'text-gray-900' : 'text-gray-600'}`}><NoBreak>{u.updated ? u.done || '' : 'No update yet'}</NoBreak></td>
+                      <td className={`${td} text-gray-900`}><NoBreak>{u.updated ? u.next || '' : ''}</NoBreak></td>
+                      <td className={`${td} text-gray-900`}><NoBreak>{u.updated ? u.needsHelp || 'Nothing this week' : ''}</NoBreak></td>
                       <td className={td}>
                         {updatedCell(u)}
                         {updateButton(u)}
@@ -242,7 +243,7 @@ function StatusForm({ update, onDone }: { planId: string; update: TeamUpdateDTO;
       <fieldset>
         <legend className="text-sm font-medium text-gray-700">Status this week</legend>
         <p className="mt-0.5 text-[13px] text-gray-600">
-          Suggested: <span aria-hidden="true">{sug.shape} </span>{sug.word}
+          Suggested: <span aria-hidden="true">{sug.shape} </span><NoBreak>{sug.word}</NoBreak>
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
           {STATUSES.map((s) => {
@@ -266,7 +267,7 @@ function StatusForm({ update, onDone }: { planId: string; update: TeamUpdateDTO;
                   className="h-4 w-4"
                 />
                 <span aria-hidden="true">{m.shape}</span>
-                {m.word}
+                <NoBreak>{m.word}</NoBreak>
               </label>
             )
           })}
@@ -361,17 +362,17 @@ export function CheckInNotes({
         aria-describedby="checkin-notes-hint"
       />
       <p id="checkin-notes-hint" className="text-[13px] text-gray-600">
-        Post the notes the same evening, so anyone who missed the call is up to date. The post includes every decision logged since the last check-in was posted.
-        {posted && ' These notes are already in the plan channel; posting again adds a new post.'}
+        Post the notes the same evening, so anyone who missed the call is up to date. The post includes every decision logged since the last <NoBreak>check-in</NoBreak> was posted.
+        <NoBreak>{posted && ' These notes are already in the plan channel; posting again adds a new post.'}</NoBreak>
       </p>
       <ErrorBox error={error} />
-      {saved && <p role="status" className="text-sm text-green-700">{saved}</p>}
+      {saved && <p role="status" className="text-sm text-green-700"><NoBreak>{saved}</NoBreak></p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={outlineBtn} onClick={() => save(false)} disabled={busy !== null}>
-          {busy === 'save' ? 'Saving...' : 'Save notes'}
+          <NoBreak>{busy === 'save' ? 'Saving...' : 'Save notes'}</NoBreak>
         </button>
         <button type="button" className={primaryBtn} onClick={() => save(true)} disabled={busy !== null}>
-          {busy === 'post' ? 'Posting...' : 'Save and post to the plan channel'}
+          <NoBreak>{busy === 'post' ? 'Posting...' : 'Save and post to the plan channel'}</NoBreak>
         </button>
       </div>
     </div>
@@ -475,7 +476,7 @@ export function CheckInDecisions({
         <div className="flex flex-wrap gap-2">
           {sorted.length > 3 && (
             <button type="button" className="min-h-[44px] px-1 text-sm font-medium text-primary-700 hover:underline" onClick={() => setShowAll(!showAll)}>
-              {showAll ? 'Show the latest 3' : `See all ${sorted.length} decisions`}
+              <NoBreak>{showAll ? 'Show the latest 3' : `See all ${sorted.length} decisions`}</NoBreak>
             </button>
           )}
           {canLog && !open && (
@@ -522,7 +523,7 @@ export function CheckInDecisions({
           </div>
           <ErrorBox error={error} />
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Saving...' : 'Log the decision'}</button>
+            <button type="submit" className={primaryBtn} disabled={busy}><NoBreak>{busy ? 'Saving...' : 'Log the decision'}</NoBreak></button>
             <button type="button" className={outlineBtn} onClick={close} disabled={busy}>Cancel</button>
           </div>
         </form>
@@ -534,7 +535,7 @@ export function CheckInDecisions({
         <ul className="flex flex-col divide-y divide-gray-100">
           {shown.map((d) => (
             <li key={d.id} className="py-2.5 text-sm">
-              <div className="font-medium text-gray-900">{d.decision}</div>
+              <div className="font-medium text-gray-900"><NoBreak>{d.decision}</NoBreak></div>
               <div className="text-[13px] text-gray-600">
                 {d.decidedBy.name} · {fmtDay(d.decidedOn)}
                 {d.teamName ? ` · ${d.teamName}` : ''}
@@ -588,7 +589,7 @@ export function CheckInSettings({
 
   return (
     <details className="text-sm">
-      <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-medium text-primary-700">Check-in settings</summary>
+      <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-medium text-primary-700"><span><NoBreak>Check-in</NoBreak> settings</span></summary>
       <form onSubmit={save} className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="ci-day" className="mb-1 block font-semibold text-gray-900">Day</label>
@@ -605,7 +606,7 @@ export function CheckInSettings({
         <div className="sm:col-span-2">
           <label htmlFor="ci-zone" className="mb-1 block font-semibold text-gray-900">Time zone</label>
           <TimeZoneSelect id="ci-zone" value={zone} onChange={setZone} className={cn(field, 'min-h-[44px]')} />
-          <p className="mt-1 text-[13px] text-gray-600">Check-in and run-of-show times show in this zone.</p>
+          <p className="mt-1 text-[13px] text-gray-600"><NoBreak>Check-in</NoBreak> and <NoBreak>run-of-show</NoBreak> times show in this zone.</p>
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="ci-link" className="mb-1 block font-semibold text-gray-900">Meeting link (optional)</label>

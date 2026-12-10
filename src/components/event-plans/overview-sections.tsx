@@ -1,3 +1,4 @@
+import { NoBreak } from '@/components/ui/no-break'
 import Link from 'next/link'
 import { STATUS_LEGEND, STATUS_META } from '@/lib/event-plans/status'
 import type { PlanAdultDTO, PlanMilestoneDTO, PlanTaskDTO, PlanTeamDTO } from '@/lib/event-plans/types'
@@ -60,7 +61,7 @@ function StatCards({ plan }: { plan: PlanAdultDTO }) {
       <div className={`${card} p-4`}>
         <div className="text-[13px] text-gray-600">Tasks done</div>
         <div className="mt-1 text-2xl font-bold text-gray-900">
-          {totals.done} <span className="text-[15px] font-medium text-gray-600">of {totals.total}</span>
+          <NoBreak>{totals.done}</NoBreak> <span className="text-[15px] font-medium text-gray-600">of {totals.total}</span>
         </div>
         <Bar done={totals.done} total={totals.total} label="Tasks done" />
       </div>
@@ -88,12 +89,12 @@ function StatCards({ plan }: { plan: PlanAdultDTO }) {
                 <span className="text-[15px] font-medium text-gray-600"> of {registered.capacity} places</span>
               )}
             </div>
-            <div className="mt-1.5 text-[13px] text-gray-600">From the event sign-up</div>
+            <div className="mt-1.5 text-[13px] text-gray-600">From the event <NoBreak>sign-up</NoBreak></div>
           </>
         ) : (
           <>
             <div className="mt-1 text-2xl font-bold text-gray-900">0</div>
-            <div className="mt-1.5 text-[13px] text-gray-600">No sign-up for this event yet</div>
+            <div className="mt-1.5 text-[13px] text-gray-600">No <NoBreak>sign-up</NoBreak> for this event yet</div>
           </>
         )}
       </div>
@@ -110,11 +111,11 @@ function NextMilestoneCell({ m, today }: { m: PlanMilestoneDTO | null; today: st
         (m.overdue ? (
           <div className="text-[13px] text-red-700">
             <span aria-hidden="true">▲{NBSP}</span>
-            {fmtDay(m.dueDay)}{SEP}{overdueWords(daysBetween(m.dueDay, today))}
+            {fmtDay(m.dueDay)}{SEP}<NoBreak>{overdueWords(daysBetween(m.dueDay, today))}</NoBreak>
           </div>
         ) : (
           <div className="text-[13px] text-gray-600">
-            {fmtDay(m.dueDay)}{SEP}{dueInWords(daysBetween(today, m.dueDay))}
+            {fmtDay(m.dueDay)}{SEP}<NoBreak>{dueInWords(daysBetween(today, m.dueDay))}</NoBreak>
           </div>
         ))}
     </>
@@ -133,7 +134,7 @@ function TeamStatusCell({ team }: { team: PlanTeamDTO }) {
           Suggested:{' '}
           <span className="whitespace-nowrap">
             <span aria-hidden="true">{sug.shape}{NBSP}</span>
-            {sug.word}
+            <NoBreak>{sug.word}</NoBreak>
           </span>
         </div>
       )}
@@ -178,7 +179,7 @@ function TeamsTable({ plan, today }: { plan: PlanAdultDTO; today: string }) {
                 </div>
                 <div className="text-sm text-gray-700">Lead: {t.lead.name}</div>
                 <div className="text-[13px] text-gray-600">
-                  {t.done} of {t.total} done
+                  <NoBreak>{t.done}</NoBreak> of {t.total} done
                   <Bar done={t.done} total={t.total} label={`${t.name} progress`} />
                 </div>
                 <div className="text-sm">
@@ -220,7 +221,7 @@ function TeamsTable({ plan, today }: { plan: PlanAdultDTO; today: string }) {
                       </th>
                       <td className={`${b} px-4 py-3.5 text-gray-900`}>{t.lead.name}</td>
                       <td className={`${b} px-4 py-3.5`}>
-                        <div className="text-[13px] text-gray-600">{t.done} of {t.total} done</div>
+                        <div className="text-[13px] text-gray-600"><NoBreak>{t.done}</NoBreak> of {t.total} done</div>
                         <Bar done={t.done} total={t.total} label={`${t.name} progress`} />
                       </td>
                       <td className={`${b} px-4 py-3.5`}><NextMilestoneCell m={t.nextMilestone} today={today} /></td>
@@ -243,13 +244,13 @@ function CheckInCard({ plan }: { plan: PlanAdultDTO }) {
   return (
     <section className="flex flex-col rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-900" aria-labelledby="checkin-h">
       <h2 id="checkin-h" className="font-semibold">
-        Weekly check-in · {weekdayLong(c.nextOn)}s {fmtPlanClock(c.time, headerZone(plan.header), c.nextOn)}{on}
+        Weekly <NoBreak>check-in</NoBreak> · <NoBreak>{weekdayLong(c.nextOn)}</NoBreak>s {fmtPlanClock(c.time, headerZone(plan.header), c.nextOn)}{on}
       </h2>
       <p className="mt-1">
-        Leads set their team&apos;s status at the check-in; the app suggests one. Notes and decisions go to the plan channel
+        Leads set their team&apos;s status at the <NoBreak>check-in</NoBreak>; the app suggests one. Notes and decisions go to the plan channel
         the same evening. Next: {fmtDay(c.nextOn)}.
       </p>
-      <Link href={`${plan.header.basePath}/check-in`} className={moreLink}>Open the check-in →</Link>
+      <Link href={`${plan.header.basePath}/check-in`} className={moreLink}><span>Open the <NoBreak>check-in</NoBreak> →</span></Link>
     </section>
   )
 }
@@ -277,23 +278,26 @@ function NeedsAttention({ plan, today }: { plan: PlanAdultDTO; today: string }) 
       {shown.length === 0 ? (
         <p className="text-sm text-gray-600">Nothing overdue and no one waiting. Nice.</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-2">
           {shown.map((t) => (
             <li key={t.id} className="flex gap-2.5">
+              {/* F13 (QA round 3): the task link is a 44px target on phones; the mark lines up with its first line. */}
               {t.overdue ? (
-                <span aria-hidden="true" className="w-4 flex-none text-[13px] leading-[21px] text-red-700">▲</span>
+                <span aria-hidden="true" className="w-4 flex-none pt-[11px] text-[13px] leading-[21px] text-red-700">▲</span>
               ) : (
-                <span aria-hidden="true" className="w-4 flex-none text-sm leading-[21px] text-amber-700">◷</span>
+                <span aria-hidden="true" className="w-4 flex-none pt-[11px] text-sm leading-[21px] text-amber-700">◷</span>
               )}
               <div className="min-w-0">
                 <Link
                   href={teamHref(plan.header.basePath, t.teamId)}
-                  className="inline-block min-h-[24px] py-0.5 text-sm font-medium text-gray-900 underline decoration-gray-300 underline-offset-2 hover:decoration-gray-900"
+                  className="inline-flex min-h-[44px] items-center break-words py-2.5 text-sm font-medium leading-[21px] text-gray-900 underline decoration-gray-300 underline-offset-2 [overflow-wrap:anywhere] hover:decoration-gray-900"
                 >
-                  <span className="sr-only">{t.overdue ? 'Overdue: ' : 'Waiting: '}</span>
-                  {t.title}
+                  <span>
+                    <span className="sr-only">{t.overdue ? 'Overdue: ' : 'Waiting: '}</span>
+                    <NoBreak>{t.title}</NoBreak>
+                  </span>
                 </Link>
-                <div className="text-[13px] text-gray-600">{attentionLine(t, today)}</div>
+                <div className="text-[13px] text-gray-600"><NoBreak>{attentionLine(t, today)}</NoBreak></div>
               </div>
             </li>
           ))}
@@ -355,7 +359,7 @@ function Decisions({ plan }: { plan: PlanAdultDTO }) {
         <ul className="flex flex-col gap-3">
           {latest.map((d) => (
             <li key={d.id} className="text-sm">
-              <div className="font-medium text-gray-900">{d.decision}</div>
+              <div className="font-medium text-gray-900"><NoBreak>{d.decision}</NoBreak></div>
               <div className="text-[13px] text-gray-600">
                 {fmtDay(d.decidedOn)} · decided by {firstName(d.decidedBy.name)}
                 {d.teamName ? ` · ${shortTeam(d.teamName)}` : ''}

@@ -9,6 +9,7 @@ import { PlanShell } from './plan-shell'
 import { OverviewBody } from './overview-sections'
 import { addTaskProps } from './overview-format'
 import { ArchivePlanSection, ArchivedPlanBanner } from './plan-archive'
+import { viewOnlyPlan } from './read-only'
 
 export type PlanRouteRole = 'ADMIN' | 'COACH' | 'AMBASSADOR'
 
@@ -17,6 +18,7 @@ export type PlanRouteRole = 'ADMIN' | 'COACH' | 'AMBASSADOR'
  * 1. flag off -> 404; 2. no viewer -> /login; 3. not on the plan -> 404.
  * A minor is sent to /ambassador/plans/[planId] (their own view) unless `minorPage` is set.
  * Someone on the wrong role's route (e.g. a coach on /admin/plans/x) is sent to their own route.
+ * An admin viewing as someone gets the plan with every edit flag off (view-as is read-only; the actions refuse).
  */
 /** "?a=b" from the request (set by src/middleware.ts for plan paths), or "". Only appended to our own path. */
 function requestQuery(): string {
@@ -40,7 +42,7 @@ export async function guardPlanPage(
   if (viewer.roleView !== role) {
     redirect(`/${viewer.roleView.toLowerCase()}/plans/${planId}${opts.sub ?? ''}${opts.query ?? requestQuery()}`)
   }
-  return { viewer, plan }
+  return { viewer, plan: viewer.isImpersonating && plan.kind !== 'minor' ? viewOnlyPlan(plan) : plan }
 }
 
 /** /{role}/plans/[planId]: the plan overview (Main.dc.html). A minor gets their own view instead. */
@@ -49,7 +51,7 @@ export async function OverviewPage({ role, planId }: { role: PlanRouteRole; plan
 
   if (plan.kind === 'minor') {
     const amb = await prisma.ambassador.findUnique({ where: { userId: viewer.userId }, select: { firstName: true } })
-    return <MinorPlanView plan={plan} viewerFirstName={amb?.firstName?.trim() || undefined} />
+    return <MinorPlanView plan={plan} viewerFirstName={amb?.firstName?.trim() || undefined} readOnly={viewer.isImpersonating} />
   }
 
   // Archive / restore: admins only (an archived plan opens for admins only anyway).
@@ -58,7 +60,7 @@ export async function OverviewPage({ role, planId }: { role: PlanRouteRole; plan
     : null
 
   return (
-    <PlanShell header={plan.header} current="overview" addTask={archivedAt ? null : addTaskProps(plan)}>
+    <PlanShell header={plan.header} current="overview" addTask={archivedAt ? null : addTaskProps(plan)} readOnly={viewer.isImpersonating}>
       {archivedAt && <ArchivedPlanBanner planId={plan.header.planId} archivedOn={archivedAt.toISOString().slice(0, 10)} />}
       <OverviewBody plan={plan} />
       {viewer.isAdmin && !archivedAt && (

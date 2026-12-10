@@ -1,8 +1,10 @@
+import { nb, NoBreak } from '@/components/ui/no-break'
 import Link from 'next/link'
 import { ArrowLeft, ClipboardList } from 'lucide-react'
 import { notFound, redirect } from 'next/navigation'
 import prisma from '@/lib/prisma'
 import { eventPlanningOn, listPlansForViewer, planViewerFromSession, noPlanViewerPath } from '@/lib/event-plans/server'
+import { coachNamesForPlans } from '@/lib/event-plans/coach-events-server'
 import { VIEWER_ROLE_LABEL, daysToGoWords, fmtDay } from './overview-format'
 
 type Role = 'ADMIN' | 'COACH' | 'AMBASSADOR'
@@ -15,6 +17,8 @@ export async function PlansList({ role }: { role: Role }) {
   if (viewer.roleView !== role) redirect(`/${viewer.roleView.toLowerCase()}/plans`)
 
   const plans = await listPlansForViewer(viewer)
+  // P3-14 (admins): "Coach: {name}" on plans for a coach's event.
+  const coachNames = role === 'ADMIN' && viewer.isAdmin ? await coachNamesForPlans(plans.map((p) => p.planId)) : new Map<string, string>()
   const base = `/${role.toLowerCase()}/plans`
 
   // Every team the viewer leads on each listed plan (listPlansForViewer gives only one team name).
@@ -57,9 +61,9 @@ export async function PlansList({ role }: { role: Role }) {
           )}
           <h1 className="text-2xl font-semibold text-gray-900">Event plans</h1>
           <p className="mt-1 text-sm text-gray-600">
-            {role === 'ADMIN'
-              ? 'Every event being planned, with its teams, tasks and weekly check-in.'
-              : 'The events you are helping to plan.'}
+            <NoBreak>{role === 'ADMIN'
+              ? nb('Every event being planned, with its teams, tasks and weekly check-in.')
+              : 'The events you are helping to plan.'}</NoBreak>
           </p>
         </div>
         {role === 'ADMIN' && (
@@ -68,6 +72,22 @@ export async function PlansList({ role }: { role: Role }) {
             className="inline-flex min-h-[44px] items-center rounded-lg bg-primary-700 px-4 text-sm font-semibold text-white hover:bg-primary-800"
           >
             Plan an event
+          </Link>
+        )}
+        {role === 'ADMIN' && (
+          <Link
+            href="/admin/plans/coach-events"
+            className="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-900 hover:bg-gray-50"
+          >
+            Coach events
+          </Link>
+        )}
+        {role === 'ADMIN' && viewer.isAdmin && (
+          <Link
+            href="/admin/plans/templates"
+            className="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-900 hover:bg-gray-50"
+          >
+            Saved templates
           </Link>
         )}
       </div>
@@ -101,6 +121,7 @@ export async function PlansList({ role }: { role: Role }) {
                     <div className="min-w-0">
                       <div className="break-words text-base font-semibold text-gray-900">{p.eventName}</div>
                       <div className="mt-0.5 text-sm text-gray-600">{fmtDay(p.eventDay, { year: true })}</div>
+                      {coachNames.get(p.planId) && <div className="mt-0.5 text-sm text-gray-700">Coach: {coachNames.get(p.planId)}</div>}
                     </div>
                     <div className="flex-none rounded-lg bg-primary-900 px-3 py-1.5 text-center text-white">
                       <div className="text-lg font-bold leading-none">{togo.big}</div>

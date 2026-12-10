@@ -9,6 +9,7 @@ import type { CheckInDTO, PlanTeamDTO, TeamStatusValue } from '@/lib/event-plans
 import { cn } from '@/lib/utils'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatDay, formatTime, useReturnFocus } from './task-row'
+import { NoBreak } from '@/components/ui/no-break'
 
 const STATUSES: TeamStatusValue[] = ['ON_TRACK', 'AT_RISK', 'BEHIND']
 
@@ -38,12 +39,12 @@ export function TeamStatusSummary({ team, checkIn }: { team: PlanTeamDTO; checkI
   useEffect(() => setSavedNote(false), [team.id])
   return (
     <div className="min-w-0 text-sm text-gray-700">
-      <p className="font-semibold text-gray-900">Status for the check-in</p>
+      <p className="font-semibold text-gray-900">Status for the <NoBreak>check-in</NoBreak></p>
       <p className="mt-1">
         {team.status ? (
           <span className="font-semibold text-gray-900">
-            <span aria-hidden>{STATUS_META[team.status].shape}&nbsp;</span>
-            {STATUS_META[team.status].word}
+            <span aria-hidden><NoBreak>{STATUS_META[team.status].shape}</NoBreak>&nbsp;</span>
+            <NoBreak>{STATUS_META[team.status].word}</NoBreak>
           </span>
         ) : (
           'Not set yet'
@@ -51,11 +52,11 @@ export function TeamStatusSummary({ team, checkIn }: { team: PlanTeamDTO; checkI
         {' · '}Suggested:{' '}
         <span className="whitespace-nowrap">
           <span aria-hidden>{suggested.shape}&nbsp;</span>
-          {suggested.word},
+          <NoBreak>{suggested.word}</NoBreak>,
         </span>{' '}
         {SUGGEST_REASON[team.suggested]}
       </p>
-      <p className="mt-0.5">{checkInLine(checkIn)}</p>
+      <p className="mt-0.5"><NoBreak>{checkInLine(checkIn)}</NoBreak></p>
       {team.canEdit && (
         <>
           <p className="mt-0.5">{hasUpdate ? "This week's update is in." : "This week's update isn't in yet."}</p>
@@ -67,18 +68,18 @@ export function TeamStatusSummary({ team, checkIn }: { team: PlanTeamDTO; checkI
             }}
             className={cn(kit.secondary, 'mt-2 h-11')}
           >
-            Update for the check-in
+            <span>Update for the <NoBreak>check-in</NoBreak></span>
           </button>
           {savedNote && (
             <p role="status" className="mt-2 font-semibold text-[#15803D]">
-              Status saved for the check-in.
+              Status saved for the <NoBreak>check-in</NoBreak>.
             </p>
           )}
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto" onCloseAutoFocus={onCloseAutoFocus}>
               <DialogHeader className="pr-10 text-left">
-                <DialogTitle className="text-lg font-semibold">Update for the check-in · {team.name}</DialogTitle>
-                <DialogDescription className="text-sm text-gray-700">Your update shows on the Check-in page too.</DialogDescription>
+                <DialogTitle className="text-lg font-semibold">Update for the <NoBreak>check-in</NoBreak> · {team.name}</DialogTitle>
+                <DialogDescription className="text-sm text-gray-700">Your update shows on the <NoBreak>Check-in</NoBreak> page too.</DialogDescription>
               </DialogHeader>
               <TeamStatusForm
                 team={team}
@@ -148,7 +149,7 @@ export function TeamStatusForm({
       }}
     >
       <label htmlFor={`${id}-status`} className="text-sm font-semibold text-gray-900">
-        Set status for the check-in
+        Set status for the <NoBreak>check-in</NoBreak>
       </label>
       <select
         id={`${id}-status`}
@@ -166,11 +167,11 @@ export function TeamStatusForm({
         Suggested:{' '}
         <span className="whitespace-nowrap">
           <span aria-hidden>{suggested.shape}&nbsp;</span>
-          {suggested.word},
+          <NoBreak>{suggested.word}</NoBreak>,
         </span>{' '}
         {SUGGEST_REASON[team.suggested]}
       </p>
-      <p className="text-sm text-gray-700">{checkInLine(checkIn)}</p>
+      <p className="text-sm text-gray-700"><NoBreak>{checkInLine(checkIn)}</NoBreak></p>
       {(
         [
           ['done', "What's done", doneText, setDoneText],
@@ -180,7 +181,7 @@ export function TeamStatusForm({
       ).map(([key, label, value, set]) => (
         <div key={key}>
           <label htmlFor={`${id}-${key}`} className="mb-1 block text-sm font-semibold text-gray-900">
-            {label}
+            <NoBreak>{label}</NoBreak>
           </label>
           <textarea
             id={`${id}-${key}`}
@@ -194,17 +195,17 @@ export function TeamStatusForm({
       ))}
       {error && (
         <p role="alert" className="text-sm font-semibold text-red-700">
-          {error}
+          <NoBreak>{error}</NoBreak>
         </p>
       )}
       {saved && !error && (
         <p role="status" className="text-sm font-semibold text-[#15803D]">
-          Status saved for the check-in.
+          Status saved for the <NoBreak>check-in</NoBreak>.
         </p>
       )}
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={pending} className={cn(kit.primary, 'h-11')}>
-          {pending ? 'Saving…' : 'Save status'}
+          <NoBreak>{pending ? 'Saving…' : 'Save status'}</NoBreak>
         </button>
         {onCancel && (
           <button type="button" disabled={pending} onClick={onCancel} className={cn(kit.secondary, 'h-11')}>

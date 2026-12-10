@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { kit } from '@/components/ui/kit/styles'
 import { cn } from '@/lib/utils'
+import { NoBreak } from '@/components/ui/no-break'
 
 /** A yes/no question in a dialog (never window.confirm). Focus starts on the safe choice. */
 export function ConfirmDialog({
@@ -58,13 +59,13 @@ export function ConfirmDialog({
         }}
       >
         <DialogHeader className="pr-10 text-left">
-          <DialogTitle className="break-words text-lg font-semibold">{title}</DialogTitle>
-          {description && <DialogDescription className="text-[15px] text-gray-700">{description}</DialogDescription>}
+          <DialogTitle className="break-words text-lg font-semibold"><NoBreak>{title}</NoBreak></DialogTitle>
+          {description && <DialogDescription className="text-[15px] text-gray-700"><NoBreak>{description}</NoBreak></DialogDescription>}
         </DialogHeader>
         {children}
         {error && (
           <p role="alert" className="text-sm font-semibold text-red-700">
-            {error}
+            <NoBreak>{error}</NoBreak>
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-3">
@@ -77,7 +78,7 @@ export function ConfirmDialog({
             disabled={pending}
             className={cn(danger ? 'inline-flex h-12 items-center justify-center rounded-xl bg-red-700 px-5 text-base font-semibold text-white hover:bg-red-800 disabled:opacity-60 ' + kit.ring : kit.primary)}
           >
-            {pending ? 'Working…' : confirmLabel}
+            <NoBreak>{pending ? 'Working…' : confirmLabel}</NoBreak>
           </button>
         </div>
       </DialogContent>

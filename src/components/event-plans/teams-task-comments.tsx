@@ -7,6 +7,7 @@ import { addPlanTaskComment, getPlanTaskComments } from '@/lib/actions/event-pla
 import type { PlanTaskCommentDTO } from '@/lib/event-plans/comments'
 import { cn } from '@/lib/utils'
 import { fmtIsoInZone } from './overview-format'
+import { NoBreak } from '@/components/ui/no-break'
 
 /**
  * The comment thread on a plan task (getPlanTaskComments + addPlanTaskComment). The same TaskComment rows
@@ -68,7 +69,7 @@ export function PlanTaskComments({
               <p className="text-[13px] text-gray-600">
                 <span className="font-semibold text-gray-800">{c.authorName}</span> · {fmtIsoInZone(c.createdAt, zone)}
               </p>
-              <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px] text-gray-900">{c.body}</p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px] text-gray-900"><NoBreak>{c.body}</NoBreak></p>
             </li>
           ))}
         </ul>
@@ -102,7 +103,7 @@ export function PlanTaskComments({
           />
           {error && (
             <p role="alert" className="text-sm text-red-700">
-              {error}
+              <NoBreak>{error}</NoBreak>
             </p>
           )}
           <button type="submit" disabled={pending} className={cn(kit.secondary, 'h-11')}>

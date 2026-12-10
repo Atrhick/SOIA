@@ -9,9 +9,15 @@ import { ADMIN_TEAM_LABEL, TEAM_MEMBER_LABEL } from '@/lib/messaging/display-nam
 import { canEditTeam, canReadPlanChannel, forMinorViewer, initialsOf, stripContactText, teamChannelMembersFor, viewerRoleOnPlan } from './safeguarding'
 import { minorIdsAmong, syncPlanChannel } from './safeguarding-server'
 import { daysToGo, dueFromOffset, keyToDate, planMoves, planZone } from './dates'
+import { rosDayMoves } from './run-of-show'
 import { buildAgenda, nextCheckIn, suggestStatus, timeToMinutes } from './status'
 import { PLAN_KINDS, PLAN_TEMPLATES, templateCounts } from './templates'
 import { notifyAddedToTeam, notifyDateMoved } from './notify'
+import { guestCounts, guestTeamsOf } from './guests-server' // Phase 3 (GUESTS)
+import { guestAccessFor } from './guests' // Phase 3 (GUESTS)
+import { listSavedTemplates, savedTemplateForCreate } from './saved-templates-server'
+import { adultPickerLabel, pickerPeople, pickerShowsEmails, stripPickerEmail } from './picker-people'
+import { leftOutAsArchived, planRowsFromSaved, savedToPlanTemplate, type PlanTemplateSource, type SavedSetupOption } from './saved-templates'
 import type {
   CheckInDTO, CreatePlanInput, PersonRef, PlanAdultDTO, PlanDecisionDTO, PlanForViewer, PlanKindValue, PlanMemberDTO,
   PlanMilestoneDTO, PlanTaskDTO, PlanTeamDTO, PlanViewer, PlanViewerRole, TeamStatusValue, TeamUpdateDTO,
@@ -36,9 +42,10 @@ export async function eventPlanningOn(): Promise<boolean> {
 }
 
 /**
- * The event day of an Event: the calendar day of its startDate as stored. The events form stores the
- * datetime-local value as typed and shows it back with toISOString().slice(0, 16), so the UTC day is the day
- * the admin chose.
+ * The event day of an Event: the calendar day of its startDate as stored. Both event forms (admin and coach) store
+ * the datetime-local value as typed, the wall clock in the event's zone held in the UTC fields, and pre-fill it
+ * the same way (eventInputToStored / eventStoredToInput in dates.ts), so the UTC day is the day that was chosen,
+ * whatever zone the server runs in.
  */
 export function eventDayKey(startDate: Date): string {
   return startDate.toISOString().slice(0, 10)
@@ -163,7 +170,7 @@ export async function noPlanViewerPath(): Promise<string> {
 // ============================================
 
 const ACCESS_INCLUDE = {
-  event: { select: { id: true, name: true, startDate: true, location: true } },
+  event: { select: { id: true, name: true, startDate: true, location: true, coachUserId: true } },
   teams: { include: { members: true }, orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }] },
 }
 
@@ -251,9 +258,14 @@ export async function getPlanForViewer(planId: string, viewer: PlanViewer): Prom
 
   // ---- Adults
   const nextOn = nextCheckIn(plan.checkInWeekday, plan.checkInTime, today, minutesNowIn(zone))
-  const [taskRows, milestoneRows, decisionRows, updateRows, lastCheckIn, currentCheckIn, registered] = await Promise.all([
+  // A13 (QA round 4): on an archived plan, tasks archived together with the plan (same timestamp) still count, as
+  // on the Debrief (leftOutAsArchived, QA N2); tasks closed as not needed before that stay out.
+  const planArchivedAt = plan.archivedAt ?? null
+  const [allTaskRows, milestoneRows, decisionRows, updateRows, lastCheckIn, currentCheckIn, registered] = await Promise.all([
     prisma.task.findMany({
-      where: { projectId: plan.projectId, archivedAt: null },
+      where: planArchivedAt
+        ? { projectId: plan.projectId, OR: [{ archivedAt: null }, { archivedAt: planArchivedAt }] }
+        : { projectId: plan.projectId, archivedAt: null },
       include: { _count: { select: { comments: true } } },
       orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
     }),
@@ -263,12 +275,26 @@ export async function getPlanForViewer(planId: string, viewer: PlanViewer): Prom
     // The previous check-in (before the one shown) and the shown one itself, whatever its date.
     prisma.planCheckIn.findFirst({ where: { planId: plan.id, heldOn: { lt: nextOn } }, orderBy: { heldOn: 'desc' } }),
     prisma.planCheckIn.findUnique({ where: { planId_heldOn: { planId: plan.id, heldOn: nextOn } } }),
-    prisma.eventRSVP.count({ where: { eventId: plan.eventId, status: 'YES' } }),
+    guestCounts(plan.id), // Phase 3: guests (counts only, no names)
   ])
 
+  const taskRows = allTaskRows.filter((t) => !leftOutAsArchived(t.archivedAt, planArchivedAt))
   const memberIds = plan.teams.flatMap((t) => [t.leadId, ...t.members.map((m) => m.userId)])
   const canSeeAssignable = role === 'ADMIN' || role === 'EVENT_LEAD' || plan.teams.some((t) => canEditTeam(role, viewer.userId, t.leadId))
-  const assignablePool = canSeeAssignable ? await assignablePeople() : []
+  // Phase 3 (GUESTS): worked out here, never from the browser. Also decides whether pickers may show emails (N5).
+  const guestAccess = guestAccessFor({ role, viewerId: viewer.userId, guestTeams: guestTeamsOf(plan.teams), minorIds: [] })
+  const showEmails = pickerShowsEmails(viewer, guestAccess)
+  // P3-14: on a coach event the pickers offer only the coach's own people (plus anyone already on the plan),
+  // matching checkCoachPeople on the server. Dynamic import: coach-events-server imports this file. The pool is
+  // cut down BEFORE the labels are made, so numbers and emails only tell apart people the viewer can pick.
+  let only: ((id: string) => boolean) | undefined
+  if (canSeeAssignable && plan.event.coachUserId) {
+    const { coachPeopleIds } = await import('./coach-events-server')
+    const allowed = await coachPeopleIds(plan.event.coachUserId)
+    const onPlan = new Set([plan.eventLeadId, plan.safeguardingLeadId, ...memberIds].filter(Boolean) as string[])
+    only = (id) => allowed.has(id) || onPlan.has(id)
+  }
+  const assignablePool = canSeeAssignable ? await assignablePeople({ showEmails, only }) : []
   const peopleIds = [
     plan.eventLeadId,
     plan.safeguardingLeadId,
@@ -438,7 +464,7 @@ export async function getPlanForViewer(planId: string, viewer: PlanViewer): Prom
     current: currentCheckIn
       ? { heldOn: currentCheckIn.heldOn, notes: currentCheckIn.notes, postedAt: currentCheckIn.postedAt?.toISOString() ?? null }
       : null,
-    decisionPeople: canSeeAssignable ? await decisionPeopleFor(plan, people, minors) : [],
+    decisionPeople: canSeeAssignable ? await decisionPeopleFor(plan, people, minors, showEmails) : [],
   })
 
   const waitingOpen = open.filter((t) => t.waitingSince !== null)
@@ -457,6 +483,10 @@ export async function getPlanForViewer(planId: string, viewer: PlanViewer): Prom
     basePath: planBasePath(viewer, plan.id),
     viewerRole: role,
     canEditPlan: role === 'ADMIN' || role === 'EVENT_LEAD',
+    coachEvent: !!plan.event.coachUserId, // P3-14
+    // Phase 3 (GUESTS): worked out above, never from the browser.
+    guestAccess,
+    deskHref: guestAccess === 'FULL' || guestAccess === 'DESK' ? `/desk/${plan.id}` : null,
     // Not in PlanHeaderDTO (types.ts is not ours): read it with headerZone() in overview-format.tsx.
     timeZone: zone,
   }
@@ -475,78 +505,82 @@ export async function getPlanForViewer(planId: string, viewer: PlanViewer): Prom
       waiting: waitingOpen.length,
       longestWaitDays: waitingOpen.reduce((n, t) => Math.max(n, t.waitingDays ?? 0), 0),
     },
-    registered: { count: registered, capacity: null },
+    registered: { count: registered.registered, capacity: registered.capacity },
     checkIn,
     assignable: assignablePool,
   }
   return dto
 }
 
-/**
- * The label for an adult in a people picker (set-up leads, "Decided by"): "Jordan Ellis · Coach · jordan@example.org",
- * so people with the same name can be told apart. A nameless login (no name, or name = email) shows its email once:
- * "admin@example.org · Admin".
- */
-export function adultPickerLabel(p: { name: string | null | undefined; role: string; email: string }): string {
-  const name = (p.name ?? '').trim()
-  const named = Boolean(name) && name.toLowerCase() !== p.email.toLowerCase()
-  return [named ? name : p.email, p.role, named ? p.email : ''].filter(Boolean).join(' · ')
-}
+/** "Name · Role" (see picker-people.ts). Re-exported for older imports. */
+export { adultPickerLabel }
 
 /**
  * "Decided by" choices on the check-in: the adults on the plan (the only people logDecision accepts), labelled
- * "Name · Role · email" like the set-up pickers so people with the same name can be told apart. Only built for
- * admins, the event lead and team leads (the people who may log a decision).
+ * "Name · Role" like every other plan picker. Two people with the same name and role get their email only when
+ * `showEmails` (admins, FULL viewers), else a number. Only built for admins, the event lead and team leads (the
+ * people who may log a decision). No email goes out except inside an allowed label.
  */
 async function decisionPeopleFor(
   plan: { eventLeadId: string; safeguardingLeadId: string | null; teams: { leadId: string; members: { userId: string }[] }[] },
   people: Map<string, PersonInfo>,
-  minors: Set<string>
+  minors: Set<string>,
+  showEmails: boolean
 ): Promise<{ id: string; label: string }[]> {
   const ids = Array.from(
     new Set([plan.eventLeadId, plan.safeguardingLeadId, ...plan.teams.flatMap((t) => [t.leadId, ...t.members.map((m) => m.userId)])])
   ).filter((x): x is string => Boolean(x) && !minors.has(x as string))
   if (!ids.length) return []
-  const rows = await prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE' }, select: { id: true, email: true } })
-  const roleOrder = ['ADMIN', 'SUB_ADMIN', 'COACH', 'AMBASSADOR']
-  return rows
-    .map((u) => {
-      const p = people.get(u.id)
-      const name = p?.name || u.email
-      const words = p
-        ? Array.from(new Set([p.role, ...p.extraRoles].map(String)))
-            .sort((a, b) => roleOrder.indexOf(a) - roleOrder.indexOf(b))
-            .map((r) => roleWord(r))
-            .filter(Boolean)
-        : []
-      const role = Array.from(new Set(words)).join(', ')
-      return { id: u.id, name, role, email: u.email }
-    })
-    .sort(
-      (a, b) =>
-        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
-        a.role.localeCompare(b.role) ||
-        a.email.localeCompare(b.email, undefined, { sensitivity: 'base' })
-    )
-    .map((p) => ({ id: p.id, label: adultPickerLabel(p) }))
+  const rows = await prisma.user.findMany({
+    where: { id: { in: ids }, status: 'ACTIVE' },
+    select: { id: true, ...(showEmails ? { email: true } : {}) },
+  })
+  const sorted = rows
+    .map((u) => ({
+      id: u.id,
+      name: displayName(people.get(u.id)),
+      role: rolesWord(people.get(u.id)),
+      email: showEmails ? (u as { email?: string }).email ?? null : null,
+      isMinor: false,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.role.localeCompare(b.role) || a.id.localeCompare(b.id))
+  return pickerPeople(sorted, { showEmails }).map((p) => ({ id: p.id, label: p.label }))
 }
 
 /**
- * Everyone who may be put on a team or own a task: active logins holding ADMIN, COACH or AMBASSADOR.
- * Names only (never an email). Adults first, then under-18s (flagged), each by name.
+ * Everyone who may be put on a team or own a task: active logins holding ADMIN, COACH or AMBASSADOR (cut down by
+ * `only`, e.g. a coach event's own people). Each reads "Name · Role" (`name` carries that label, as the pickers
+ * show `name`; `plainName` is the name alone, for sentences). Adults first, then under-18s (flagged), each by name. Emails are read only when `showEmails`, to
+ * tell apart two adults with the same name and role, and never leave here except inside that label.
  */
-export async function assignablePeople(): Promise<{ id: string; name: string; isMinor: boolean }[]> {
+export async function assignablePeople(
+  opts: { showEmails?: boolean; only?: (id: string) => boolean } = {}
+): Promise<{ id: string; name: string; plainName: string; isMinor: boolean }[]> {
+  const showEmails = Boolean(opts.showEmails)
   const roles = ['ADMIN', 'COACH', 'AMBASSADOR'] as const
   const users = await prisma.user.findMany({
     where: { status: 'ACTIVE', OR: [{ role: { in: [...roles] } }, { extraRoles: { hasSome: [...roles] } }] },
-    select: { id: true },
+    select: { id: true, ...(showEmails ? { email: true } : {}) },
     take: 2000,
   })
-  const ids = users.map((u) => u.id)
+  const emailOf = new Map(users.map((u) => [u.id, showEmails ? (u as { email?: string }).email ?? null : null]))
+  const ids = Array.from(new Set(users.map((u) => u.id))).filter((id) => !opts.only || opts.only(id))
   const [people, minors] = await Promise.all([loadPeople(ids), minorIdsAmong(ids)])
-  return ids
-    .map((id) => ({ id, name: displayName(people.get(id)), isMinor: minors.has(id) }))
-    .sort((a, b) => Number(a.isMinor) - Number(b.isMinor) || a.name.localeCompare(b.name))
+  const sorted = ids
+    .map((id) => ({ id, name: displayName(people.get(id)), role: rolesWord(people.get(id)), email: emailOf.get(id) ?? null, isMinor: minors.has(id) }))
+    .sort((a, b) => Number(a.isMinor) - Number(b.isMinor) || a.name.localeCompare(b.name) || a.role.localeCompare(b.role) || a.id.localeCompare(b.id))
+  return pickerPeople(sorted, { showEmails }).map((p) => ({ id: p.id, name: p.label, plainName: p.name, isMinor: p.isMinor }))
+}
+
+/** "Coach" or "Admin, Coach": a person's role words, for telling apart people with the same name. */
+function rolesWord(p: PersonInfo | undefined): string {
+  if (!p) return ''
+  const order = ['ADMIN', 'SUB_ADMIN', 'COACH', 'AMBASSADOR']
+  const words = Array.from(new Set([p.role, ...p.extraRoles].map(String)))
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+    .map((r) => roleWord(r))
+    .filter(Boolean)
+  return Array.from(new Set(words)).join(', ')
 }
 
 // ============================================
@@ -608,12 +642,17 @@ export async function plansForMenu(userId: string): Promise<boolean> {
 // ============================================
 
 /**
- * Set-up page data (admins only). Each adult carries a role word and email so people with the same name can be
- * told apart in the lead pickers; a nameless login shows as its email. Sorted by that label, then role, then email.
+ * Set-up page data. Each adult reads "Name · Role" (`label`); two with the same name and role get their email
+ * only when `showEmails` (the admin set-up), else a number. `only` cuts the people down (the coach set-up: the
+ * coach's own people) BEFORE the labels are made. No row carries an email: it only ever appears inside an allowed
+ * label. Sorted by name, then role.
  */
-export async function getPlanSetupData(eventId: string): Promise<{
+export async function getPlanSetupData(
+  eventId: string,
+  opts: { showEmails?: boolean; only?: (id: string) => boolean } = {}
+): Promise<{
   event: { id: string; name: string; eventDay: string; location: string | null; existingPlanId: string | null }
-  adults: { id: string; name: string; role: string; email: string; label: string }[]
+  adults: { id: string; name: string; role: string; label: string }[]
   templates: {
     kind: PlanKindValue
     label: string
@@ -622,7 +661,10 @@ export async function getPlanSetupData(eventId: string): Promise<{
     tasks: number
     milestones: number
   }[]
+  /** Phase 3: saved templates (admins only; not archived, newest first). The coach set-up passes []. */
+  saved: SavedSetupOption[]
 } | null> {
+  const showEmails = Boolean(opts.showEmails)
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     select: { id: true, name: true, startDate: true, location: true, plan: { select: { id: true } } },
@@ -631,43 +673,21 @@ export async function getPlanSetupData(eventId: string): Promise<{
   const roles = ['ADMIN', 'COACH', 'AMBASSADOR'] as const
   const users = await prisma.user.findMany({
     where: { status: 'ACTIVE', OR: [{ role: { in: [...roles] } }, { extraRoles: { hasSome: [...roles] } }] },
-    select: {
-      id: true,
-      email: true,
-      role: true,
-      extraRoles: true,
-      coachProfile: { select: { firstName: true, lastName: true } },
-      ambassadorProfile: { select: { firstName: true, lastName: true } },
-      associateProfile: { select: { firstName: true, lastName: true } },
-    },
+    select: { id: true, ...(showEmails ? { email: true } : {}) },
     take: 2000,
   })
-  const minors = await minorIdsAmong(users.map((u) => u.id))
-  const roleOrder = ['ADMIN', 'SUB_ADMIN', 'COACH', 'AMBASSADOR']
-  const adults = users
-    .filter((u) => !minors.has(u.id))
-    .map((u) => {
-      let name = ''
-      for (const p of [u.coachProfile, u.ambassadorProfile, u.associateProfile]) {
-        const full = p ? `${p.firstName ?? ''} ${p.lastName ?? ''}`.trim() : ''
-        if (full) {
-          name = full
-          break
-        }
-      }
-      const held = Array.from(new Set([u.role, ...(u.extraRoles ?? [])].map((r) => String(r))))
-        .sort((a, b) => roleOrder.indexOf(a) - roleOrder.indexOf(b))
-        .map((r) => roleWord(r))
-        .filter(Boolean)
-      const role = Array.from(new Set(held)).join(', ')
-      return { id: u.id, name: name || u.email, role, email: u.email, label: adultPickerLabel({ name, role, email: u.email }) }
-    })
-    .sort(
-      (a, b) =>
-        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
-        a.role.localeCompare(b.role) ||
-        a.email.localeCompare(b.email, undefined, { sensitivity: 'base' })
-    )
+  const ids = Array.from(new Set(users.map((u) => u.id))).filter((id) => !opts.only || opts.only(id))
+  const emailOf = new Map(users.map((u) => [u.id, showEmails ? (u as { email?: string }).email ?? null : null]))
+  const [people, minors] = await Promise.all([loadPeople(ids), minorIdsAmong(ids)])
+  const sorted = ids
+    .filter((id) => !minors.has(id))
+    .map((id) => ({ id, name: displayName(people.get(id)), role: rolesWord(people.get(id)), email: emailOf.get(id) ?? null, isMinor: false }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.role.localeCompare(b.role) || a.id.localeCompare(b.id))
+  const adults = pickerPeople(sorted, { showEmails }).map((p) => {
+    const { isMinor: _minor, ...row } = stripPickerEmail(p)
+    void _minor
+    return row
+  })
   return {
     event: { id: event.id, name: event.name, eventDay: eventDayKey(event.startDate), location: event.location, existingPlanId: event.plan?.id ?? null },
     adults,
@@ -685,6 +705,7 @@ export async function getPlanSetupData(eventId: string): Promise<{
         milestones: counts.milestones,
       }
     }),
+    saved: await listSavedTemplates(),
   }
 }
 
@@ -697,7 +718,10 @@ export async function createPlanRecords(input: CreatePlanInput & { createdById: 
   const event = await prisma.event.findUnique({ where: { id: input.eventId }, select: { id: true, name: true, startDate: true, plan: { select: { id: true } } } })
   if (!event) throw new Error('Event not found')
   if (event.plan) throw new Error('This event already has a plan')
-  const tpl = PLAN_TEMPLATES[input.kind]
+  // Phase 3: from a saved template (admins only; checked inside) instead of the built-in one.
+  const saved = input.savedTemplateId ? await savedTemplateForCreate(input.savedTemplateId, input.createdById) : null
+  const kind = saved ? saved.kind : input.kind
+  const tpl: PlanTemplateSource = saved ? savedToPlanTemplate(saved.data) : PLAN_TEMPLATES[input.kind]
   const eventDay = eventDayKey(event.startDate)
   const choices = new Map(input.teams.map((t) => [t.key, t]))
   const included = tpl.teams.filter((t) => choices.get(t.key)?.include && choices.get(t.key)?.leadId)
@@ -712,10 +736,11 @@ export async function createPlanRecords(input: CreatePlanInput & { createdById: 
         data: {
           eventId: event.id,
           projectId: project.id,
-          kind: input.kind,
+          kind,
           eventLeadId: input.eventLeadId,
           safeguardingLeadId: input.safeguardingLeadId,
           createdById: input.createdById,
+          templateId: saved?.id ?? null,
           // Always a real zone (America/Chicago when none was chosen), never null.
           timeZone: planZone({ timeZone: input.timeZone ?? null }),
         },
@@ -729,11 +754,12 @@ export async function createPlanRecords(input: CreatePlanInput & { createdById: 
           data: {
             planId: plan.id,
             name: t.name,
-            owns: t.owns,
-            doesntOwn: t.doesntOwn,
+            owns: t.owns || null,
+            doesntOwn: t.doesntOwn || null,
             leadId,
             sortOrder: i,
             adultsOnly: t.adultsOnly,
+            handlesGuests: t.handlesGuests ?? false,
             members: { create: [{ userId: leadId }] },
           },
           select: { id: true },
@@ -743,6 +769,7 @@ export async function createPlanRecords(input: CreatePlanInput & { createdById: 
           await tx.task.createMany({
             data: t.tasks.map((task) => ({
               title: task.title,
+              description: task.description ?? null,
               projectId: project.id,
               planTeamId: team.id,
               assigneeId: leadId,
@@ -766,13 +793,33 @@ export async function createPlanRecords(input: CreatePlanInput & { createdById: 
           })),
         })
       }
+      // Phase 3: a saved template also brings run-of-show draft rows, "if something goes wrong" entries and budget lines.
+      if (saved) {
+        const rows = planRowsFromSaved(saved.data, {
+          eventDay,
+          leadByKey: new Map(Array.from(teamIds.entries()).map(([key, t]) => [key, t.leadId])),
+          eventLeadId: input.eventLeadId,
+          safeguardingLeadId: input.safeguardingLeadId,
+        })
+        if (rows.runOfShow.length) {
+          await tx.runOfShowItem.createMany({ data: rows.runOfShow.map((r) => ({ planId: plan.id, ...r })) })
+        }
+        if (rows.whatIfs.length) {
+          await tx.planWhatIf.createMany({ data: rows.whatIfs.map((w) => ({ planId: plan.id, ...w })) })
+        }
+        if (rows.budgetLines.length) {
+          await tx.planBudgetLine.createMany({
+            data: rows.budgetLines.map(({ teamKey, ...l }) => ({ planId: plan.id, ...l, teamId: teamKey ? teamIds.get(teamKey)?.id ?? null : null })),
+          })
+        }
+      }
       await tx.auditLog.create({
         data: {
           userId: input.createdById,
           action: 'PLAN_CREATED',
           entityType: 'EventPlan',
           entityId: plan.id,
-          details: JSON.stringify({ eventId: event.id, kind: input.kind, teams: included.map((t) => t.key) }),
+          details: JSON.stringify({ eventId: event.id, kind, teams: included.map((t) => t.key), ...(saved ? { savedTemplateId: saved.id } : {}) }),
         },
       })
       return { planId: plan.id, teams: Array.from(teamIds.values()) }
@@ -795,15 +842,25 @@ export async function createPlanRecords(input: CreatePlanInput & { createdById: 
 /**
  * Moves every open plan task and milestone that has an offset to the new event day (done tasks and
  * completed milestones keep their dates), then sends one notice per owner listing what moved.
- * Shared by changeEventDate and updateEvent. Does not touch Event.startDate.
+ * With `fromEventDay` (the day the event was on), the run of show moves too (F16): every row by the same number
+ * of days, keeping its clock time in the plan's zone (rosDayMoves). What-ifs hold no dates, so nothing to move.
+ * Tasks and milestones are worked out from their offsets, so a re-run catches up; run-of-show rows have no offset,
+ * so they move only when `fromEventDay` is given and differs from the new day.
+ * Shared by changeEventDate and updateEvent (movePlanForEvent). Does not touch Event.startDate.
  */
-export async function movePlanDates(planId: string, newEventDay: string, actorId: string): Promise<{ moved: number }> {
+export async function movePlanDates(
+  planId: string,
+  newEventDay: string,
+  actorId: string,
+  opts: { fromEventDay?: string | null } = {}
+): Promise<{ moved: number; runOfShow: number }> {
   const plan = await prisma.eventPlan.findUnique({
     where: { id: planId },
-    select: { id: true, projectId: true, teams: { select: { id: true, leadId: true } }, event: { select: { name: true } } },
+    select: { id: true, projectId: true, timeZone: true, teams: { select: { id: true, leadId: true } }, event: { select: { name: true } } },
   })
-  if (!plan) return { moved: 0 }
-  const [taskRows, milestoneRows] = await Promise.all([
+  if (!plan) return { moved: 0, runOfShow: 0 }
+  const fromDay = opts.fromEventDay ?? null
+  const [taskRows, milestoneRows, rosRows] = await Promise.all([
     prisma.task.findMany({
       where: { projectId: plan.projectId, archivedAt: null, dueOffsetDays: { not: null } },
       select: { id: true, title: true, assigneeId: true, dueOffsetDays: true, status: true, dueDate: true },
@@ -812,6 +869,12 @@ export async function movePlanDates(planId: string, newEventDay: string, actorId
       where: { projectId: plan.projectId, dueOffsetDays: { not: null } },
       select: { id: true, name: true, planTeamId: true, dueOffsetDays: true, completedAt: true, dueDate: true },
     }),
+    fromDay && fromDay !== newEventDay
+      ? prisma.runOfShowItem.findMany({
+          where: { planId: plan.id },
+          select: { id: true, day: true, startTime: true, title: true, ownerId: true, archivedAt: true },
+        })
+      : Promise.resolve([] as { id: string; day: string; startTime: string; title: string; ownerId: string | null; archivedAt: Date | null }[]),
   ])
   const leadOf = new Map(plan.teams.map((t) => [t.id, t.leadId]))
   const taskMoves = planMoves(
@@ -828,18 +891,29 @@ export async function movePlanDates(planId: string, newEventDay: string, actorId
     newEventDay
   ).filter((m) => dueKey(milestoneRows.find((r) => r.id === m.id)?.dueDate ?? null) !== m.newDue)
 
-  if (!taskMoves.length && !milestoneMoves.length) return { moved: 0 }
+  // Archived rows move too (so a restored row is on the right day); only live rows are listed in the notice.
+  const rosMoves = fromDay ? rosDayMoves(rosRows, fromDay, newEventDay) : []
+
+  if (!taskMoves.length && !milestoneMoves.length && !rosMoves.length) return { moved: 0, runOfShow: 0 }
   await prisma.$transaction(
     [
       ...taskMoves.map((m) => prisma.task.update({ where: { id: m.id }, data: { dueDate: keyToDate(m.newDue) } })),
       ...milestoneMoves.map((m) => prisma.projectMilestone.update({ where: { id: m.id }, data: { dueDate: keyToDate(m.newDue) } })),
+      // Only `day` changes: startTime is the clock time in the plan's zone and stays as it is.
+      ...rosMoves.map((r) => prisma.runOfShowItem.update({ where: { id: r.id }, data: { day: r.newDay } })),
       prisma.auditLog.create({
         data: {
           userId: actorId,
           action: 'PLAN_DATE_MOVED',
           entityType: 'EventPlan',
           entityId: plan.id,
-          details: JSON.stringify({ eventDay: newEventDay, tasks: taskMoves.length, milestones: milestoneMoves.length }),
+          details: JSON.stringify({
+            eventDay: newEventDay,
+            ...(fromDay ? { from: fromDay } : {}),
+            tasks: taskMoves.length,
+            milestones: milestoneMoves.length,
+            runOfShow: rosMoves.length,
+          }),
         },
       }),
     ]
@@ -848,13 +922,16 @@ export async function movePlanDates(planId: string, newEventDay: string, actorId
     ...taskRows.map((t) => [t.id, t.title] as [string, string]),
     ...milestoneRows.map((m) => [m.id, `Milestone: ${m.name}`] as [string, string]),
   ])
+  const liveRos = rosMoves.filter((r) => !r.archivedAt)
   await notifyDateMoved(actorId, {
     planId: plan.id,
     eventName: plan.event.name,
     newEventDay,
     moved: [...taskMoves, ...milestoneMoves].map((m) => ({ ownerId: m.ownerId, title: titleOf.get(m.id) ?? '', newDue: m.newDue })),
+    // A5: their own line, "Run of show: 3 rows moved to Mon 15 Mar, times unchanged", for the person on point.
+    runOfShow: liveRos.map((r) => ({ ownerId: r.ownerId, newDay: r.newDay })),
   })
-  return { moved: taskMoves.length + milestoneMoves.length }
+  return { moved: taskMoves.length + milestoneMoves.length + liveRos.length, runOfShow: liveRos.length }
 }
 
 /** For updateEvent: if the event has a plan and its day changed, move the plan's dates. Never throws. */
@@ -864,7 +941,8 @@ export async function movePlanForEvent(eventId: string, oldStart: Date, newStart
     if (eventDayKey(oldStart) === newDay) return
     const plan = await prisma.eventPlan.findUnique({ where: { eventId }, select: { id: true } })
     if (!plan) return
-    await movePlanDates(plan.id, newDay, actorId)
+    // The old day goes along so the run of show moves by the same number of days (F16).
+    await movePlanDates(plan.id, newDay, actorId, { fromEventDay: eventDayKey(oldStart) })
   } catch (error) {
     console.error('Moving plan dates failed:', error)
   }

@@ -1,4 +1,5 @@
 import type { PersonRef } from '@/lib/event-plans/types'
+import { NoBreak } from '@/components/ui/no-break'
 
 /** Initials in a circle, the name, and an optional small note under it. Never shows an email or phone. */
 export function PersonChip({ person, note }: { person: PersonRef; note?: string }) {
@@ -13,7 +14,7 @@ export function PersonChip({ person, note }: { person: PersonRef; note?: string 
       </span>
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm text-gray-900">{person.name}</span>
-        {note && <span className="truncate text-xs text-gray-600">{note}</span>}
+        {note && <span className="truncate text-xs text-gray-600"><NoBreak>{note}</NoBreak></span>}
       </span>
     </span>
   )

@@ -9,6 +9,7 @@ import { CONTACT_KINDS, CONTACT_STAGES, KIND_PLURAL, KIND_WORD, STAGE_META, type
 import { cn } from '@/lib/utils'
 import { fmtDay } from './overview-format'
 import { ContactForm } from './people-contact-form'
+import { NoBreak } from '@/components/ui/no-break'
 
 const small = 'text-[13px] text-gray-600'
 const btnOutline =
@@ -130,7 +131,7 @@ export function PeopleContacts({ data }: { data: PeopleDTO }) {
                 on ? 'border-[#0369A1] bg-[#0369A1] text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
               )}
             >
-              {chip.label} {counts[chip.key]}
+              <NoBreak>{chip.label}</NoBreak> {counts[chip.key]}
             </button>
           )
         })}
@@ -217,11 +218,11 @@ export function PeopleContacts({ data }: { data: PeopleDTO }) {
           {CONTACT_STAGES.filter((s) => s !== 'DECLINED')
             .map((s) => `${STAGE_META[s].shape} ${STAGE_META[s].word}`)
             .join(' → ')}
-          , or {STAGE_META.DECLINED.shape} {STAGE_META.DECLINED.word}. Owners are always adults on the plan.
+          , or {STAGE_META.DECLINED.shape} <NoBreak>{STAGE_META.DECLINED.word}</NoBreak>. Owners are always adults on the plan.
         </p>
         <p>
           Email and phone are kept on each contact&apos;s record and shown only to its owner, the owner&apos;s team lead, the event lead,
-          the safeguarding lead and admins. Hidden from under-18s.
+          the safeguarding lead and admins. Hidden from <NoBreak>under-18s</NoBreak>.
         </p>
       </div>
 
@@ -296,7 +297,9 @@ function StageCell({ c }: { c: PlanContactDTO }) {
   const m = STAGE_META[c.stage]
   return (
     <span className={cn('inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] font-semibold', m.className)}>
-      <span aria-hidden>{m.shape}</span>&nbsp;{m.word}
+      {/* A no-break space keeps the shape on the same line as its word (as in StatusPill). */}
+      <span aria-hidden>{m.shape}{'\u00A0'}</span>
+      <NoBreak>{m.word}</NoBreak>
     </span>
   )
 }
@@ -318,12 +321,12 @@ function NextCell({ c, today }: { c: PlanContactDTO; today: string }) {
   if (!c.nextStep && !c.nextStepDue) return <span className={small}>No next step</span>
   return (
     <div className="min-w-0 text-sm">
-      {c.nextStep && <div className="break-words text-gray-900">{c.nextStep}</div>}
+      {c.nextStep && <div className="break-words text-gray-900"><NoBreak>{c.nextStep}</NoBreak></div>}
       {c.nextStepDue &&
         (c.nextStepOverdue ? (
           <div className="whitespace-nowrap text-[13px] font-medium text-[#B91C1C]">▲ was due {fmtDay(c.nextStepDue)}</div>
         ) : (
-          <div className={cn(small, 'whitespace-nowrap')}>{c.nextStepDue === today ? 'Today' : fmtDay(c.nextStepDue)}</div>
+          <div className={cn(small, 'whitespace-nowrap')}><NoBreak>{c.nextStepDue === today ? 'Today' : fmtDay(c.nextStepDue)}</NoBreak></div>
         ))}
     </div>
   )

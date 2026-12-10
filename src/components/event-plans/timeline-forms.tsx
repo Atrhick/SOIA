@@ -9,6 +9,7 @@ import type { PlanMilestoneDTO, PlanTeamDTO } from '@/lib/event-plans/types'
 import { cn } from '@/lib/utils'
 import { offsetOfWhen, whenFromOffset, WhenInput, type WhenState } from './task-form'
 import { formatDay } from './task-row'
+import { NoBreak } from '@/components/ui/no-break'
 
 /** "Event date moved? All dates follow." For admins and the event lead. */
 export function ChangeEventDate({ planId, eventDay, canEdit }: { planId: string; eventDay: string; canEdit: boolean }) {
@@ -27,12 +28,12 @@ export function ChangeEventDate({ planId, eventDay, canEdit }: { planId: string;
         Event date moved? All dates follow.
       </h2>
       <p className="mt-1 text-sm text-gray-700">
-        Each task is set as time before the event, like &quot;12 weeks before&quot;. Change the date and every open task and milestone moves with it. Done tasks keep
-        their dates, and owners get one message listing what moved.
+        Each task is set as time before the event, like &quot;12 weeks before&quot;. Change the date and every open task and milestone moves with it. The run of show moves by the same number of
+        days, with its times unchanged. Done tasks keep their dates, and owners get one message listing what moved.
       </p>
       {done && (
         <p role="status" className="mt-2 text-sm font-semibold text-[#15803D]">
-          {done}
+          <NoBreak>{done}</NoBreak>
         </p>
       )}
       {canEdit &&
@@ -61,7 +62,7 @@ export function ChangeEventDate({ planId, eventDay, canEdit }: { planId: string;
             </button>
             {error && !confirming && (
               <p role="alert" className="w-full text-sm font-semibold text-red-700">
-                {error}
+                <NoBreak>{error}</NoBreak>
               </p>
             )}
           </form>
@@ -81,7 +82,7 @@ export function ChangeEventDate({ planId, eventDay, canEdit }: { planId: string;
       <ConfirmDialog
         open={confirming}
         title={`Move the event to ${formatDay(date, true)}?`}
-        description={`It is now ${formatDay(eventDay, true)}. Every open task and milestone moves with it and keeps its timing, like "12 weeks before". Done tasks and completed milestones keep their dates. Each owner gets one message listing what moved.`}
+        description={`It is now ${formatDay(eventDay, true)}. Every open task and milestone moves with it and keeps its timing, like "12 weeks before". Done tasks and completed milestones keep their dates. The run of show moves by the same number of days, and its times stay the same. Each owner gets one message listing what moved.`}
         confirmLabel="Yes, move the dates"
         pending={pending}
         error={error}
@@ -95,7 +96,11 @@ export function ChangeEventDate({ planId, eventDay, canEdit }: { planId: string;
             if (!r.ok) return setError(r.error)
             setConfirming(false)
             setOpen(false)
-            setDone(`The event is now on ${formatDay(date, true)}. Open tasks and milestones have moved.`)
+            const ros = r.data?.runOfShow ?? 0
+            setDone(
+              `The event is now on ${formatDay(date, true)}. Open tasks and milestones have moved.` +
+                (ros ? ` Run of show: ${ros} ${ros === 1 ? 'row' : 'rows'} moved with it, times unchanged.` : '')
+            )
             router.refresh()
           })
         }
@@ -165,7 +170,7 @@ export function AddMilestoneForm({ planId, eventDay, teams }: { planId: string; 
       <WhenInput eventDay={eventDay} value={when} onChange={setWhen} />
       {error && (
         <p role="alert" className="text-sm font-semibold text-red-700">
-          {error}
+          <NoBreak>{error}</NoBreak>
         </p>
       )}
       <div className="flex flex-wrap gap-3">
@@ -200,12 +205,12 @@ export function MilestoneDoneButton({ milestone }: { milestone: PlanMilestoneDTO
         }
         className="inline-flex min-h-[44px] items-center rounded-lg px-2 text-sm font-semibold text-primary-700 hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:opacity-60"
       >
-        {pending ? 'Saving…' : milestone.done ? 'Mark not done' : 'Mark done'}
+        <NoBreak>{pending ? 'Saving…' : milestone.done ? 'Mark not done' : 'Mark done'}</NoBreak>
         <span className="sr-only">: {milestone.name}</span>
       </button>
       {error && (
         <p role="alert" className="text-sm text-red-700">
-          {error}
+          <NoBreak>{error}</NoBreak>
         </p>
       )}
     </div>

@@ -56,10 +56,12 @@ const EMAILS = {
 const EVENT_NAME = 'Leadership Summit 2027'
 const EVENT_DAY = '2027-04-24'
 const DAY = 86_400_000
+/** The event is in Las Vegas, so the plan runs on Pacific time ("6 pm PT"). */
+const PLAN_ZONE = 'America/Los_Angeles'
 
-/** yyyy-MM-dd in America/Chicago, shifted by `days`. */
-function chicagoDay(days = 0): string {
-  return new Date(Date.now() + days * DAY).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })
+/** yyyy-MM-dd in the plan's zone, shifted by `days`. */
+function planDay(days = 0): string {
+  return new Date(Date.now() + days * DAY).toLocaleDateString('en-CA', { timeZone: PLAN_ZONE })
 }
 const atMidnightUtc = (key: string) => new Date(`${key}T00:00:00.000Z`)
 
@@ -106,9 +108,11 @@ async function main() {
       name: EVENT_NAME,
       description: 'Our yearly leadership summit for coaches, ambassadors, families and partners. (Local sample.)',
       location: 'Las Vegas, NV',
-      // 08:00 to 17:00 in Las Vegas (PDT, UTC-7) on Sat 24 Apr 2027.
-      startDate: new Date(`${EVENT_DAY}T15:00:00.000Z`),
-      endDate: new Date(`${EVENT_DAY}T23:59:00.000Z`),
+      // 8 am to 5:30 pm Pacific on Sat 24 Apr 2027 (the run of show runs 7 am set-up to 5:30 pm). Event times are
+      // stored as typed: the wall clock in the event's zone (the plan's, PT) held in the UTC fields, so 8 am PT is
+      // T08:00Z, never the real instant T15:00Z (that read as "3 pm PT"). See eventInputToStored in dates.ts.
+      startDate: new Date(`${EVENT_DAY}T08:00:00.000Z`),
+      endDate: new Date(`${EVENT_DAY}T17:30:00.000Z`),
       isActive: true,
     }
     const existingEvent = await prisma.event.findFirst({ where: { name: EVENT_NAME }, select: { id: true }, orderBy: { createdAt: 'asc' } })
@@ -145,6 +149,7 @@ async function main() {
       safeguardingLeadId: admin,
       teams: template.teams.map((t) => ({ key: t.key, include: true, leadId: t.key === 'marketing' ? coach : admin })),
       createdById: admin,
+      timeZone: PLAN_ZONE,
     })
 
     const plan = await prisma.eventPlan.findUniqueOrThrow({
@@ -187,7 +192,7 @@ async function main() {
     const miaTasks: { title: string; due: string; status: 'TODO' | 'IN_PROGRESS'; description: string }[] = [
       {
         title: 'Design the Instagram save-the-date',
-        due: chicagoDay(6),
+        due: planDay(6),
         status: 'IN_PROGRESS',
         description: 'Casey reviews it in the Team channel.',
       },
@@ -237,7 +242,7 @@ async function main() {
       select: { id: true, title: true, planTeamId: true, dueOffsetDays: true, status: true },
       orderBy: [{ dueOffsetDays: 'asc' }, { createdAt: 'asc' }],
     })
-    const today = chicagoDay(0)
+    const today = planDay(0)
     const todayOffset = offsetFromDue(EVENT_DAY, today)
     // Everything due more than a week ago is done, except the ones made overdue below.
     const pastIds = planTasks.filter((t) => t.dueOffsetDays !== null && t.dueOffsetDays < todayOffset - 7).map((t) => t.id)
@@ -256,7 +261,7 @@ async function main() {
       await prisma.task.updateMany({ where: { id: { in: doneIds } }, data: { status: 'COMPLETED', completedAt: new Date(Date.now() - 8 * DAY) } })
     }
     for (const o of overdue) {
-      const due = chicagoDay(-o.daysAgo)
+      const due = planDay(-o.daysAgo)
       await prisma.task.update({
         where: { id: o.task.id },
         data: { status: 'TODO', completedAt: null, dueDate: atMidnightUtc(due), dueOffsetDays: offsetFromDue(EVENT_DAY, due) },

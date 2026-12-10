@@ -11,7 +11,7 @@ Read first:
 | Step | Who | What |
 |---|---|---|
 | 0 | FOUNDATION, alone | Schema + the types contract + small shared plumbing. Ends with `prisma db push` + `prisma generate` **(needs the dev server stopped: see below)**. |
-| 1 | GUESTS, DESK, DEBRIEF, TEMPLATES in parallel | Each builds its area against the contract. |
+| 1 | GUESTS, DESK, DEBRIEF, TEMPLATES, COACH-EVENTS in parallel | Each builds its area against the contract. |
 | 2 | FOUNDATION again (or the orchestrator) | Adds the two tabs (Guests, Debrief) to the tab bar once both pages exist; runs `tsc`, `next lint` and every new test once; writes the CLAUDE.md "Phase 3" lines. |
 | 3 | QA | The checklist at the end. |
 
@@ -369,6 +369,62 @@ Shared edits:
 
 Coordinate with FOUNDATION's step-0 edit of `createPlanRecords` (it lands first).
 
+Also (P3-14): when `data.saved` is empty or undefined, render no "Saved" group at all. The coach set-up loader passes `saved: []`, because saved templates are admin-only.
+
+### COACH-EVENTS: coaches create and run events (P3-14)
+Already done in step 0 by FOUNDATION:
+- the schema (`Event.createdById/coachUserId/programId`, `User.safeguardingLeadApproved*`, `EventPlan.signupApproved*`);
+- the contract types (`SignupApprovalValue`, `CoachEventInput`, `SafeguardingLeadOption`, `CoachEventRowDTO`, `SignupSettingsDTO.approval`, `PublicEventDTO.comingSoon`, `PlanHeaderDTO.coachEvent?`);
+- the pure rules in `src/lib/event-plans/coach-events.ts` (+ test);
+- `minorsAllowedOnPlan`, `safeguardingCandidate` and `signupApprovalForPlan` in `coach-events-server.ts`.
+
+From step 1 these files are COACH-EVENTS'. You may add to them, but don't change the existing signatures: GUESTS and DESK call them.
+
+Owns (new):
+- `src/lib/event-plans/coach-events.ts` (add `coachEventVisibleTo`, pure, tested) and `coach-events-server.ts`. Add:
+  - `coachEventsOn()`: `EVENT_PLANNING` `isEnabled && enabledForCoaches`;
+  - `coachPeopleIds(coachUserId)`: their APPROVED ambassadors' user ids, all active coaches and all admins;
+  - `safeguardingLeadOptions()`: active adult admins plus approved adults;
+  - `coachPlanSetupData(eventId, viewer)`: wraps `getPlanSetupData`, filters `adults` to `coachPeopleIds` plus the coach, sets `saved: []` and adds `safeguardingChoices`;
+  - `listCoachEventsForAdmin()`: returns `CoachEventRowDTO[]`.
+- `src/lib/actions/coach-events.ts`:
+  - `createCoachEvent`, `updateCoachEvent`, `deleteCoachEvent` (only with no plan). Each checks `coachEventsOn`, a COACH view, not view-as, and `coachUserId === viewer`;
+  - admin only, not while viewing as someone else: `approveSignupPage`, `withdrawSignupApproval`, `stepInAsEventLead`, `setSafeguardingLeadApproval(userId, approved)`;
+  - Zod, an audit row (entity `Event` / `EventPlan` / `User`; actions `COACH_EVENT_*`, `SIGNUP_APPROVED`, `SIGNUP_APPROVAL_WITHDRAWN`, `EVENT_LEAD_STEPPED_IN`, `USER_SAFEGUARDING_LEAD_APPROVED` / `_REMOVED`) and `revalidatePath` in every action;
+  - the coach gets one in-app notice when their page is approved (a `notify.ts` helper copied into your own file; don't edit `notify.ts`).
+- `src/components/event-plans/coach-event-*.tsx`: the event form dialog, the "Plan this event" link, and the admin oversight table.
+- Routes:
+  - `src/app/(dashboard)/(plan-detail)/coach/events/[eventId]/plan/new/page.tsx`: renders `SetupClient` with `coachPlanSetupData`; 404 unless `coachEventsOn` and `canPlanEvent`;
+  - `src/app/(dashboard)/(plan-detail)/admin/plans/coach-events/page.tsx`.
+- `scripts/seed-coach-event.ts` (see Seeds).
+
+Shared edits (targeted; re-read each file first):
+- `src/lib/actions/event-plans.ts`:
+  - in `createPlanFromEvent`'s body only (TEMPLATES owns its Zod `createSchema`): replace the admin-only gate with `canPlanEvent`. Check `checkSafeguardingLeadChoice` for the safeguarding lead. On a coach event, check every lead id is in `coachPeopleIds` (or is the coach);
+  - in `updatePlan`, the safeguarding-lead branch: `checkSafeguardingLeadChoice`;
+  - in `addTeamMember`, before an under-18 is added: `minorsAllowedOnPlan`;
+  - in `addTeam`, `updateTeam` and `addTeamMember`, on a coach event: lead and member ids must be in `coachPeopleIds` or already on the plan.
+- `src/components/event-plans/setup-client.tsx`: these two edits only (TEMPLATES owns the "Saved" group):
+  - an optional `safeguardingChoices?: SafeguardingLeadOption[]` prop that, when given, feeds the safeguarding select (with the empty-list text from P3-14);
+  - an optional `basePath?: string` (default `/admin`) for the post-create `router.push` and the back links.
+- `src/app/(dashboard)/coach/events/page.tsx` and `coach-events-client.tsx`:
+  - the `getCoachEvents` `where` (organization events + own + on-plan coach events);
+  - the "New event" button and "Plan this event" / "Open plan" on own events, both only when `coachEventsOn`.
+- `src/app/(dashboard)/coach/page.tsx`: the same `where` on its upcoming events query only.
+- `src/app/(dashboard)/admin/events/page.tsx` + `admin-events-client.tsx`: the "Coach: {name}" line.
+- `src/app/(dashboard)/admin/users/roles-editor.tsx` (or the user settings panel next to it): the "Approved safeguarding lead" tick, adults only.
+- `plans-list.tsx`: the admin link "Coach events" and the "Coach: {name}" line. TEMPLATES also adds a link there, so make two separate small edits.
+- `header.coachEvent` is already filled by FOUNDATION, and `loadPlanAccess`'s plan now carries `event.coachUserId`. Don't edit `server.ts`.
+
+Don't touch `src/lib/actions/events.ts`: another session is editing it. Coach event writes go in your own `coach-events.ts` action file.
+
+GUESTS (P3-14 duties, inside its own files):
+- the public page shows "Coming soon" (`PublicEventDTO.comingSoon`, from `publicSignupState`), and `submitGuestSignup` refuses unless the state is `OPEN`;
+- every under-18 guest path calls `minorsAllowedOnPlan` first: public sign-up and "bringing someone" hide or refuse, plus hand-add and upload (rows become errors);
+- `SignupSettingsDTO.approval` comes from `signupApprovalForPlan`; the panel shows "◆ Waiting for an admin to approve this page".
+
+DESK (P3-14 duty): an under-18 WALK_UP calls `minorsAllowedOnPlan`; on refusal the outcome is REFUSED_CONSENT with that message.
+
 ## Seeds (local only, safe to run twice)
 
 | Script | Owner | Makes |
@@ -377,12 +433,14 @@ Coordinate with FOUNDATION's step-0 edit of `createPlanRecords` (it lands first)
 | `seed-event-desk-day.ts` | DESK | A second event, "Community Meeting (desk test)", **dated today** in America/Chicago, on the MEETING template, with Ben Carson as lead of its guest team, Sheila as an adult member, Tendai (minor) as a member with Ben supervising, 40 places, 36 registered (8 under-18s: 6 CONFIRMED, 1 PENDING, 1 MISSING), 2 already checked in, plus 3 run-of-show rows for Ben. Prints the desk URL. |
 | `seed-event-plan-debrief.ts` | DEBRIEF | A finished plan, "Leadership Summit 2026 (finished sample)", event day 10 days ago, cloned from the sample's teams. Guests 146 registered / 128 checked in; 6 of 7 team forms in; 5 lessons as in the mock-up; budget actuals matching FIXES.md (costs $28,600, income $29,020). |
 | (none) | TEMPLATES | It uses the debrief seed's finished plan; QA saves the template by hand. |
+| `seed-coach-event.ts` | COACH-EVENTS | Turns on "Available to Coaches" for EVENT_PLANNING (local only). Creates "Coach meetup (coach test)", owned by the sample coach, for their first program, 30 days ahead, with no plan. Creates a second coach's event the first coach must not see. Gives one adult (not the coach) the approved safeguarding lead flag. Prints the coach login and the event URL. |
 
 Run order:
 1. `seed-event-plan-sample.ts`, `-people`, `-budget`, `-ros`;
 2. `-guests`;
 3. `seed-event-desk-day.ts`;
-4. `seed-event-plan-debrief.ts`.
+4. `seed-event-plan-debrief.ts`;
+5. `seed-coach-event.ts`.
 
 ## Test and QA checklist
 
@@ -434,8 +492,55 @@ Run order:
 - [ ] Save, then open `/admin/plans/templates` and "What's inside": search the page for every sample person's first name, any `@` and any phone: none are found. Budget lines have no amounts unless ticked; sponsor lines are gone.
 - [ ] Set-up for another event: "Saved" lists it; creating from it gives the teams, tasks with moved dates, milestones, run-of-show draft rows (on point = the team lead or "Not assigned"), what-ifs, and budget lines; the plan's `templateId` is set; task descriptions carry "Last time: …".
 
+*Coaches create and run events (coach test event, the sample coach's login)*
+- [ ] With "Available to Coaches" off: no "New event" or "Plan this event"; `/coach/events/<id>/plan/new` is a 404.
+- [ ] On: the coach creates an event for their program; it appears on their `/coach/events` and not on the second coach's.
+- [ ] "Plan this event" on the coach's own event: the Meeting template works; the coach is event lead; the lead pickers list only their ambassadors, coaches and admins; the safeguarding list has only approved people, and the coach is not in it.
+- [ ] Opening the set-up URL of the second coach's event is a 404, and so is calling `createPlanFromEvent` with its id.
+- [ ] Adding an under-18 to a team before an approved safeguarding lead is set: refused with the P3-14 text. After an admin approves the lead and the coach picks them: allowed (with supervisor, as before).
+- [ ] Opening sign-up on the coach plan: `/event/<slug>` shows "Coming soon" and no form; a forced POST is refused. An admin approves it on `/admin/plans/coach-events`: the form appears. "Take the page offline" hides it again.
+- [ ] An admin uses "Step in as event lead" and "Archive plan" from the oversight list; both are audited.
+- [ ] Admin > Users: the "Approved safeguarding lead" tick is shown only for adults and only to admins.
+
 **Before going live:**
 - [ ] The additive schema diff is checked against production (no drops, no renames).
 - [ ] The flag stays OFF on live until the owner says so.
 - [ ] `CRON_SECRET` cron already runs `/api/cron/discovery-reminders`, so the guest jobs need no new scheduler entry.
 - [ ] The owner has answered P3-13, or accepted the defaults.
+
+## Foundation decisions (step 0, 2026-12-09)
+
+Step 0 is done: schema pushed to the local DB, `prisma generate` run, `tsc` clean, all vitest tests pass. The SQL diff held only `CREATE TYPE`, `CREATE TABLE`, `ALTER TABLE ... ADD COLUMN`, `CREATE INDEX` and foreign keys on the new tables (no drops, no renames). `db push` needs `--accept-data-loss` only because of the new `@unique` on `EventPlan.signupSlug` (a new, all-null column), which is safe.
+
+Where BUILD/SPEC left a choice, this is what the schema and `types.ts` now say:
+
+1. **P3-7a purge is in the contract.** `DeskSnapshot.purge: boolean` and `DeskSyncResponse.purge: boolean` (required). When `true` the server sends `guests: []`, `myJobs: []`, `changes: []`, `removedIds: []`, and the device wipes its store and queue before anything else. DESK sets it in both the GET and the sync.
+2. **`GuestDeskEvent.guestId` is nullable** (FK to `EventGuest`, Cascade, so erasing a guest erases their desk history). A NOT_FOUND op is still logged, with `guestId: null` and the id the device sent in the extra column `clientGuestId String?`. Fill `clientGuestId` on every row. `GuestDeskEvent.planId` is a real FK (Cascade).
+3. **Enum column defaults** (always set them explicitly in code anyway): `EventGuest.isMinor` false, `source` SIGNUP, `consent` NOT_NEEDED, `status` REGISTERED; `PlanLesson.kind` TASK_NOTE; `PlanDebrief.goals` `[]`. `GuestImportBatch.rows/added/skipped` and the `PlanSavedTemplate` counts default 0.
+4. **Relations:**
+   - `EventGuest.importBatch` → `GuestImportBatch` (SetNull); `GuestImportBatch.plan` Cascade.
+   - `PlanTeamDebrief.team` Cascade; its `planId` is a plain indexed string (no FK), as the spec lists only `teamId (Cascade)`.
+   - `PlanLesson.plan` Cascade, `PlanLesson.team` SetNull (a lesson outlives its team).
+   - `PlanDebrief.plan` Cascade (one per plan, `planId @unique`).
+   - `PlanSavedTemplate.fromPlan` SetNull (`fromPlanId` indexed).
+   - User ids (`addedById`, `bookedById`, `checkedInById`, `byId`, `facilitatorId`, `closedById`, `createdById`, `userId`) are plain strings, as in Phases 1-2.
+   - `EventPlan.templateId` stays a plain string with no FK (it is unused so far); TEMPLATES sets it to the `PlanSavedTemplate.id`.
+5. **Prisma relation names on `EventPlan`:** `guests`, `guestDeskEvents`, `guestImports`, `debrief`, `lessons`, `savedTemplates`. On `PlanTeam`: `debriefs`, `lessons`. On `EventGuest`: `deskEvents`, `importBatch`.
+6. **Contract additions beyond the BUILD block:** only the two `purge` fields above, plus `TemplateTeam.handlesGuests?: boolean` (as BUILD asks). `PlanTab`, `PlanHeaderDTO.guestAccess?/deskHref?` and `CreatePlanInput.savedTemplateId?` are in as written. `SavedTemplateData`, `DebriefGoalRow`, `DebriefLessonDTO` etc. are the BUILD types reflowed over several lines, with the same names and fields.
+7. **`createPlanRecords`** now copies `handlesGuests: t.handlesGuests ?? false` on the built-in template branch. TEMPLATES adds the `savedTemplateId` branch on top of this.
+8. **Middleware:** `'/desk/:path*'` is in the matcher. With no session cookie it redirects to `/login?callbackUrl=/desk/...`. Offline loads never reach the middleware (the service worker answers from cache).
+9. **P3-4a's release date** ("held until a parent confirms ... released on <day>") is not in the shared DTOs. GUESTS computes it inside its own public page and email code (14 days from `consentRequestedAt`, or the day before the event if that is sooner). If the staff Guests tab needs it, GUESTS adds a local type.
+
+### Foundation decisions for P3-14 (coaches create and run events, added the same evening)
+10. **Event ownership:** `Event` had no creator, so it gained `createdById` (who made it), `coachUserId` (the owning coach, a User id, indexed; null = organization event) and `programId` (→ `CoachProgram`, SetNull, optional). "Coach event" means `coachUserId` is set, not "created by a non-admin", so an admin can still make organization events and every older event stays an organization event.
+11. **Approved safeguarding lead:** `User.safeguardingLeadApprovedAt` / `safeguardingLeadApprovedById`. Admins count as approved without the flag.
+    - **Scope:** approval is required on coach events, and on any plan whenever the person choosing isn't an admin.
+    - On organization plans, a lead an admin already picked keeps counting for the under-18 check, so existing plans and seeds don't break.
+    - Every plan now needs a safeguarding lead before an under-18 *guest* is added. This was already the rule for team members.
+12. **Sign-up approval:** `EventPlan.signupApprovedAt` / `signupApprovedById`. The state is `SignupApprovalValue` (`NOT_NEEDED` | `WAITING` | `APPROVED`). Approval stays when the coach edits the page text; an admin can withdraw it.
+13. **Contract changes:** `SignupSettingsDTO.approval` (required) and `PublicEventDTO.comingSoon` (required); GUESTS fills both. Also `PlanHeaderDTO.coachEvent?`, `SignupApprovalValue`, `CoachEventInput`, `SafeguardingLeadOption` and `CoachEventRowDTO`.
+14. **Shared helpers written in step 0** so GUESTS and DESK needn't wait:
+    - `src/lib/event-plans/coach-events.ts`: `isCoachEvent`, `signupApprovalState`, `publicSignupState`, `isApprovedSafeguardingLead`, `checkSafeguardingLeadChoice`, `minorsAllowedError`, `canCreateEvents`, `canPlanEvent`, with 11 tests covering the four owner tests;
+    - `coach-events-server.ts`: `safeguardingCandidate`, `minorsAllowedOnPlan`, `signupApprovalForPlan`.
+15. **`header.coachEvent`** is filled in `getPlanForViewer`, and `loadPlanAccess`'s `ACCESS_INCLUDE` now selects `event.coachUserId`. Neither GUESTS nor COACH-EVENTS edits that block for it.
+16. **Coach event visibility** is limited to coach lists (`/coach/events` and `/coach` upcoming events). Ambassadors have no event list today, and RSVPs are coach-only.

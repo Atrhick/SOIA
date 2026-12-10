@@ -50,6 +50,7 @@ import {
 } from '@/lib/actions/users'
 import { PasswordInput } from '@/components/ui/password-input'
 import { RolesEditor } from './roles-editor'
+import { SafeguardingLeadToggle } from '@/components/event-plans/coach-event-safeguarding-toggle'
 import { ConfirmDialog } from '@/components/tasks/confirm-dialog'
 import { ROLE_VIEW_NAMES } from '@/lib/roles'
 
@@ -112,6 +113,10 @@ const FEATURE_INFO: Record<string, { label: string; description: string }> = {
   RUNNING_COSTS: {
     label: 'Running costs',
     description: 'See what the app and its services cost each month (read only)',
+  },
+  EVENT_PLANNING: {
+    label: 'Event planning',
+    description: 'Plan conferences and meetings with teams, tasks, check-ins, budget and run of show',
   },
 }
 
@@ -657,6 +662,9 @@ export function UsersAdminClient({
                   }}
                 />
               )}
+
+              {/* P3-14: adults only, admins only (the component renders nothing otherwise). */}
+              {selectedUser && <SafeguardingLeadToggle key={`sg-${selectedUser.id}`} userId={selectedUser.id} />}
 
               <div className="space-y-1">
                 <h3 className="font-medium">Feature Access</h3>

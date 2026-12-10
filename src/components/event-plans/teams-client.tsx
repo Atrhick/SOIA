@@ -19,6 +19,7 @@ import { TemplateTasksDialog } from './teams-template'
 import { suggestedTasksFor } from '@/lib/event-plans/templates'
 import { PlanTaskPanel } from './teams-task-panel'
 import { TeamFormDialog } from './teams-team-form'
+import { NoBreak } from '@/components/ui/no-break'
 
 /** The viewer's own team (lead first, then member), else the first team. */
 function pickTeam(teams: PlanTeamDTO[], viewerId: string, param: string | null): PlanTeamDTO | null {
@@ -53,7 +54,7 @@ function StatusLegend() {
           </span>{' '}
         </span>
       ))}
-      Leads set the status at the weekly check-in; the app suggests one.
+      Leads set the status at the weekly <NoBreak>check-in</NoBreak>; the app suggests one.
     </p>
   )
 }
@@ -177,9 +178,9 @@ export function TeamsClient({ plan, viewerId, teamParam }: { plan: PlanAdultDTO;
       <section className={cn(kit.card, 'mt-4')}>
         <h2 className="text-lg font-semibold text-gray-900">No teams yet</h2>
         <p className="mt-1 text-gray-700">
-          {canAddTeam
+          <NoBreak>{canAddTeam
             ? 'Add the first team: give it a name, an adult lead and what it owns. Each team gets its own channel.'
-            : 'This plan has no teams yet. The event lead or an admin adds them here.'}
+            : 'This plan has no teams yet. The event lead or an admin adds them here.'}</NoBreak>
         </p>
         {canAddTeam && (
           <button ref={addTeamBtn} type="button" onClick={() => setTeamFormOpen(true)} className={cn(kit.primary, 'mt-3 h-11')}>
@@ -268,7 +269,7 @@ export function TeamsClient({ plan, viewerId, teamParam }: { plan: PlanAdultDTO;
                   </h2>
                   {team.status && <StatusPill status={team.status} />}
                   <span className="text-sm text-gray-700">
-                    {team.done} of {team.total} done
+                    <NoBreak>{team.done}</NoBreak> of {team.total} done
                   </span>
                 </div>
                 {(team.owns || team.doesntOwn) && (
@@ -312,25 +313,25 @@ export function TeamsClient({ plan, viewerId, teamParam }: { plan: PlanAdultDTO;
                 <div className="min-w-0 flex-[2_1_260px] rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-3 text-sm">
                   <div className="text-[13px] font-semibold text-gray-700">
                     Status note
-                    {team.statusSetBy ? ` · ${firstName(team.statusSetBy.name)}` : ''}
-                    {team.statusSetAt ? ` · ${formatShortDay(team.statusSetAt.slice(0, 10))}` : ''}
+                    <NoBreak>{team.statusSetBy ? ` · ${firstName(team.statusSetBy.name)}` : ''}</NoBreak>
+                    <NoBreak>{team.statusSetAt ? ` · ${formatShortDay(team.statusSetAt.slice(0, 10))}` : ''}</NoBreak>
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-gray-900">{team.statusNote}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-gray-900"><NoBreak>{team.statusNote}</NoBreak></p>
                 </div>
               )}
               <div className="min-w-0 flex-[1_1_200px] rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-3 text-sm">
                 <div className="text-[13px] font-semibold text-gray-700">Next milestone</div>
                 {team.nextMilestone ? (
                   <>
-                    <div className="mt-1 font-medium text-gray-900">{team.nextMilestone.name}</div>
+                    <div className="mt-1 font-medium text-gray-900"><NoBreak>{team.nextMilestone.name}</NoBreak></div>
                     {team.nextMilestone.dueDay &&
                       (team.nextMilestone.overdue ? (
                         <div className="text-[13px] font-semibold text-[#B91C1C]">
-                          <span aria-hidden>▲ </span>Was due {formatDay(team.nextMilestone.dueDay)} · {lateText(team.nextMilestone.dueDay, todayKey)}
+                          <span aria-hidden>▲ </span>Was due <NoBreak>{formatDay(team.nextMilestone.dueDay)}</NoBreak> · <NoBreak>{lateText(team.nextMilestone.dueDay, todayKey)}</NoBreak>
                         </div>
                       ) : (
                         <div className="text-[13px] text-gray-700">
-                          {formatDay(team.nextMilestone.dueDay)} · {daysAwayText(team.nextMilestone.dueDay, todayKey)}
+                          <NoBreak>{formatDay(team.nextMilestone.dueDay)}</NoBreak> · <NoBreak>{daysAwayText(team.nextMilestone.dueDay, todayKey)}</NoBreak>
                         </div>
                       ))}
                   </>
@@ -371,7 +372,7 @@ export function TeamsClient({ plan, viewerId, teamParam }: { plan: PlanAdultDTO;
               <div className="mx-4 mt-4 rounded-lg border border-dashed border-gray-300 p-4">
                 <h3 className="font-semibold text-gray-900">No tasks yet</h3>
                 <p className="mt-1 text-sm text-gray-700">
-                  {team.owns ? `What this team owns: ${team.owns.replace(/\.$/, '')}. ` : ''}
+                  <NoBreak>{team.owns ? `What this team owns: ${team.owns.replace(/\.$/, '')}. ` : ''}</NoBreak>
                   {!team.canEdit
                     ? 'The team lead adds the first tasks.'
                     : suggestions.length > 0
@@ -403,7 +404,7 @@ export function TeamsClient({ plan, viewerId, teamParam }: { plan: PlanAdultDTO;
                   ) : (
                     <div className="mt-4 px-4">
                       <button type="button" onClick={() => setShowDone(true)} className={cn(kit.secondary, 'h-11')}>
-                        Show {done.length} done {done.length === 1 ? 'task' : 'tasks'}
+                        <span>Show {done.length} done <NoBreak>{done.length === 1 ? 'task' : 'tasks'}</NoBreak></span>
                       </button>
                     </div>
                   ))}

@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import { prisma } from './prisma'
 import type { UserRole } from '@prisma/client'
 import { loadRoleView } from './role-view'
+import { loginLimiter } from './login-rate-limit'
 
 declare module 'next-auth' {
   interface User {
@@ -37,61 +38,9 @@ declare module '@auth/core/jwt' {
 }
 
 // ─── SEC-4: In-memory login rate limiter ─────────────────────────────────────
-// Tracks failed login attempts per email. Resets on successful login or after
-// the window expires. In a multi-instance deployment, replace with Redis.
-
-const MAX_ATTEMPTS = 5
-const WINDOW_MS = 15 * 60 * 1000 // 15 minutes
-const LOCKOUT_MS = 15 * 60 * 1000 // 15 minutes after hitting the limit
-
-interface AttemptRecord {
-  count: number
-  windowStart: number
-  lockedUntil?: number
-}
-
-const loginAttempts = new Map<string, AttemptRecord>()
-
-function isRateLimited(email: string): boolean {
-  const key = email.toLowerCase()
-  const now = Date.now()
-  const record = loginAttempts.get(key)
-
-  if (!record) return false
-
-  // Lockout active
-  if (record.lockedUntil && now < record.lockedUntil) return true
-
-  // Window expired — clean up
-  if (now - record.windowStart > WINDOW_MS) {
-    loginAttempts.delete(key)
-    return false
-  }
-
-  return false
-}
-
-function recordFailedAttempt(email: string): void {
-  const key = email.toLowerCase()
-  const now = Date.now()
-  const record = loginAttempts.get(key)
-
-  if (!record || now - record.windowStart > WINDOW_MS) {
-    loginAttempts.set(key, { count: 1, windowStart: now })
-    return
-  }
-
-  const newCount = record.count + 1
-  if (newCount >= MAX_ATTEMPTS) {
-    loginAttempts.set(key, { count: newCount, windowStart: record.windowStart, lockedUntil: now + LOCKOUT_MS })
-  } else {
-    loginAttempts.set(key, { count: newCount, windowStart: record.windowStart })
-  }
-}
-
-function clearAttempts(email: string): void {
-  loginAttempts.delete(email.toLowerCase())
-}
+// 5 failed attempts per email in 15 minutes -> 15-minute lockout; cleared on a successful sign-in. The map is
+// capped and swept (src/lib/login-rate-limit.ts). In a multi-instance deployment, replace with Redis.
+const { isRateLimited, recordFailedAttempt, clearAttempts } = loginLimiter
 
 // ─── SEC-5: Impersonation timeout ─────────────────────────────────────────────
 const IMPERSONATION_TIMEOUT_MS = 30 * 60 * 1000 // 30 minutes

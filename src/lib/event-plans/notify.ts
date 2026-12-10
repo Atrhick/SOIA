@@ -5,6 +5,7 @@ import { formatDueDay, noticePathFor } from '@/lib/tasks/core'
 import { createTaskNotice, loadPeople, notifyAssigned, type ReleasedTask } from '@/lib/tasks/server'
 import { blockerDoneNotices, minorCarryOnMessage } from './status'
 import { minorIdsAmong } from './safeguarding-server'
+import { dateMovedMessage } from './run-of-show'
 
 /** The plan page for a person, from the roles they hold (admin first). */
 export function planPathFor(user: { role: string; extraRoles?: readonly string[] | null }, planId: string): string {
@@ -90,7 +91,11 @@ export async function notifyBlockerDone(released: ReleasedTask[], actorId: strin
   }
 }
 
-/** One notice per owner listing what moved after the event date changed. Never to the person who moved it. */
+/**
+ * One notice per owner listing what moved after the event date changed. Never to the person who moved it.
+ * Run-of-show rows get their own line ("Run of show: 3 rows moved to Mon 15 Mar, times unchanged"), first and
+ * never folded into "and N more" (dateMovedMessage in run-of-show.ts, tested).
+ */
 export async function notifyDateMoved(
   actorId: string,
   input: {
@@ -98,28 +103,34 @@ export async function notifyDateMoved(
     eventName: string
     newEventDay: string
     moved: { ownerId: string | null; title: string; newDue: string }[]
+    /** Live run-of-show rows that moved: who is on point and the day the row is on now. */
+    runOfShow?: { ownerId: string | null; newDay: string }[]
   }
 ) {
   try {
-    const byOwner = new Map<string, { title: string; newDue: string }[]>()
+    const byOwner = new Map<string, { items: { title: string; newDue: string }[]; rosNewDays: string[] }>()
+    const entry = (ownerId: string) => {
+      let e = byOwner.get(ownerId)
+      if (!e) byOwner.set(ownerId, (e = { items: [], rosNewDays: [] }))
+      return e
+    }
     for (const m of input.moved) {
       if (!m.ownerId || m.ownerId === actorId) continue
-      const list = byOwner.get(m.ownerId) ?? []
-      list.push({ title: m.title, newDue: m.newDue })
-      byOwner.set(m.ownerId, list)
+      entry(m.ownerId).items.push({ title: m.title, newDue: m.newDue })
+    }
+    for (const r of input.runOfShow ?? []) {
+      if (!r.ownerId || r.ownerId === actorId) continue
+      entry(r.ownerId).rosNewDays.push(r.newDay)
     }
     if (!byOwner.size) return
     const people = await loadPeople(Array.from(byOwner.keys()))
-    for (const [userId, items] of Array.from(byOwner.entries())) {
+    for (const [userId, e] of Array.from(byOwner.entries())) {
       const p = people.get(userId)
       if (!p) continue
-      const sorted = items.sort((a, b) => a.newDue.localeCompare(b.newDue))
-      const shown = sorted.slice(0, 5).map((i) => `${i.title} (now ${formatDueDay(i.newDue)})`).join('; ')
-      const more = sorted.length > 5 ? `; and ${sorted.length - 5} more` : ''
       await createTaskNotice(`plan-date-${input.planId}`, {
         userId,
         title: `${input.eventName} moved to ${formatDueDay(input.newEventDay)}`,
-        message: `Your dates moved with it: ${shown}${more}.`,
+        message: dateMovedMessage(e, formatDueDay),
         entityType: 'EventPlan',
         entityId: input.planId,
         actionUrl: planPathFor(p, input.planId),

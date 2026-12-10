@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getRunOfShowPrint } from '@/lib/event-plans/ros-server'
@@ -7,6 +8,7 @@ import { guardPlanPage, type PlanRouteRole } from './overview-page'
 import { fmtDay } from './overview-format'
 import { rosStateText, showDayFor } from './ros-format'
 import { RosPrintButton } from './ros-print-button'
+import { NoBreak } from '@/components/ui/no-break'
 
 /**
  * /{role}/plans/[planId]/run-of-show/print?for=all|speakers|check-in|<userId>
@@ -32,11 +34,55 @@ const PRINT_CSS = `
   #ros-print h2 { break-after: avoid; }
   #ros-print thead { display: table-header-group; }
   #ros-print .ros-scroll { overflow: visible !important; }
+  #ros-print .ros-cell-label { display: none !important; }
+}
+/* Phones (screen only, so paper keeps the table): each row becomes a card with a label in front of every value,
+   so nothing is clipped and there is no hidden sideways scroll. */
+@media screen and (max-width: 639.98px) {
+  #ros-print .ros-stack table { min-width: 0 !important; display: block; }
+  #ros-print .ros-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #ros-print .ros-stack tbody { display: block; }
+  #ros-print .ros-stack tr { display: block; border: 1px solid #d1d5db; border-radius: 0.5rem; padding: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
+  #ros-print .ros-stack tr > * { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.5rem; border: 0; padding: 0.25rem 0; white-space: normal; }
+  #ros-print .ros-stack tr > [data-empty] { display: none; }
+  #ros-print .ros-stack .ros-cell-label { display: block; }
 }
 `
 
 const th = 'border-b border-gray-300 px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-700'
 const td = 'border-b border-gray-200 px-2 py-1.5 align-top'
+const cellLabel = 'ros-cell-label hidden text-xs font-semibold uppercase tracking-wide text-gray-700'
+
+/** One table cell; on phones (see PRINT_CSS) it shows `label` in front of its value. Screen readers keep the column header. */
+function Cell({ label, rowHeader, className, children }: { label: string; rowHeader?: boolean; className?: string; children?: ReactNode }) {
+  const empty = children === null || children === undefined || children === '' || children === false
+  const inner = (
+    <>
+      <span aria-hidden="true" className={cellLabel}>
+        <NoBreak>{label}</NoBreak>
+      </span>
+      <div className="min-w-0">{children}</div>
+    </>
+  )
+  return rowHeader ? (
+    <th scope="row" className={cn(td, 'text-left font-semibold', className)} data-empty={empty ? '' : undefined}>
+      {inner}
+    </th>
+  ) : (
+    <td className={cn(td, className)} data-empty={empty ? '' : undefined}>
+      {inner}
+    </td>
+  )
+}
+
+/** Scrollable on tablets; keyboard users can reach and scroll it (axe scrollable-region-focusable). */
+function ScrollRegion({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="ros-scroll ros-stack relative overflow-x-auto" tabIndex={0} role="region" aria-label={label}>
+      {children}
+    </div>
+  )
+}
 const link =
   'inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-800 hover:bg-gray-50 aria-[current=page]:border-primary-700 aria-[current=page]:bg-primary-50 aria-[current=page]:text-primary-900'
 
@@ -67,7 +113,7 @@ export async function RosPrintPage({ planId, role, forParam }: { planId: string;
         <nav aria-label="Which copy" className="flex flex-wrap gap-2">
           {views.map((v) => (
             <Link key={v.key} href={`${base}/print?for=${encodeURIComponent(v.key)}`} aria-current={current === v.key ? 'page' : undefined} className={link}>
-              {v.label}
+              <NoBreak>{v.label}</NoBreak>
             </Link>
           ))}
         </nav>
@@ -76,15 +122,17 @@ export async function RosPrintPage({ planId, role, forParam }: { planId: string;
 
       <header className="flex flex-col gap-1 border-b border-gray-300 pb-3">
         <h1 className="text-xl font-semibold">
-          {plan.header.eventName} · Run of show · {data.viewLabel}
+          <NoBreak>{plan.header.eventName}</NoBreak>{'\u00a0· '}Run of show{'\u00a0· '}<NoBreak>{data.viewLabel}</NoBreak>
         </h1>
         <p className="text-sm text-gray-700">
           {fmtDay(ros.eventDay, { year: true })}
-          {ros.range ? ` · ${ros.range}` : ''}
-          {ros.location ? ` · ${ros.location}` : ''} · {ros.eventLead.name} runs the day (show caller)
+          {ros.range ? `\u00a0· ${ros.range}` : ''}
+          <NoBreak>{ros.location ? `\u00a0· ${ros.location}` : ''}</NoBreak>
+          {'\u00a0· '}
+          {ros.eventLead.name} runs the day (show caller)
         </p>
         <p className="text-sm text-gray-700">{rosStateText(ros)}</p>
-        <p className="text-xs text-gray-600">For adults on the team only. Times are 24-hour.</p>
+        <p className="text-xs text-gray-600">For adults on the team only. Times are in the event&apos;s time zone.</p>
       </header>
 
       <section aria-labelledby="p-contacts">
@@ -94,7 +142,7 @@ export async function RosPrintPage({ planId, role, forParam }: { planId: string;
         <ul className={cn('grid grid-cols-1 gap-2 text-sm', firstAid.name ? 'sm:grid-cols-2 md:grid-cols-4' : 'sm:grid-cols-3')}>
           {contacts.map((c) => (
             <li key={c.label} className="min-w-0">
-              <div className="text-xs text-gray-600">{c.label}</div>
+              <div className="text-xs text-gray-600"><NoBreak>{c.label}</NoBreak></div>
               <div className="font-medium">{c.person ? c.person.name : 'Not set yet'}</div>
               {c.person && <div className="text-gray-800">{c.phone ? c.phone : 'No phone number on file'}</div>}
             </li>
@@ -111,12 +159,12 @@ export async function RosPrintPage({ planId, role, forParam }: { planId: string;
 
       <section aria-labelledby="p-schedule">
         <h2 id="p-schedule" className="mb-2 text-base font-semibold">
-          Schedule{view.kind === 'all' ? '' : ` · ${data.viewLabel}`}
+          Schedule{view.kind === 'all' ? '' : `\u00a0· ${data.viewLabel}`}
         </h2>
         {rows.length === 0 ? (
           <p className="text-sm text-gray-700">No rows for this copy.</p>
         ) : (
-          <div className="ros-scroll relative overflow-x-auto">
+          <ScrollRegion label="Schedule">
             <table className="w-full min-w-[760px] border-collapse text-sm">
               <thead>
                 <tr>
@@ -132,35 +180,39 @@ export async function RosPrintPage({ planId, role, forParam }: { planId: string;
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={r.id}>
-                    <td className={cn(td, 'whitespace-nowrap')}>
+                    <Cell label="Time" className="whitespace-nowrap">
                       {showDayFor(rows, i, ros.eventDay) && <div className="text-gray-700">{fmtDay(r.day)}</div>}
-                      <div className="font-semibold">
-                        {r.startTime}–{r.endTime}
-                      </div>
-                    </td>
-                    <td className={cn(td, 'whitespace-nowrap')}>{r.minutes} min</td>
-                    <th scope="row" className={cn(td, 'text-left font-semibold')}>
-                      {r.title}
-                    </th>
-                    <td className={td}>{r.place ?? ''}</td>
-                    <td className={td}>{r.owner ? r.owner.name : <span className="font-semibold text-[#B91C1C]">▲ Not assigned</span>}</td>
-                    <td className={td}>{r.support ?? ''}</td>
-                    <td className={td}>
-                      {r.notes}
-                      {r.changedNote && <div className="font-medium text-[#0369A1]">■ Changed · {r.changedNote.toLowerCase()}</div>}
-                    </td>
+                      <div className="font-semibold">{r.rangeLabel}</div>
+                    </Cell>
+                    <Cell label="Length" className="whitespace-nowrap">
+                      {r.minutes} min
+                    </Cell>
+                    <Cell label="What happens" rowHeader>
+                      <NoBreak>{r.title}</NoBreak>
+                    </Cell>
+                    <Cell label="Where"><NoBreak>{r.place || null}</NoBreak></Cell>
+                    <Cell label="On point">{r.owner ? r.owner.name : <span className="font-semibold text-[#B91C1C]">▲ Not assigned</span>}</Cell>
+                    <Cell label="Support"><NoBreak>{r.support || null}</NoBreak></Cell>
+                    <Cell label="Notes">
+                      {r.notes || r.changedNote ? (
+                        <>
+                          <NoBreak>{r.notes}</NoBreak>
+                          {r.changedNote && <div className="font-medium text-[#0369A1]">■ Changed · <NoBreak>{r.changedNote.charAt(0).toLowerCase() + r.changedNote.slice(1)}</NoBreak></div>}
+                        </>
+                      ) : null}
+                    </Cell>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         )}
       </section>
 
       {minors.length > 0 && (
         <section aria-labelledby="p-safe">
           <h2 id="p-safe" className="mb-2 text-base font-semibold">
-            Under-18s and their supervisors
+            <NoBreak>Under-18s</NoBreak> and their supervisors
           </h2>
           <ul className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
             {minors.map((m, i) => (
@@ -177,7 +229,7 @@ export async function RosPrintPage({ planId, role, forParam }: { planId: string;
           <h2 id="p-whatif" className="mb-2 text-base font-semibold">
             If something goes wrong
           </h2>
-          <div className="ros-scroll relative overflow-x-auto">
+          <ScrollRegion label="If something goes wrong">
             <table className="w-full min-w-[560px] border-collapse text-sm">
               <thead>
                 <tr>
@@ -189,20 +241,20 @@ export async function RosPrintPage({ planId, role, forParam }: { planId: string;
               <tbody>
                 {whatIfs.map((w) => (
                   <tr key={w.id}>
-                    <th scope="row" className={cn(td, 'text-left font-semibold')}>
-                      {w.situation}
-                    </th>
-                    <td className={td}>{w.response}</td>
-                    <td className={td}>
+                    <Cell label="If" rowHeader>
+                      <NoBreak>{w.situation}</NoBreak>
+                    </Cell>
+                    <Cell label="Do this">{w.response}</Cell>
+                    <Cell label="Who decides">
                       {w.decider.name}
                       {w.deciderNote ? ` (${w.deciderNote})` : ''}
                       {w.deciderPhone && <div className="whitespace-nowrap text-gray-800">{w.deciderPhone}</div>}
-                    </td>
+                    </Cell>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         </section>
       )}
     </div>

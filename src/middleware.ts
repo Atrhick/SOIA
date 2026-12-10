@@ -36,5 +36,7 @@ export const config = {
     '/coach/support/:path*', '/ambassador/support/:path*', '/associate/support/:path*', '/admin/support/:path*', '/team/:path*',
     // Event plan links (notices, channel posts); guardPlanPage also reads the header to keep ?query on a wrong-role redirect.
     '/admin/plans/:path*', '/coach/plans/:path*', '/ambassador/plans/:path*',
+    // Event plans Phase 3: the Check-in desk, so a desk link survives sign-in.
+    '/desk/:path*',
   ],
 }

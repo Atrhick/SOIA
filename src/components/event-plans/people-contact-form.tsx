@@ -10,6 +10,7 @@ import {
   contactErrorField, contactFormErrors, defaultChecklist, type ChecklistItem, type ContactField, type ContactKindValue, type ContactStageValue, type PeopleDTO, type PlanContactDTO,
 } from '@/lib/event-plans/contacts'
 import { cn } from '@/lib/utils'
+import { NoBreak } from '@/components/ui/no-break'
 
 const label = 'mb-1.5 block text-sm font-semibold text-gray-900'
 const input = cn(kit.input, 'h-11 rounded-lg')
@@ -21,7 +22,7 @@ function FieldError({ id, text }: { id: string; text: string | undefined }) {
   if (!text) return null
   return (
     <p id={id} className="mt-1 text-sm font-semibold text-red-700">
-      {text}
+      <NoBreak>{text}</NoBreak>
     </p>
   )
 }
@@ -384,7 +385,7 @@ export function ContactForm({
                       className="h-5 w-5 flex-none"
                     />
                     <span className="min-w-0 break-words">
-                      {item.label}{' '}
+                      <NoBreak>{item.label}</NoBreak>{' '}
                       <span className={item.have ? 'text-[#15803D]' : 'text-[#B91C1C]'}>{item.have ? '✓ have' : '▲ missing'}</span>
                     </span>
                   </label>
@@ -396,7 +397,7 @@ export function ContactForm({
                     }}
                     className="inline-flex min-h-[44px] flex-none items-center rounded-lg px-2 text-sm font-semibold text-red-700 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
                   >
-                    Remove<span className="sr-only"> {item.label}</span>
+                    Remove<span className="sr-only"> <NoBreak>{item.label}</NoBreak></span>
                   </button>
                 </li>
               ))}
@@ -439,7 +440,7 @@ export function ContactForm({
 
           {error && (
             <p role="alert" className="text-sm font-semibold text-red-700">
-              {error}
+              <NoBreak>{error}</NoBreak>
             </p>
           )}
           <div className="flex flex-wrap gap-3">

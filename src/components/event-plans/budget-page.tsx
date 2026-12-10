@@ -1,17 +1,21 @@
 import { notFound } from 'next/navigation'
 import { getBudgetForViewer } from '@/lib/event-plans/budget-server'
 import { isBudgetTeam } from '@/lib/event-plans/budget'
+import { guestCounts } from '@/lib/event-plans/guests-server'
 import { PlanShell } from './plan-shell'
 import { guardPlanPage, type PlanRouteRole } from './overview-page'
 import { addTaskProps, todayFromHeader } from './overview-format'
 import { BudgetClient, type BudgetSummary } from './budget-client'
+import { viewOnlyBudget } from './read-only'
 
 /** /{role}/plans/[planId]/budget (Budget.dc.html). Adults on the plan only; a minor is sent to their own page. */
 export async function BudgetPage({ planId, role }: { planId: string; role: PlanRouteRole }) {
   const { viewer, plan } = await guardPlanPage(role, planId, { sub: '/budget' })
   if (plan.kind === 'minor') return null // guardPlanPage already redirected; keeps TypeScript narrow
-  const budget = await getBudgetForViewer(planId, viewer)
-  if (!budget) notFound()
+  const loaded = await getBudgetForViewer(planId, viewer)
+  if (!loaded) notFound()
+  const budget = viewer.isImpersonating ? viewOnlyBudget(loaded) : loaded
+  const guests = await guestCounts(planId)
 
   const team = plan.teams.find((t) => isBudgetTeam(t.name)) ?? null
   const milestone =
@@ -32,13 +36,15 @@ export async function BudgetPage({ planId, role }: { planId: string; role: PlanR
     overdueTasks: teamTasks.filter((t) => t.overdue).map((t) => ({ title: t.title, dueDay: t.dueDay })),
     upcomingTasks: upcoming.map((t) => ({ title: t.title, dueDay: t.dueDay })),
     teams: plan.teams.map((t) => ({ id: t.id, name: t.name })),
-    // No places / capacity field on an event yet, and Event RSVPs are coaches' own replies, not conference
-    // registrations (the guest list comes in Phase 3), so neither is shown.
-    capacity: null,
+    // Phase 3 (GUESTS): places and registered guests from guestCounts (counts only, no names).
+    capacity: guests.capacity,
+    registered: guests.capacity !== null || guests.registered > 0 ? guests.registered : null,
+    minorsRegistered: guests.minors,
+    priceNote: guests.priceNote,
   }
 
   return (
-    <PlanShell header={plan.header} current="budget" addTask={addTaskProps(plan)}>
+    <PlanShell header={plan.header} current="budget" addTask={addTaskProps(plan)} readOnly={viewer.isImpersonating}>
       <BudgetClient budget={budget} summary={summary} />
     </PlanShell>
   )

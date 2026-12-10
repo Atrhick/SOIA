@@ -32,6 +32,7 @@ import { runDraftNotices } from '@/lib/program-info/draft-notices'
 import { runProgramPageReminders } from '@/lib/program-info/reminders'
 import { primeEmailFooter } from '@/lib/get-involved/emails/footer-settings'
 import { dayBeforeReminderEmail } from '@/lib/get-involved/emails/reminders'
+import { runGuestJobs } from '@/lib/event-plans/guests-jobs'
 
 export const dynamic = 'force-dynamic'
 
@@ -108,7 +109,10 @@ export async function POST(req: Request) {
     const adminDigest = await runAdminDigest().catch((e) => { console.error('[CRON] admin digest failed', e); return 0 })
     const noCallNotices = await runNoCallNotices().catch((e) => { console.error('[CRON] no-call notices failed', e); return 0 })
     const messageEmails = await runUnreadMessageEmails().catch((e) => { console.error('[CRON] unread message emails failed', e); return 0 })
-    return NextResponse.json({ ok: true, sent, deleted, journey, outreach, programPages, draftNotices, adminDigest, noCallNotices, messageEmails })
+    // Event plans Phase 3: guest consent reminders/expiry (only with EVENT_PLANNING on) and the 180-day erase (always runs).
+    let guests: Awaited<ReturnType<typeof runGuestJobs>> | null = null
+    try { guests = await runGuestJobs(new Date()) } catch (e) { console.error('[CRON] guest jobs failed', e) }
+    return NextResponse.json({ ok: true, sent, deleted, journey, outreach, programPages, draftNotices, adminDigest, noCallNotices, messageEmails, guests })
   } catch (e) {
     console.error('[CRON] discovery reminders failed', e)
     return NextResponse.json({ ok: false }, { status: 500 })

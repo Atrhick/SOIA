@@ -11,6 +11,7 @@ import type { RosRowDTO, RosWhatIfDTO } from '@/lib/event-plans/ros-server'
 import { cn } from '@/lib/utils'
 import { fmtDay } from './overview-format'
 import { useReturnFocus } from './task-row'
+import { NoBreak } from '@/components/ui/no-break'
 
 const label = 'mb-1 block text-sm font-semibold text-gray-900'
 const input = cn(kit.input, 'h-11 rounded-lg')
@@ -45,14 +46,14 @@ export function useFieldErrors<F extends string>(id: string) {
     message: (f: F) =>
       err?.field === f ? (
         <p id={errId(f)} className="mt-1 text-sm font-semibold text-red-700">
-          {err.msg}
+          <NoBreak>{err.msg}</NoBreak>
         </p>
       ) : null,
     /** A form-wide error (not tied to one field). */
     general: () =>
       err && !err.field ? (
         <p role="alert" className="text-sm font-semibold text-red-700">
-          {err.msg}
+          <NoBreak>{err.msg}</NoBreak>
         </p>
       ) : null,
   }
@@ -154,7 +155,7 @@ export function RosRowForm({
         <DialogHeader className="pr-10 text-left">
           <DialogTitle className="text-lg font-semibold">{row ? 'Edit row' : 'Add a row'}</DialogTitle>
           <DialogDescription className="text-sm text-gray-700">
-            Times are 24-hour, in the plan&apos;s time zone. One adult is on point for each row.
+            Times are <NoBreak>24-hour</NoBreak>, in the plan&apos;s time zone. One adult is on point for each row.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -171,7 +172,7 @@ export function RosRowForm({
                   </option>
                 ))}
               </select>
-              {f.message('day')}
+              <NoBreak>{f.message('day')}</NoBreak>
             </div>
             <div>
               <label htmlFor={`${id}-start`} className={label}>
@@ -187,9 +188,9 @@ export function RosRowForm({
                 className={cn(input, f.err?.field === 'start' && bad)}
               />
               <p id={`${id}-start-hint`} className="mt-1 text-xs text-gray-600">
-                24-hour, like 17:30
+                <NoBreak>24-hour</NoBreak>, like 17:30
               </p>
-              {f.message('start')}
+              <NoBreak>{f.message('start')}</NoBreak>
             </div>
             <div>
               <label htmlFor={`${id}-minutes`} className={label}>
@@ -205,7 +206,7 @@ export function RosRowForm({
                 onChange={(e) => setMinutes(e.target.value)}
                 className={cn(input, f.err?.field === 'minutes' && bad)}
               />
-              {f.message('minutes')}
+              <NoBreak>{f.message('minutes')}</NoBreak>
             </div>
           </div>
           <div>
@@ -213,14 +214,14 @@ export function RosRowForm({
               What happens
             </label>
             <input {...f.field('title')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} className={cn(input, f.err?.field === 'title' && bad)} />
-            {f.message('title')}
+            <NoBreak>{f.message('title')}</NoBreak>
           </div>
           <div>
             <label htmlFor={`${id}-place`} className={label}>
               Where
             </label>
             <input {...f.field('place')} value={place} onChange={(e) => setPlace(e.target.value)} maxLength={120} className={input} />
-            {f.message('place')}
+            <NoBreak>{f.message('place')}</NoBreak>
           </div>
           <div>
             <label htmlFor={`${id}-owner`} className={label}>
@@ -234,7 +235,7 @@ export function RosRowForm({
                 </option>
               ))}
             </select>
-            {f.message('owner')}
+            <NoBreak>{f.message('owner')}</NoBreak>
           </div>
           <div>
             <label htmlFor={`${id}-support`} className={label}>
@@ -248,16 +249,16 @@ export function RosRowForm({
               className={input}
             />
             <p id={`${id}-support-hint`} className="mt-1 text-xs text-gray-600">
-              Names or groups. Under-18s by first name only, with their adult, like &quot;Mia (with Chris)&quot;.
+              Names or groups. <NoBreak>Under-18s</NoBreak> by first name only, with their adult, like &quot;Mia (with Chris)&quot;.
             </p>
-            {f.message('support')}
+            <NoBreak>{f.message('support')}</NoBreak>
           </div>
           <div>
             <label htmlFor={`${id}-notes`} className={label}>
               Notes
             </label>
             <textarea {...f.field('notes')} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} rows={3} className={area} />
-            {f.message('notes')}
+            <NoBreak>{f.message('notes')}</NoBreak>
           </div>
           <fieldset>
             <legend className={label}>Also print this row for</legend>
@@ -335,7 +336,7 @@ export function WhatIfForm({
     <Dialog open={open} onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader className="pr-10 text-left">
-          <DialogTitle className="text-lg font-semibold">{whatIf ? 'Edit' : 'Add'}: if something goes wrong</DialogTitle>
+          <DialogTitle className="text-lg font-semibold"><NoBreak>{whatIf ? 'Edit' : 'Add'}</NoBreak>: if something goes wrong</DialogTitle>
           <DialogDescription className="text-sm text-gray-700">Each one has one named adult who decides.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -350,7 +351,7 @@ export function WhatIfForm({
               maxLength={200}
               className={cn(input, f.err?.field === 'situation' && bad)}
             />
-            {f.message('situation')}
+            <NoBreak>{f.message('situation')}</NoBreak>
           </div>
           <div>
             <label htmlFor={`${id}-response`} className={label}>
@@ -364,7 +365,7 @@ export function WhatIfForm({
               rows={3}
               className={cn(area, f.err?.field === 'response' && bad)}
             />
-            {f.message('response')}
+            <NoBreak>{f.message('response')}</NoBreak>
           </div>
           <div>
             <label htmlFor={`${id}-decider`} className={label}>
@@ -378,7 +379,7 @@ export function WhatIfForm({
                 </option>
               ))}
             </select>
-            {f.message('decider')}
+            <NoBreak>{f.message('decider')}</NoBreak>
           </div>
           {f.general()}
           <div className="flex flex-wrap justify-end gap-3">
@@ -465,7 +466,7 @@ export function FirstAidForm({
             autoComplete="off"
             className={cn(input, f.err?.field === 'name' && bad)}
           />
-          {f.message('name')}
+          <NoBreak>{f.message('name')}</NoBreak>
         </div>
         <div className="min-w-0">
           <label htmlFor={`${id}-phone`} className={label}>
@@ -483,7 +484,7 @@ export function FirstAidForm({
           <p id={`${id}-phone-hint`} className="mt-1 text-xs text-gray-600">
             Printed on the adults&apos; copy only.
           </p>
-          {f.message('phone')}
+          <NoBreak>{f.message('phone')}</NoBreak>
         </div>
       </div>
       <p className="text-xs text-gray-600">Leave both empty to remove the first aid contact.</p>

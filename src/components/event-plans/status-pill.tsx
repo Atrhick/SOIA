@@ -1,3 +1,4 @@
+import { NoBreak } from '@/components/ui/no-break'
 import { DONE_META, STATUS_META } from '@/lib/event-plans/status'
 import type { TeamStatusValue } from '@/lib/event-plans/types'
 import { cn } from '@/lib/utils'
@@ -15,7 +16,7 @@ export function StatusPill({ status, size = 'md' }: { status: TeamStatusValue | 
     >
       {/* A no-break space keeps the shape on the same line as its word. */}
       {meta.shape && <span aria-hidden="true">{meta.shape}{'\u00A0'}</span>}
-      {meta.word}
+      <NoBreak>{meta.word}</NoBreak>
     </span>
   )
 }
