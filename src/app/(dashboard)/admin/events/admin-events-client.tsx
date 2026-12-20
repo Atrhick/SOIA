@@ -347,7 +347,7 @@ export function AdminEventsClient({
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-gray-500">
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
-                          {showDay(event.startDate)} · {event.startClock}
+                          {showDay(event.startDate)}{event.startClock ? ` · ${event.startClock}` : ''}
                           {event.endDate && event.endDate.slice(0, 10) !== event.startDate.slice(0, 10) && ` - ${showDay(event.endDate)}`}
                         </span>
                         {event.location && (
@@ -373,7 +373,8 @@ export function AdminEventsClient({
                           </Link>
                         </span>
                       )}
-                      {planningOn && !(archivedPlanIds[event.id] && !planIds[event.id]) && (
+                      {/* Past events can't be planned (spec): only "Open plan" stays for a past event that has one. */}
+                      {planningOn && !(archivedPlanIds[event.id] && !planIds[event.id]) && (planIds[event.id] || !event.past) && (
                         <Link
                           href={planIds[event.id] ? `/admin/plans/${planIds[event.id]}` : `/admin/events/${event.id}/plan/new`}
                           className={planIds[event.id]

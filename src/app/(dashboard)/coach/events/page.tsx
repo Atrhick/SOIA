@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { eventPlanningOn } from '@/lib/event-plans/server'
-import { PLAN_DEFAULT_ZONE, eventClockText, eventInstant, eventNowKey, eventStoredToInput, eventZone, zoneLabel } from '@/lib/event-plans/dates'
+import { PLAN_DEFAULT_ZONE, eventInstant, eventListClock, eventNowKey, eventStoredToInput, eventZone, zoneLabel } from '@/lib/event-plans/dates'
 import { coachEventsOn, coachEventsWhere } from '@/lib/event-plans/coach-events-server'
 import { CoachEventsClient } from './coach-events-client'
 
@@ -107,7 +107,7 @@ export default async function EventsPage() {
       endDate: e.endDate?.toISOString() || null,
       requireOnboardingComplete: e.requireOnboardingComplete,
       requiredApprovedAmbassadors: e.requiredApprovedAmbassadors,
-      startClock: eventClockText(e.startDate, zone),
+      startClock: eventListClock(e.startDate, zone),
       past: eventStoredToInput(e.startDate) < eventNowKey(zone, now),
       rsvpStatus: rsvp?.status || null,
       isQualified,
@@ -125,6 +125,7 @@ export default async function EventsPage() {
             hasPlanZone: !!e.plan,
             programId: e.programId,
             planId: e.plan?.id ?? null,
+            past: eventStoredToInput(e.startDate) < eventNowKey(zone, now),
             planArchived: !!e.plan?.archivedAt,
           }
         : null,

@@ -286,10 +286,36 @@ export function eventInstant(stored: Date | string, zone: string): Date {
   return zonedInstant(iso.slice(0, 10), iso.slice(11, 16), zone)
 }
 
+/**
+ * The clock text for an event list row, or '' when the stored time is exactly midnight: events saved by the old
+ * date-only form have 00:00, and "12 am CT" on them is wrong (QA 2026-12-10). The row then shows the date alone.
+ */
+export function eventListClock(stored: Date | string, zone: string): string {
+  const iso = typeof stored === 'string' ? stored : stored.toISOString()
+  return iso.slice(11, 16) === '00:00' ? '' : eventClockText(stored, zone)
+}
+
 /** A stored event time as "8 am PT" (zone label as on that day). */
 export function eventClockText(stored: Date | string, zone: string): string {
   const iso = typeof stored === 'string' ? stored : stored.toISOString()
   return fmtPlanClock(iso.slice(11, 16), zone, iso.slice(0, 10))
+}
+
+/**
+ * Event times are stored as typed (wall clock in the event's zone, in the UTC fields), so a database filter
+ * `startDate >= now` is off by the zone's offset. Query with `startDate >= upcomingQueryFrom(now)` (wide enough for
+ * any zone) and keep the rows `isUpcomingEvent` accepts.
+ */
+export function upcomingQueryFrom(now: Date = new Date()): Date {
+  return new Date(now.getTime() - 26 * 60 * 60 * 1000)
+}
+
+/** The event has not started yet, as a wall clock in its own zone (its plan's, else the app default). */
+export function isUpcomingEvent(
+  e: { startDate: Date | string; plan?: { timeZone: string | null } | null },
+  now: Date = new Date(),
+): boolean {
+  return eventStoredToInput(e.startDate) >= eventNowKey(eventZone(e.plan), now)
 }
 
 /** Now as a wall clock in `zone`, "yyyy-mm-ddTHH:mm", to compare with eventStoredToInput(...) ("Past" / "Upcoming"). */

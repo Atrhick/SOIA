@@ -1,3 +1,4 @@
+import { isUpcomingEvent, upcomingQueryFrom } from '@/lib/event-plans/dates'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { auth } from '@/lib/auth'
@@ -65,14 +66,17 @@ async function getDashboardStats() {
 }
 
 async function getUpcomingEvents() {
-  return prisma.event.findMany({
+  // Stored times are wall clocks in each event's zone: query a little wide, then keep the ones not started yet.
+  const now = new Date()
+  const rows = await prisma.event.findMany({
     where: {
       isActive: true,
-      startDate: { gte: new Date() },
+      startDate: { gte: upcomingQueryFrom(now) },
     },
     orderBy: { startDate: 'asc' },
-    take: 5,
+    take: 15,
     select: {
+      plan: { select: { timeZone: true } },
       id: true,
       name: true,
       location: true,
@@ -85,6 +89,7 @@ async function getUpcomingEvents() {
       },
     },
   })
+  return rows.filter((e) => isUpcomingEvent(e, now)).slice(0, 5).map(({ plan: _plan, ...e }) => e)
 }
 
 async function getRecentActivity() {

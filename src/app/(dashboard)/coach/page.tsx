@@ -1,3 +1,4 @@
+import { isUpcomingEvent, upcomingQueryFrom } from '@/lib/event-plans/dates'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { auth } from '@/lib/auth'
@@ -113,19 +114,23 @@ async function getOnboardingTasks() {
 
 // P3-14: organization events, plus coach events of this coach or with them on the plan (coachEventsWhere).
 async function getUpcomingEvents(userId: string) {
-  return prisma.event.findMany({
+  // Stored times are wall clocks in each event's zone: query a little wide, then keep the ones not started yet.
+  const now = new Date()
+  const rows = await prisma.event.findMany({
     where: {
-      AND: [coachEventsWhere(userId), { startDate: { gte: new Date() } }],
+      AND: [coachEventsWhere(userId), { startDate: { gte: upcomingQueryFrom(now) } }],
     },
     orderBy: { startDate: 'asc' },
-    take: 3,
+    take: 12,
     select: {
       id: true,
       name: true,
       location: true,
       startDate: true,
+      plan: { select: { timeZone: true } },
     },
   })
+  return rows.filter((e) => isUpcomingEvent(e, now)).slice(0, 3).map(({ plan: _plan, ...e }) => e)
 }
 
 interface PageProps {

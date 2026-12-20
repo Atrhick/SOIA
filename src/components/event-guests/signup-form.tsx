@@ -193,8 +193,8 @@ export function GuestSignupForm({ event }: { event: PublicEventDTO }) {
               </Field>
 
               {minorsOk && (
-                <fieldset className="space-y-3 rounded-xl border border-gray-200 p-4">
-                  <legend className="px-1 text-base font-semibold text-gray-900">Bringing someone <NoBreak>under 18</NoBreak>?</legend>
+                <fieldset className="space-y-3 rounded-xl border border-gray-200 p-4 [&>legend+*]:clear-both">
+                  <legend className="float-left w-full text-base font-semibold text-gray-900">Bringing someone <NoBreak>under 18</NoBreak>?</legend>
                   {bring.map((b, i) => {
                     const set = (patch: Partial<Bring>) => setBring((list) => list.map((x, j) => (j === i ? { ...x, ...patch } : x)))
                     return (

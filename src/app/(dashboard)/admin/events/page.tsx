@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { eventPlanningOn } from '@/lib/event-plans/server'
-import { PLAN_DEFAULT_ZONE, eventClockText, eventInstant, eventNowKey, eventStoredToInput, eventZone, zoneLabel } from '@/lib/event-plans/dates'
+import { PLAN_DEFAULT_ZONE, eventInstant, eventListClock, eventNowKey, eventStoredToInput, eventZone, zoneLabel } from '@/lib/event-plans/dates'
 import { coachNamesForEvents } from '@/lib/event-plans/coach-events-server'
 import { AdminEventsClient } from './admin-events-client'
 
@@ -75,7 +75,7 @@ export default async function AdminEventsPage() {
     qualifiedCount: e.qualifications.filter((q) => q.status === 'QUALIFIED').length,
     coachName: coachNames[e.id] ?? null,
     zoneLabel: zoneLabel(eventZone(e.plan), eventInstant(e.startDate, eventZone(e.plan))),
-    startClock: eventClockText(e.startDate, eventZone(e.plan)),
+    startClock: eventListClock(e.startDate, eventZone(e.plan)),
     hasPlanZone: !!e.plan,
     past: isPast(e),
   }))

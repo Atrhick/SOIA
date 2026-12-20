@@ -210,7 +210,7 @@ export function CoachEventsClient({
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-gray-500">
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
-                          {showDay(event.startDate)} · {event.startClock}
+                          {showDay(event.startDate)}{event.startClock ? ` · ${event.startClock}` : ''}
                           {event.endDate && event.endDate.slice(0, 10) !== event.startDate.slice(0, 10) &&
                             ` - ${showDay(event.endDate)}`}
                         </span>

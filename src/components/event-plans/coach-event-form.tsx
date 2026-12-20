@@ -27,6 +27,8 @@ export type CoachOwnEvent = {
   programId: string | null
   planId: string | null
   planArchived: boolean
+  /** The event has started (wall clock in its zone): "Plan this event" is hidden, as the set-up page refuses. */
+  past?: boolean
   /** The event's zone label ("PT"): its plan's zone, else the app default. */
   zoneLabel: string
   /** The zone comes from the event's plan. */
@@ -169,7 +171,7 @@ export function CoachEventActions({ event, programs }: { event: CoachOwnEvent; p
             Open plan<span className="sr-only"> for {event.name}</span>
           </Link>
         )
-      ) : (
+      ) : event.past ? null : (
         <Link href={`/coach/events/${event.id}/plan/new`} className={cn(kit.primary, small)}>
           Plan this event<span className="sr-only">: {event.name}</span>
         </Link>

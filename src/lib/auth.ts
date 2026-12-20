@@ -1,6 +1,9 @@
 import NextAuth from 'next-auth'
 import Credentials from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
+
+// A bcrypt hash of a random string, cost 12 like real passwords: compared against when no account matches.
+const DUMMY_HASH = '$2b$12$G16d0s5klph39DbVLcd3VeGP4TXZz9lPVcVLxCtveXEAcoUsxHS/O'
 import { prisma } from './prisma'
 import type { UserRole } from '@prisma/client'
 import { loadRoleView } from './role-view'
@@ -81,7 +84,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
 
         if (!user || user.status !== 'ACTIVE') {
-          // Still record an attempt to prevent user enumeration via timing
+          // Spend the same time as a real check, so an unknown or inactive email can't be told apart by how
+          // fast the login answers (QA 2026-12-10).
+          await bcrypt.compare(credentials.password as string, DUMMY_HASH)
           recordFailedAttempt(email)
           return null
         }

@@ -1,3 +1,4 @@
+import { isUpcomingEvent, upcomingQueryFrom } from '@/lib/event-plans/dates'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
@@ -67,7 +68,10 @@ async function getReportData() {
 
     // Event counts
     prisma.event.count(),
-    prisma.event.count({ where: { startDate: { gte: now } } }),
+    // Stored times are wall clocks in each event's zone, so count the ones not started yet in their own zone.
+    prisma.event
+      .findMany({ where: { startDate: { gte: upcomingQueryFrom(now) } }, select: { startDate: true, plan: { select: { timeZone: true } } } })
+      .then((rows) => rows.filter((e) => isUpcomingEvent(e, now)).length),
     prisma.eventRSVP.count({ where: { status: 'YES' } }),
 
     // Course counts
