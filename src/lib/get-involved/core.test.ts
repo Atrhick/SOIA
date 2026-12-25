@@ -240,7 +240,7 @@ describe('journey stages', () => {
     const done = { ...base, assessmentSubmittedAt: d, orientationWatchedAt: d, roleTermsAcceptedAt: d }
     // free ambassador, terms accepted, no login
     for (const journeyRole of ['AMBASSADOR', 'YOUTH_AMBASSADOR']) {
-      expect(journeyPosition({ ...done, journeyRole, paid: false, status: 'ORIENTATION_COMPLETED' })).toEqual({ stage: 'LOGIN', waitingOn: 'STAFF', nextStep: 'Waiting on us: a Ready coach to place them with' })
+      expect(journeyPosition({ ...done, journeyRole, paid: false, status: 'ORIENTATION_COMPLETED' })).toEqual({ stage: 'LOGIN', waitingOn: 'STAFF', nextStep: 'Place them with a Ready coach' })
     }
     // paid and paid: also waiting on us
     expect(journeyPosition({ ...done, journeyRole: 'AMBASSADOR', paid: true, status: 'PAYMENT_COMPLETED', paymentStatus: 'COMPLETED' }).waitingOn).toBe('STAFF')

@@ -545,7 +545,7 @@ export function journeyPosition(f: JourneyFacts): JourneyPosition {
   if (!f.orientationWatchedAt) return { stage: 'ORIENTATION', waitingOn: 'PROSPECT', nextStep: 'Needs to watch the orientation' }
   if (!f.roleTermsAcceptedAt) return { stage: 'TERMS', waitingOn: 'PROSPECT', nextStep: 'Needs to accept the terms' }
   if (f.paid && f.paymentStatus !== 'COMPLETED') return { stage: 'PAYMENT', waitingOn: 'PROSPECT', nextStep: f.paymentStatus === 'FAILED' ? 'Payment failed' : 'Waiting for payment' }
-  if (waitingForCoach(f)) return { stage: 'LOGIN', waitingOn: 'STAFF', nextStep: 'Waiting on us: a Ready coach to place them with' }
+  if (waitingForCoach(f)) return { stage: 'LOGIN', waitingOn: 'STAFF', nextStep: 'Place them with a Ready coach' }
   return { stage: 'LOGIN', waitingOn: 'PROSPECT', nextStep: 'Needs to create their login' }
 }
 
