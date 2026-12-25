@@ -238,10 +238,13 @@ model Ambassador {
   parentPhone            String?
   parentPhoneCountryCode String?
   parentRelationship     String? // e.g., "Mother", "Father", "Guardian"
-  parentalConsentGiven   Boolean   @default(false)
+  parentalConsentGiven   Boolean                  @default(false)
   parentalConsentDate    DateTime?
-  parentUserId           String?   @unique
-  parentUser             User?     @relation("ParentUser", fields: [parentUserId], references: [id], onDelete: SetNull)
+  parentUserId           String?                  @unique
+  parentUser             User?                    @relation("ParentUser", fields: [parentUserId], references: [id], onDelete: SetNull)
+  /// Parent's email confirmation, only for under-18 accounts made by the admin form since 2026-12-25
+  /// (src/lib/ambassador-consent). No row = the older behaviour, untouched.
+  parentConsent          AmbassadorParentConsent?
 
   notes String? @db.Text
 
@@ -2246,6 +2249,7 @@ enum NotificationType {
   MESSAGE // a direct message (src/lib/messaging/notify-message.ts)
   TASK // a task was assigned, re-assigned or commented on (src/lib/actions/tasks.ts)
   LEARNING // a coach or admin commented on a learner's exercise answer (src/lib/lms/comment-notice.ts)
+  PARENT_CONSENT // a parent confirmed or declined an under-18 ambassador's account (src/lib/ambassador-consent)
 }
 
 model Prospect {
@@ -4323,4 +4327,27 @@ model PlanSavedTemplate {
 
   @@index([fromPlanId])
   @@map("plan_saved_templates")
+}
+
+/// A parent's own confirmation, by email, for an under-18 ambassador made with the admin form
+/// (src/lib/ambassador-consent). While a row exists without givenAt, the young person can't sign in.
+model AmbassadorParentConsent {
+  id           String     @id @default(cuid())
+  ambassadorId String     @unique
+  ambassador   Ambassador @relation(fields: [ambassadorId], references: [id], onDelete: Cascade)
+
+  /// SHA-256 of the emailed link's token; a new link replaces it, so the old one stops working.
+  tokenHash    String?   @unique
+  requestedAt  DateTime
+  sendCount    Int       @default(1)
+  /// Set only by the parent's button on /parent-consent/[token].
+  givenAt      DateTime?
+  signature    String?
+  relationship String?
+  declinedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("ambassador_parent_consents")
 }

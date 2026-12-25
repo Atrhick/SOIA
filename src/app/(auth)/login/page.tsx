@@ -31,7 +31,7 @@ export default function LoginPage() {
       })
 
       if (result?.error) {
-        setError('Invalid email or password')
+        setError(result.code === 'parent_consent' ? 'Your parent or guardian needs to confirm by email before you can sign in. Ask them to check their inbox for an email from NowTransformed.' : 'Invalid email or password')
       } else {
         // Back to the link that sent them here (email/push deep links), same-site paths only.
         window.location.assign(callbackFromLocation('/'))

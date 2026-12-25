@@ -1,4 +1,4 @@
-import NextAuth from 'next-auth'
+import NextAuth, { CredentialsSignin } from 'next-auth'
 import Credentials from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 
@@ -8,6 +8,12 @@ import { prisma } from './prisma'
 import type { UserRole } from '@prisma/client'
 import { loadRoleView } from './role-view'
 import { loginLimiter } from './login-rate-limit'
+import { consentBlocksSignIn } from './ambassador-consent/core'
+
+/** Sign-in refused because a parent hasn't confirmed yet; the login pages show a plain message for this code. */
+class ParentConsentPending extends CredentialsSignin {
+  code = 'parent_consent'
+}
 
 declare module 'next-auth' {
   interface User {
@@ -73,7 +79,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
 
         const include = {
-          ambassadorProfile: { select: { id: true } },
+          ambassadorProfile: { select: { id: true, parentConsent: { select: { givenAt: true } } } },
           coachProfile: { select: { id: true } },
         } as const
         // Exact match first; otherwise ignore letter case, but only when exactly one account matches.
@@ -99,6 +105,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (!isPasswordValid) {
           recordFailedAttempt(email)
           return null
+        }
+
+        // Under-18 accounts from the admin form wait for the parent's email confirmation. Told only after the
+        // right password, so a stranger learns nothing about the account.
+        if (consentBlocksSignIn(user.ambassadorProfile?.parentConsent)) {
+          clearAttempts(email)
+          throw new ParentConsentPending()
         }
 
         // Successful login — clear any previous failed attempts

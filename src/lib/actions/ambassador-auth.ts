@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
 import { z } from 'zod'
+import { emailParentLink, openConsentRequest } from '@/lib/ambassador-consent/server'
 
 const createAmbassadorSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -209,8 +210,9 @@ export async function createAmbassadorAccount(formData: FormData) {
           parentPhone: data.parentPhone,
           parentPhoneCountryCode: data.parentPhoneCountryCode,
           parentRelationship: data.parentRelationship,
-          parentalConsentGiven: requiresParentalConsent,
-          parentalConsentDate: requiresParentalConsent ? new Date() : null,
+          // Under 18: consent is recorded only when the parent confirms by email (src/lib/ambassador-consent).
+          parentalConsentGiven: false,
+          parentalConsentDate: null,
           parentUserId: parentUser?.id,
           status: 'PENDING',
         },
@@ -231,8 +233,14 @@ export async function createAmbassadorAccount(formData: FormData) {
         })
       }
 
-      return { user, ambassador, parentUser }
+      // Under 18: the young person can't sign in until the parent says yes on their own link.
+      const consentToken = requiresParentalConsent ? await openConsentRequest(tx, ambassador.id) : null
+
+      return { user, ambassador, parentUser, consentToken }
     })
+
+    // Email the parent after the commit. A failed send leaves the record waiting; the admin can send again.
+    const parentMail = result.consentToken ? await emailParentLink(result.ambassador.id, result.consentToken) : null
 
     // Set feature permissions if provided
     const featurePermissionsJson = formData.get('featurePermissions') as string
@@ -272,7 +280,12 @@ export async function createAmbassadorAccount(formData: FormData) {
 
     revalidatePath('/coach/ambassadors')
     revalidatePath('/admin/ambassadors')
-    return { success: true, ambassadorId: result.ambassador.id, userId: result.user.id }
+    return {
+      success: true,
+      ambassadorId: result.ambassador.id,
+      userId: result.user.id,
+      parentConsent: parentMail ? { emailed: parentMail.sent, to: parentMail.to } : null,
+    }
   } catch (error) {
     console.error('Error creating ambassador account:', error)
     return { error: 'Failed to create ambassador account' }

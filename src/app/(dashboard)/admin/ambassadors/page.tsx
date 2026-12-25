@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { consentLabel, consentState } from '@/lib/ambassador-consent/core'
 import { redirect } from 'next/navigation'
 import { Prisma, AmbassadorStatus } from '@prisma/client'
 import { Search } from 'lucide-react'
@@ -72,6 +73,18 @@ export default async function AdminAmbassadorsPage({ searchParams }: { searchPar
     getAllFeatureConfigs(),
   ])
 
+  // Parent consent for under-18s made with the form since 2026-12-25 (the link's token never leaves the server).
+  const consentRows = await prisma.ambassadorParentConsent.findMany({
+    where: { ambassadorId: { in: rows.map((r) => r.id) } },
+    select: { ambassadorId: true, requestedAt: true, givenAt: true, declinedAt: true },
+  })
+  const now = new Date()
+  const day = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' })
+  const consents = Object.fromEntries(consentRows.map((c) => {
+    const row = { ...c, tokenHash: null }
+    return [c.ambassadorId, { state: consentState(row, now), label: consentLabel(row, now, day) }]
+  }))
+
   const href = (f: Filter) => {
     const sp = new URLSearchParams()
     if (f !== 'all') sp.set('filter', f)
@@ -115,6 +128,7 @@ export default async function AdminAmbassadorsPage({ searchParams }: { searchPar
           ambassadors={rows}
           coaches={coaches.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}`, email: c.user.email }))}
           features={featuresResult.configs || []}
+          consents={consents}
           emptyText={counts.all === 0 && !q ? undefined : q ? `No ambassadors match "${q}".` : 'No ambassadors with this status.'}
         />
         <div className="mt-4">

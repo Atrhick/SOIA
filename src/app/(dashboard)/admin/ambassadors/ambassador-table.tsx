@@ -27,7 +27,9 @@ import { PasswordInput } from '@/components/ui/password-input'
 import { DateOfBirthInput } from '@/components/ui/date-of-birth-input'
 import { AddressInput, type AddressData } from '@/components/ui/address-input'
 import { updateAmbassadorStatus } from '@/lib/actions/ambassadors'
+import { useRouter } from 'next/navigation'
 import { createAmbassadorAccount } from '@/lib/actions/ambassador-auth'
+import { resendParentConsent } from '@/lib/actions/ambassador-consent'
 import { Check, X, Users, Plus, AlertTriangle, Pencil } from 'lucide-react'
 import { EditAmbassadorDialog } from './edit-ambassador-dialog'
 import type { Prisma } from '@prisma/client'
@@ -90,6 +92,8 @@ interface AdminAmbassadorTableProps {
   features: FeatureConfig[]
   /** Shown when the list is empty (e.g. a search found no one). */
   emptyText?: string
+  /** Parent consent by ambassador id, only for under-18s made with this form since 2026-12-25. */
+  consents?: Record<string, { state: 'WAITING' | 'EXPIRED' | 'GIVEN' | 'DECLINED'; label: string }>
 }
 
 function calculateAgeFromDate(dateString: string): number | null {
@@ -104,7 +108,20 @@ function calculateAgeFromDate(dateString: string): number | null {
   return age
 }
 
-export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText }: AdminAmbassadorTableProps) {
+export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText, consents = {} }: AdminAmbassadorTableProps) {
+  const router = useRouter()
+  const [notice, setNotice] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null)
+  const [resendingId, setResendingId] = useState<string | null>(null)
+
+  const sendAgain = async (id: string, name: string) => {
+    setResendingId(id)
+    const r = await resendParentConsent(id)
+    setResendingId(null)
+    if ('error' in r) setNotice({ text: r.error, tone: 'warn' })
+    else if (r.emailed) setNotice({ text: `A new link was emailed to ${name}'s parent${r.to ? ` (${r.to})` : ''}. The old link no longer works.`, tone: 'ok' })
+    else setNotice({ text: `The new link couldn't be emailed to ${name}'s parent. Check the parent's email address and try again.`, tone: 'warn' })
+    router.refresh()
+  }
   const [loadingId, setLoadingId] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const editing = ambassadors.find((a) => a.id === editingId) ?? null
@@ -197,6 +214,15 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
     if (result.error) {
       setError(result.error)
     } else {
+      const who = `${formData.firstName} ${formData.lastName}`.trim()
+      const pc = 'parentConsent' in result ? result.parentConsent : null
+      setNotice(
+        !pc
+          ? { text: `${who}'s account was created.`, tone: 'ok' }
+          : pc.emailed
+            ? { text: `${who}'s account was created. We've emailed their parent${pc.to ? ` (${pc.to})` : ''} to ask for consent. ${formData.firstName} can sign in once the parent says yes.`, tone: 'ok' }
+            : { text: `${who}'s account was created, but the email to their parent couldn't be sent. ${formData.firstName} can't sign in until the parent says yes. Use "Send again" on their row.`, tone: 'warn' }
+      )
       setIsCreateOpen(false)
       setFormData({
         firstName: '',
@@ -365,7 +391,7 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
               </div>
               <p className="text-sm text-amber-700">
                 This ambassador is under 18 years old. Parent/guardian consent and information is required.
-                The parent/guardian will receive their own login to monitor the account.
+                We&apos;ll email the parent or guardian to ask for their consent. The ambassador can&apos;t sign in until they say yes.
               </p>
 
               <div className="grid grid-cols-2 gap-4">
@@ -507,6 +533,12 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
       <div className="text-center py-8">
         <Users className="mx-auto h-12 w-12 text-gray-300" />
         <p className="mt-4 text-gray-500">{emptyText ?? 'No ambassadors in the system yet'}</p>
+        {notice && (
+        <div role="status" className={`flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${notice.tone === 'ok' ? 'border-green-200 bg-green-50 text-green-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+          <span className="min-w-0">{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} className="shrink-0 font-semibold underline">Dismiss</button>
+        </div>
+      )}
         <div className="mt-4">{createButton}</div>
       </div>
     )
@@ -521,6 +553,12 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
           coaches={coaches}
           onClose={() => setEditingId(null)}
         />
+      )}
+      {notice && (
+        <div role="status" className={`flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${notice.tone === 'ok' ? 'border-green-200 bg-green-50 text-green-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+          <span className="min-w-0">{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} className="shrink-0 font-semibold underline">Dismiss</button>
+        </div>
       )}
       <div className="flex justify-end">{createButton}</div>
       <div className="overflow-x-auto">
@@ -576,6 +614,19 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
                   <Badge variant={statusVariants[ambassador.status]}>
                     {statusOptions.find((o) => o.value === ambassador.status)?.label ?? ambassador.status}
                   </Badge>
+                  {consents[ambassador.id] && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <span className={`rounded-full px-2 py-0.5 font-medium ${consents[ambassador.id].state === 'GIVEN' ? 'bg-green-50 text-green-800' : consents[ambassador.id].state === 'DECLINED' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
+                        {consents[ambassador.id].label}
+                      </span>
+                      {consents[ambassador.id].state !== 'GIVEN' && (
+                        <button type="button" onClick={() => sendAgain(ambassador.id, ambassador.firstName)} disabled={resendingId === ambassador.id}
+                          className="font-semibold text-primary-700 underline disabled:opacity-60" aria-label={`Send the parent consent email again for ${ambassador.firstName} ${ambassador.lastName}`}>
+                          {resendingId === ambassador.id ? 'Sending...' : 'Send again'}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </td>
                 <td className="py-4">
                   <Badge variant="secondary">

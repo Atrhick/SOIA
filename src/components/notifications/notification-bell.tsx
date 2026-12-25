@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Bell, Check, CheckCheck, Trash2, ExternalLink, LifeBuoy, ClipboardCheck, ArrowRightLeft, CreditCard, UserPlus, FileText, Mail, ListChecks, type LucideIcon, GraduationCap } from 'lucide-react'
+import { Bell, Check, CheckCheck, Trash2, ExternalLink, LifeBuoy, ClipboardCheck, ArrowRightLeft, CreditCard, UserPlus, FileText, Mail, ListChecks, type LucideIcon, GraduationCap, ShieldCheck } from 'lucide-react'
 import type { NotificationType } from '@prisma/client'
 import { Button } from '@/components/ui/button'
 import {
@@ -44,6 +44,7 @@ const NOTIFICATION_STYLES: Record<NotificationType, { icon: LucideIcon; classNam
   MESSAGE: { icon: Mail, className: 'bg-violet-100 text-violet-700', label: 'Message' },
   TASK: { icon: ListChecks, className: 'bg-amber-100 text-amber-800', label: 'Task' },
   LEARNING: { icon: GraduationCap, className: 'bg-indigo-100 text-indigo-800', label: 'Learning' },
+  PARENT_CONSENT: { icon: ShieldCheck, className: 'bg-emerald-100 text-emerald-800', label: 'Parent consent' },
 }
 const FALLBACK_STYLE = { icon: Bell, className: 'bg-gray-100 text-gray-600', label: 'Notification' }
 export function notificationStyle(type: string) {
