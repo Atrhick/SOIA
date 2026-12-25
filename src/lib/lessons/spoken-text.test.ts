@@ -46,6 +46,32 @@ describe('toSpoken', () => {
   })
 })
 
+describe('possessives and the small cases', () => {
+  const list = [{ word: 'Kezia', say: 'keh zyah' }, { word: 'Tendai', say: 'ten dye' }]
+  it("matches the brand and listed names before 's / ’s and a bare ’, keeping the 's", () => {
+    expect(say('NowTRANSFORMED’s team')).toBe('Now Transformed’s team')
+    expect(say("NowTRANSFORMED's team")).toBe("Now Transformed's team")
+    expect(say('Kezia’s sign', list)).toBe('keh zyah’s sign')
+    expect(say("Kezia's sign", list)).toBe("keh zyah's sign")
+    expect(say('the Tendais’ stall', list)).toBe('the Tendais’ stall') // a different word
+    expect(say('Kezia’ and Tendai’ said', list)).toBe('keh zyah’ and ten dye’ said')
+    expect(say("Kezia'd", list)).toBe("Kezia'd") // not a possessive
+  })
+  it('highlights the page name for a possessive', () => {
+    const page = 'Kezia’s sign'
+    const s = toSpoken(page, list)
+    expect(s.toPage(s.text.indexOf('zyah'))).toBe(0)
+    expect(s.toPage(s.text.indexOf('sign'))).toBe(page.indexOf('sign'))
+  })
+  it('and/or, phone numbers and web addresses', () => {
+    expect(say('Bring a pen and/or paper.')).toBe('Bring a pen and or paper.')
+    expect(say('Call 555-1234 today.')).toBe('Call 555-1234 today.')
+    expect(say('Ages 1000-2000.')).toBe('Ages 1000 to 2000.') // 3 then 4 digits reads as written (phone)
+    expect(say('See https://a.com/b for more.')).toBe('See a.com for more.')
+    expect(say('Go to https://www.example.org.')).toBe('Go to example.org.')
+  })
+})
+
 describe('Say it like this list', () => {
   it('parses lines and reports bad ones', () => {
     const r = parseSayLines(['- Wanjiru: wan jeeroo', '- Tendai: ten dye', 'Kezia kez-ee-ah', '- wanjiru: again'])

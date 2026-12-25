@@ -35,7 +35,12 @@ interface Rule {
   ok?: (text: string, start: number, end: number) => boolean
 }
 
-const wordEdges = (text: string, start: number, end: number) => !isWordChar(text[start - 1]) && !isWordChar(text[end])
+const isApostrophe = (c: string | undefined) => c === "'" || c === '’'
+/** The word may end here: at a non-word character, or before a possessive 's / ’s or a bare ’ (the 's stays spoken). */
+const endsWord = (text: string, end: number) =>
+  !isWordChar(text[end]) ||
+  (isApostrophe(text[end]) && ((/[sS]/.test(text[end + 1] ?? '') && !isWordChar(text[end + 2])) || !isWordChar(text[end + 1])))
+const wordEdges = (text: string, start: number, end: number) => !isWordChar(text[start - 1]) && endsWord(text, end)
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -50,12 +55,20 @@ const BASE_RULES: Rule[] = [
   { re: sticky(/i\.\s?e\.,?/i), say: () => 'that is,', ok: (t, s) => !isWordChar(t[s - 1]) },
   { re: sticky(/etc\./i), say: () => 'and so on.', ok: (t, s) => !isWordChar(t[s - 1]) },
   { re: sticky(/vs\.?/i), say: () => 'versus', ok: (t, s, e) => !isWordChar(t[s - 1]) && !isLetter(t[e]) },
-  // Number ranges: 16-24, 16 – 24 (not dates, phone numbers or 3-part runs).
+  // A web address: say just the site ("a.com"), never the path.
+  // (Punctuation after the address, like a full stop, is left in place.)
+  { re: sticky(/https?:\/\/(?:www\.)?([^\s/?#]+?)(?:[/?#]\S*?)?(?=[.,;:!?)]*(?:\s|$))/i), say: (m) => m[1] },
+  // Number ranges: 16-24, 16 – 24 (not dates, phone numbers like 555-1234 or 3-part runs).
   {
     re: sticky(/(\d{1,4})\s?[-–—]\s?(\d{1,4})/),
     say: (m) => `${m[1]} to ${m[2]}`,
-    ok: (t, s, e) => !isDigit(t[s - 1]) && t[s - 1] !== '-' && !isDigit(t[e]) && !/^[-–—/]\d/.test(t.slice(e, e + 2)),
+    ok: (t, s, e) => {
+      const m = t.slice(s, e).match(/^(\d+)\s?[-–—]\s?(\d+)$/)
+      const phone = !!m && m[1].length === 3 && m[2].length === 4
+      return !phone && !isDigit(t[s - 1]) && t[s - 1] !== '-' && !isDigit(t[e]) && !/^[-–—/]\d/.test(t.slice(e, e + 2))
+    },
   },
+  { re: sticky(/and\s?\/\s?or/i), say: () => 'and or', ok: wordEdges },
   // A long dash gives no pause in Windows voices: speak it as a comma.
   { re: sticky(/\s+[—–]\s+|—/), say: () => ', ' },
   // A slash between words: "yes/no" -> "yes or no".
