@@ -3,11 +3,21 @@ import { redirect } from 'next/navigation'
 import { ArrowLeft, ChevronRight, GraduationCap, PenLine } from 'lucide-react'
 import { auth } from '@/lib/auth'
 import { getMyTeamLearning } from '@/lib/actions/lms/exercises'
+import prisma from '@/lib/prisma'
 
 export default async function CoachTeamLearningPage() {
   const session = await auth()
   if (!session || session.user.role !== 'COACH') redirect('/login')
   const result = await getMyTeamLearning()
+  // Courses the group has joined that have lesson quizzes.
+  const joined = new Map((result.team ?? []).flatMap((a) => a.courses.map((c) => [c.courseId, c.title] as const)))
+  const withQuiz = joined.size
+    ? await prisma.lMSCourse.findMany({
+        where: { id: { in: Array.from(joined.keys()) }, modules: { some: { lessons: { some: { contentBlocks: { some: { type: 'LESSON_QUIZ' } } } } } } },
+        select: { id: true },
+      })
+    : []
+  const quizCourses = withQuiz.map((c) => ({ courseId: c.id, title: joined.get(c.id) ?? 'Course' }))
 
   return (
     <div className="space-y-6">
@@ -18,6 +28,22 @@ export default async function CoachTeamLearningPage() {
         <h1 className="text-2xl font-bold text-gray-900">Course progress</h1>
         <p className="text-gray-700">Progress in each course, and their exercise answers. Open a course to read answers and leave a comment.</p>
       </div>
+
+      {quizCourses.length > 0 && (
+        <section className="rounded-xl border bg-white p-4">
+          <h2 className="font-semibold text-gray-900">Quiz results for your group</h2>
+          <p className="text-sm text-gray-700">The questions your ambassadors missed most, so you know what to talk about.</p>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {quizCourses.map((c) => (
+              <li key={c.courseId}>
+                <Link href={`/coach/learning/team/quizzes/${c.courseId}`} className="inline-flex min-h-[44px] items-center rounded-lg border px-3 text-sm font-medium text-blue-800 hover:bg-gray-50">
+                  {c.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {result.error ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{result.error}</div>

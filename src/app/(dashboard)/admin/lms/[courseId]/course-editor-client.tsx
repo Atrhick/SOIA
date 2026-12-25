@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { LessonAudioAdmin } from '@/components/learning/lesson-audio-admin'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeft,
@@ -31,6 +30,7 @@ import {
   ArrowUp,
   ArrowDown,
   Users,
+  Sparkles,
 } from 'lucide-react'
 import { updateCourse, publishCourse, unpublishCourse, updateCourseDetails } from '@/lib/actions/lms/courses'
 import { createModule, updateModule, deleteModule, reorderModules } from '@/lib/actions/lms/modules'
@@ -42,12 +42,13 @@ import {
   reorderContentBlocks,
 } from '@/lib/actions/lms/content-blocks'
 import { ExerciseEditor } from '@/components/learning/course/exercise-editor'
+import { LessonQuizEditor, newQuizContent } from '@/components/learning/course/lesson-quiz-editor'
 
 // Types
 interface ContentBlock {
   id: string
   title: string | null
-  type: 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE'
+  type: 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE' | 'LESSON_QUIZ'
   content: Record<string, unknown>
   completionThreshold: number | null
   sortOrder: number
@@ -116,14 +117,16 @@ const contentTypeIcons = {
   QUIZ: FileQuestion,
   DOCUMENT: File,
   EXERCISE: PenLine,
+  LESSON_QUIZ: Sparkles,
 }
 
 const contentTypeLabels = {
   VIDEO: 'Video',
   TEXT: 'Text',
-  QUIZ: 'Quiz',
+  QUIZ: 'Survey quiz',
   DOCUMENT: 'Document',
   EXERCISE: 'Exercise',
+  LESSON_QUIZ: 'Lesson quiz',
 }
 
 export function CourseEditorClient({ course, availableSurveys, otherCourses = [] }: CourseEditorClientProps) {
@@ -148,7 +151,7 @@ export function CourseEditorClient({ course, availableSurveys, otherCourses = []
   const [moduleForm, setModuleForm] = useState({ title: '', description: '' })
   const [lessonForm, setLessonForm] = useState({ title: '', description: '', duration: '' })
   const [contentForm, setContentForm] = useState<{
-    type: 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE'
+    type: 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE' | 'LESSON_QUIZ'
     title: string
     content: Record<string, unknown>
     threshold: string
@@ -1001,9 +1004,7 @@ export function CourseEditorClient({ course, availableSurveys, otherCourses = []
                         {/* Lesson Content Blocks */}
                         {expandedLessons.has(lesson.id) && (
                           <div className="p-3 space-y-2 bg-white">
-                            {lesson.contentBlocks.some((block) => block.type === 'TEXT') && (
-                              <LessonAudioAdmin lessonId={lesson.id} />
-                            )}
+                            {/* The old MP3 maker (LessonAudioAdmin) is hidden: lessons are read aloud with the device's own voices, so there is nothing to make. */}
                             {lesson.contentBlocks.map((block, blockIndex) => {
                               const Icon = contentTypeIcons[block.type]
                               return (
@@ -1370,9 +1371,9 @@ export function CourseEditorClient({ course, availableSurveys, otherCourses = []
 // ============================================
 
 interface ContentBlockEditorProps {
-  type: 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE'
+  type: 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE' | 'LESSON_QUIZ'
   form: {
-    type: 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE'
+    type: 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE' | 'LESSON_QUIZ'
     title: string
     content: Record<string, unknown>
     threshold: string
@@ -1399,12 +1400,12 @@ function ContentBlockEditor({
     <div className="flex-1 space-y-3">
       {isNew && (
         <div className="flex flex-wrap gap-2">
-          {(['TEXT', 'EXERCISE', 'VIDEO', 'QUIZ', 'DOCUMENT'] as const).map((t) => {
+          {(['TEXT', 'EXERCISE', 'LESSON_QUIZ', 'VIDEO', 'QUIZ', 'DOCUMENT'] as const).map((t) => {
             const Icon = contentTypeIcons[t]
             return (
               <button
                 key={t}
-                onClick={() => setForm({ ...form, type: t, content: t === 'EXERCISE' ? { prompts: [{ id: 'p1', kind: 'text', label: '' }] } : {} })}
+                onClick={() => setForm({ ...form, type: t, content: t === 'EXERCISE' ? { prompts: [{ id: 'p1', kind: 'text', label: '' }] } : t === 'LESSON_QUIZ' ? newQuizContent() : {} })}
                 className={`flex items-center gap-2 px-3 py-1.5 rounded border text-sm ${
                   form.type === t
                     ? 'border-blue-500 bg-blue-50 text-blue-700'
@@ -1515,6 +1516,10 @@ function ContentBlockEditor({
 
       {form.type === 'EXERCISE' && (
         <ExerciseEditor value={form.content} onChange={(content) => setForm({ ...form, content })} />
+      )}
+
+      {form.type === 'LESSON_QUIZ' && (
+        <LessonQuizEditor value={form.content} onChange={(content) => setForm({ ...form, content })} />
       )}
 
       {form.type === 'DOCUMENT' && (

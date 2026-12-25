@@ -81,6 +81,7 @@ model User {
   supportReplies          SupportReply[]        @relation("SupportReplyAuthor")
   // Course exercises: this learner's answers / comments this person left on someone's answers.
   lmsExerciseAnswers      LMSExerciseAnswer[]
+  lmsQuizProgress         LMSQuizProgress[]
   lmsExerciseComments     LMSExerciseComment[]  @relation("LMSExerciseCommentAuthor")
 
   @@index([role, status])
@@ -407,6 +408,7 @@ enum LMSContentType {
   QUIZ
   DOCUMENT
   EXERCISE // typed answers: { intro?, prompts: [{ id, kind: text|single|multi, label, options? }] }
+  LESSON_QUIZ // in-lesson quiz for remembering: { questions: [{ id, text, options: [{ id, text, why, correct }], why, lookBack }] }
 }
 
 enum LMSProgressStatus {
@@ -440,6 +442,8 @@ model LMSCourse {
   audience String?  @db.Text // "Who it's for"
   // Optional drip: module N opens (N-1) x dripDays after enrolment. Null = everything open.
   dripDays Int?
+  // People in the course's stories, for the read-aloud voices: [{ name, kind: young woman|young man|woman|man }]
+  cast     Json?
 
   // Sorting
   sortOrder Int @default(0)
@@ -467,6 +471,9 @@ model LMSModule {
 
   // Optional unlock requirement (e.g., previous module must be completed)
   unlockAfterModuleId String?
+
+  // Leadership dimensions this week belongs to, e.g. ["Lead Yourself"] (shown as tags; course progress by dimension)
+  dimensions String[] @default([])
 
   sortOrder Int @default(0)
 
@@ -532,6 +539,7 @@ model LMSContentBlock {
   // Relations
   progress        LMSContentProgress[]
   exerciseAnswers LMSExerciseAnswer[]
+  quizProgress    LMSQuizProgress[]
 
   @@map("lms_content_blocks")
 }
@@ -559,6 +567,30 @@ model LMSExerciseAnswer {
 }
 
 // A short comment from the learner's coach or an admin on an exercise answer.
+/// One learner's work on one LESSON_QUIZ block. Unlimited tries; finishing is what counts, not a score.
+model LMSQuizProgress {
+  id             String          @id @default(cuid())
+  contentBlockId String
+  contentBlock   LMSContentBlock @relation(fields: [contentBlockId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // { round, current, questions: { [qid]: { firstTry, best, tries, roundFirst, roundDone, picked } } } (src/lib/lms/lesson-quiz.ts)
+  state Json
+
+  firstTryCorrect Int       @default(0) // questions right on the very first try (the first round)
+  questionCount   Int       @default(0)
+  rounds          Int       @default(0) // finished rounds
+  finishedAt      DateTime? // first time every question was answered right
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([contentBlockId, userId])
+  @@index([userId])
+  @@map("lms_quiz_progress")
+}
+
 model LMSExerciseComment {
   id       String            @id @default(cuid())
   answerId String

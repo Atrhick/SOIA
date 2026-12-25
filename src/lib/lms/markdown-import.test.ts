@@ -137,3 +137,84 @@ describe('parseCourseFolder', () => {
     expect(titleFromFileName('a/week-03_habits.md')).toBe('Week 03 habits')
   })
 })
+
+describe('leadership course format (voices, dimensions, quiz, images)', () => {
+  const course = `# NowTRANSFORMED Leadership Course
+
+A course.
+
+## Voices
+
+- Owen: young man
+- Marisol: young woman
+`
+  const week = `# Week 1: Know your story
+Dimension: Lead Yourself + Lead With Others
+
+Intro text for the week.
+
+## The story you tell yourself
+
+![Owen at a desk](/courses/leadership/w1-l1.webp "Owen reads the post. Photo: A. Name, Unsplash")
+
+> **Owen:** They only take people they know.
+
+> **Marisol:** Did it say that, or did you?
+
+> **Coach Dee:** Hmm.
+
+> **Try this:** Ask one person.
+
+### Quiz
+
+1. Why did Owen not apply?
+- [ ] Not qualified :: The post never said so.
+- [x] He decided for them :: Right.
+Why: The first no often comes from us.
+Look back: The story you tell yourself
+`
+  const parsed = parseCourseFolder([
+    { name: 'course.md', content: course },
+    { name: '01-week-1.md', content: week },
+  ])
+
+  it('reads the cast from ## Voices', () => {
+    expect(parsed.cast).toEqual([
+      { name: 'Owen', kind: 'young man' },
+      { name: 'Marisol', kind: 'young woman' },
+    ])
+  })
+
+  it('reads the week dimensions and keeps the line out of the text', () => {
+    const m = parsed.modules[0]
+    expect(m.dimensions).toEqual(['Lead Yourself', 'Lead With Others'])
+    expect(JSON.stringify(m.lessons)).not.toContain('Dimension:')
+  })
+
+  it('makes the ### Quiz section a LESSON_QUIZ block at the end of the lesson', () => {
+    const lesson = parsed.modules[0].lessons.find((l) => l.title === 'The story you tell yourself')!
+    const last = lesson.blocks[lesson.blocks.length - 1]
+    expect(last.type).toBe('LESSON_QUIZ')
+    if (last.type === 'LESSON_QUIZ') {
+      expect(last.content.questions[0].lookBack).toBe('The story you tell yourself')
+      expect(last.content.questions[0].options[1].correct).toBe(true)
+    }
+    expect(lesson.blocks.some((b) => b.type === 'TEXT' && b.content.content.includes('### Quiz'))).toBe(false)
+  })
+
+  it('lists images and warns about speakers missing from Voices (not callouts)', () => {
+    expect(parsed.images).toEqual(['/courses/leadership/w1-l1.webp'])
+    expect(parsed.warnings.some((w) => w.includes('"coach dee" speaks'))).toBe(true)
+    expect(parsed.warnings.some((w) => w.includes('"try this"'))).toBe(false)
+    expect(parsed.warnings.some((w) => w.includes('"owen"'))).toBe(false)
+  })
+
+  it('warns about an unknown dimension and an unknown voice kind', () => {
+    const p = parseCourseFolder([
+      { name: 'course.md', content: '# C\n\n## Voices\n\n- Bob: robot\n' },
+      { name: '01.md', content: '# W\nDimension: Lead Sideways\n\n## L\n\nText.\n' },
+    ])
+    expect(p.warnings.some((w) => w.includes('Lead Sideways'))).toBe(true)
+    expect(p.warnings.some((w) => w.includes('robot'))).toBe(true)
+  })
+})

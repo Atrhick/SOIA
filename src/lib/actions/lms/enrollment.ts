@@ -6,6 +6,9 @@ import prisma from '@/lib/prisma'
 import { isModuleOpen, moduleOpensAt, nextLessonId, progressPercent } from '@/lib/lms/course-rules'
 import { learnerNames, markClassSelectionDone } from '@/lib/lms/server'
 import { readExerciseContent, type ExerciseAnswers } from '@/lib/lms/exercise'
+import { readCast } from '@/lib/lessons/device-voices'
+import { isProofTitle } from '@/lib/lms/proof'
+import { readQuizContent, readQuizState, type QuizState } from '@/lib/lms/lesson-quiz'
 
 const LEARNING_PATHS = ['/coach/learning', '/ambassador/learning']
 
@@ -227,12 +230,15 @@ export async function getCourseForLearner(courseId: string, opts: { preview?: bo
       isPreview: preview,
       prerequisites: prereqCourses.map((c) => ({ id: c.id, title: c.title, completed: prereqDone.has(c.id) })),
       nextLessonId: next?.id ?? null,
+      // "Proof I'm becoming": exercises whose title starts with "Proof".
+      hasProof: course.modules.some((m) => m.lessons.some((l) => l.contentBlocks.some((b) => b.type === 'EXERCISE' && isProofTitle(b.title)))),
       modules: course.modules.map((module, index) => {
         const opensAt = enrollment ? moduleOpensAt(index, enrolledAt, course.dripDays) : null
         return {
           id: module.id,
           title: module.title,
           description: module.description,
+          dimensions: module.dimensions,
           sortOrder: module.sortOrder,
           opensAt: opensAt?.toISOString() ?? null,
           isOpen: preview || !enrollment || isModuleOpen(index, enrolledAt, course.dripDays, now),
@@ -377,6 +383,7 @@ export async function getLessonContent(lessonId: string, opts: { preview?: boole
                 status: true,
                 allowedRoles: true,
                 dripDays: true,
+                cast: true,
                 modules: {
                   orderBy: { sortOrder: 'asc' },
                   select: {
@@ -523,15 +530,32 @@ export async function getLessonContent(lessonId: string, opts: { preview?: boole
       }
     }
 
+    // This learner's quiz progress (read-only when previewing or viewing as them).
+    const quizIds = lesson.contentBlocks.filter((b) => b.type === 'LESSON_QUIZ').map((b) => b.id)
+    const quizzes: Record<string, QuizState> = {}
+    if (quizIds.length && !preview) {
+      const rows = await prisma.lMSQuizProgress.findMany({
+        where: { userId: session.user.id, contentBlockId: { in: quizIds } },
+        select: { contentBlockId: true, state: true },
+      })
+      for (const r of rows) {
+        const block = lesson.contentBlocks.find((b) => b.id === r.contentBlockId)
+        if (block) quizzes[r.contentBlockId] = readQuizState(readQuizContent(block.content), r.state)
+      }
+    }
+
     return {
+      quizzes,
       lesson: {
         id: lesson.id,
         title: lesson.title,
         description: lesson.description,
         estimatedDuration: lesson.estimatedDuration,
         moduleTitle: lesson.module.title,
+        moduleDimensions: lesson.module.dimensions,
         courseId: course.id,
         courseTitle: course.title,
+        cast: readCast(course.cast),
         contentBlocks: lesson.contentBlocks.map((block) => ({
           id: block.id,
           title: block.title,
@@ -539,7 +563,9 @@ export async function getLessonContent(lessonId: string, opts: { preview?: boole
           content:
             block.type === 'EXERCISE'
               ? (readExerciseContent(block.content) as unknown as Record<string, unknown>)
-              : (block.content as Record<string, unknown>) || {},
+              : block.type === 'LESSON_QUIZ'
+                ? (readQuizContent(block.content) as unknown as Record<string, unknown>)
+                : (block.content as Record<string, unknown>) || {},
           completionThreshold: block.completionThreshold,
           sortOrder: block.sortOrder,
           progress: contentProgressMap[block.id] || { status: 'NOT_STARTED', progressValue: null },
@@ -626,6 +652,17 @@ export async function updateContentProgress(
 
     if (!enrollment) {
       return { error: 'Not enrolled' }
+    }
+    if (session.user.isImpersonating) {
+      return { error: 'You are viewing as someone else, so their progress cannot be changed.' }
+    }
+    // A lesson quiz is completed by finishing it, never directly.
+    if (contentBlock.type === 'LESSON_QUIZ') {
+      const done = await prisma.lMSQuizProgress.findUnique({
+        where: { contentBlockId_userId: { contentBlockId, userId: session.user.id } },
+        select: { finishedAt: true },
+      })
+      if (!done?.finishedAt) return { error: 'Finish the quiz first' }
     }
 
     let lessonProgress = await prisma.lMSLessonProgress.findUnique({
@@ -730,12 +767,23 @@ export async function markLessonComplete(lessonId: string) {
             course: { select: { id: true, allowedRoles: true, status: true } },
           },
         },
-        contentBlocks: { select: { id: true } },
+        contentBlocks: { select: { id: true, type: true } },
       },
     })
 
     if (!lesson) {
       return { error: 'Lesson not found' }
+    }
+    if (session.user.isImpersonating) {
+      return { error: 'You are viewing as someone else, so their progress cannot be changed.' }
+    }
+    // The lesson quiz must be finished (any score) before the lesson is.
+    const quizBlockIds = lesson.contentBlocks.filter((b) => b.type === 'LESSON_QUIZ').map((b) => b.id)
+    if (quizBlockIds.length) {
+      const finished = await prisma.lMSQuizProgress.count({
+        where: { userId: session.user.id, contentBlockId: { in: quizBlockIds }, finishedAt: { not: null } },
+      })
+      if (finished < quizBlockIds.length) return { error: 'Finish the quiz first. Any score is fine.' }
     }
 
     const course = lesson.module.course

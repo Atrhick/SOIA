@@ -41,8 +41,10 @@ export default async function AmbassadorLessonViewerPage({ params }: PageProps) 
       basePath="/ambassador/learning"
       audio={audioView.audio}
       listen={audioView.listen}
+      listenerId={session.user.id}
       curriculum={result.curriculum}
       exercises={result.exercises}
+      quizzes={result.quizzes}
       readOnly={result.readOnly}
     />
   )

@@ -9,8 +9,10 @@
  *   EXERCISE block. The text just above a marker is the question; options are the list lines under a
  *   Choose marker. A section ends at the next heading (level 1-3) or a "---" line.
  */
-import { markdownWords, pageOnlyOpenAfter, readingMinutes } from './markdown'
+import { markdownWords, pageOnlyOpenAfter, parseMarkdown, readingMinutes } from './markdown'
 import type { ExerciseContent, ExercisePrompt } from './exercise'
+import { parseQuizMarkdown, QUIZ_HEADING, type LessonQuizContent } from './lesson-quiz'
+import { parseCastLines, type CastMember } from '../lessons/device-voices'
 
 export interface ImportFile {
   name: string
@@ -20,6 +22,7 @@ export interface ImportFile {
 export type ImportedBlock =
   | { type: 'TEXT'; title: string | null; content: { content: string; format: 'markdown' } }
   | { type: 'EXERCISE'; title: string | null; content: ExerciseContent }
+  | { type: 'LESSON_QUIZ'; title: string | null; content: LessonQuizContent }
 
 export interface ImportedLesson {
   title: string
@@ -30,6 +33,8 @@ export interface ImportedLesson {
 export interface ImportedModule {
   title: string
   description: string | null
+  /** "Dimension: Lead Yourself" (or two, joined by +) under the # title. */
+  dimensions: string[]
   sourceFile: string
   lessons: ImportedLesson[]
 }
@@ -45,8 +50,19 @@ export interface ImportedCourse {
   dripDays: number | null
   estimatedDuration: number
   modules: ImportedModule[]
+  /** People in the stories ("## Voices" in course.md). */
+  cast: CastMember[]
+  /** Every image the lessons use (src), so the caller can check the files exist. */
+  images: string[]
   warnings: string[]
 }
+
+/** The four leadership dimensions a week can belong to. */
+export const DIMENSIONS = ['Lead Yourself', 'Lead With Others', 'Lead Through Action', 'Lead For Impact']
+const DIMENSION_LINE = /^\s*dimensions?\s*:\s*(.+?)\s*$/i
+
+/** Callout labels that are not people (so they never count as an unknown speaker). */
+const CALLOUT_LABELS = new Set(['try this', 'real life', 'remember', 'note', 'tip', 'important', 'warning', 'caution'])
 
 const COURSE_FILE = /^(_?course|index|readme)\.(md|markdown)$/i
 const MD_FILE = /\.(md|markdown)$/i
@@ -183,6 +199,19 @@ export function lessonBlocks(markdown: string, warnings: string[] = [], where = 
         j++
       }
       const body = lines.slice(i + 1, j).join('\n')
+      if (QUIZ_HEADING.test(h[2])) {
+        // "### Quiz": the lesson quiz, always the last section of a lesson.
+        pushText()
+        const quiz = parseQuizMarkdown(body, warnings, where)
+        if (quiz.questions.length) blocks.push({ type: 'LESSON_QUIZ', title: null, content: quiz })
+        else warnings.push(`${where}: the Quiz section has no usable questions.`)
+        if (lines.slice(j).some((l, k) => live[j + k] && l.trim() && !RULE.test(l))) {
+          warnings.push(`${where}: there is text after the Quiz. The quiz should be the last section of a lesson.`)
+        }
+        i = j
+        if (i < lines.length && RULE.test(lines[i]) && !BLANK_LINE_MARKER.test(lines[i])) i++
+        continue
+      }
       const hasLiveMarker = lines.slice(i + 1, j).some((l, k) => live[i + 1 + k] && isMarker(l))
       const converted = hasLiveMarker ? convertExercise(body, warnings, where) : null
       if (converted) {
@@ -206,6 +235,7 @@ export function lessonMinutes(blocks: ImportedBlock[]): number {
   let extra = 0
   for (const b of blocks) {
     if (b.type === 'TEXT') words += markdownWords(b.content.content)
+    else if (b.type === 'LESSON_QUIZ') extra += Math.ceil(b.content.questions.length / 2)
     else {
       words += markdownWords(b.content.intro ?? '')
       for (const p of b.content.prompts) extra += p.kind === 'text' ? 3 : 1
@@ -235,9 +265,17 @@ export function parseModuleFile(file: ImportFile, warnings: string[] = []): Impo
   const lines = file.content.replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n')
   const live = linesOutsideCode(lines)
   let title = ''
+  let dimensions: string[] = []
   const intro: string[] = []
   const lessons: { title: string; lines: string[] }[] = []
   for (let i = 0; i < lines.length; i++) {
+    const dim = live[i] && title && !lessons.length && !dimensions.length ? lines[i].match(DIMENSION_LINE) : null
+    if (dim) {
+      const found = dim[1].split('+').map((d) => d.trim()).filter(Boolean)
+      dimensions = found.map((d) => DIMENSIONS.find((x) => x.toLowerCase() === d.toLowerCase()) ?? d)
+      for (const d of dimensions) if (!DIMENSIONS.includes(d)) warnings.push(`${name}: "${d}" is not one of the dimensions (${DIMENSIONS.join(', ')}).`)
+      continue
+    }
     const h = live[i] ? lines[i].match(HEADING) : null
     if (h && h[1].length === 1 && !title && lessons.length === 0) {
       title = h[2]
@@ -274,7 +312,7 @@ export function parseModuleFile(file: ImportFile, warnings: string[] = []): Impo
   }
   if (!out.length) warnings.push(`${name}: no lessons found.`)
   carryPageOnly(out)
-  return { title: title.slice(0, 200), description, sourceFile: name, lessons: out }
+  return { title: title.slice(0, 200), description, dimensions, sourceFile: name, lessons: out }
 }
 
 const ROLE_WORDS: Record<string, string> = {
@@ -303,10 +341,17 @@ export function parseCourseFile(content: string) {
     tags: [] as string[],
     allowedRoles: [] as string[],
     dripDays: null as number | null,
+    cast: [] as CastMember[],
+    castProblems: [] as string[],
   }
   for (const s of sections) {
     const body = s.lines.join('\n').trim()
     if (!s.heading) meta.description = body || null
+    else if (/^voices?$|^cast$/i.test(s.heading.trim())) {
+      const r = parseCastLines(s.lines)
+      meta.cast = r.cast
+      meta.castProblems = r.problems
+    }
     else if (/learn|outcome/i.test(s.heading)) {
       meta.outcomes = s.lines.map((l) => l.match(LIST_LINE)?.[1]).filter((x): x is string => !!x)
     } else if (/who|audience/i.test(s.heading)) meta.audience = body || null
@@ -340,7 +385,30 @@ export function parseCourseFolder(files: ImportFile[]): ImportedCourse {
     .sort((a, b) => baseName(a.name).localeCompare(baseName(b.name), undefined, { numeric: true, sensitivity: 'base' }))
   const meta = courseFile ? parseCourseFile(courseFile.content) : null
   if (!courseFile) warnings.push('No course.md found, so the course has no description or outcomes yet. You can add them in Settings.')
+  for (const p of meta?.castProblems ?? []) warnings.push(`course.md, Voices: ${p}`)
   const modules = moduleFiles.map((f) => parseModuleFile(f, warnings)).filter((m) => m.lessons.length > 0)
+  const cast = meta?.cast ?? []
+  const castNames = new Set(cast.map((c) => c.name.toLowerCase()))
+  const images = new Set<string>()
+  const unknown = new Map<string, string>()
+  for (const m of modules)
+    for (const l of m.lessons)
+      for (const b of l.blocks) {
+        if (b.type !== 'TEXT') continue
+        for (const md of parseMarkdown(b.content.content)) {
+          if (md.type === 'image') {
+            images.add(md.src)
+            if (!md.alt.trim()) warnings.push(`${m.sourceFile} > ${l.title}: the image ${md.src} has no alt text (the words in [ ]).`)
+          }
+          if (md.type === 'quote' && md.label) {
+            const key = md.label.trim().toLowerCase()
+            if (!castNames.has(key) && !CALLOUT_LABELS.has(key) && !unknown.has(key)) unknown.set(key, `${m.sourceFile} > ${l.title}`)
+          }
+        }
+      }
+  unknown.forEach((where, key) => {
+    warnings.push(`${where}: "${key}" speaks but is not under ## Voices in course.md, so it shows as a plain box and uses the narrator's voice.`)
+  })
   const roles = meta?.allowedRoles.length ? meta.allowedRoles : ['COACH', 'AMBASSADOR']
   if (!meta?.allowedRoles.length) warnings.push('No "Roles:" line found, so both coaches and ambassadors can see it. Change this in Settings.')
   const estimatedDuration = modules.reduce((a, m) => a + m.lessons.reduce((b, l) => b + l.estimatedDuration, 0), 0)
@@ -355,6 +423,8 @@ export function parseCourseFolder(files: ImportFile[]): ImportedCourse {
     dripDays: meta?.dripDays ?? null,
     estimatedDuration,
     modules,
+    cast,
+    images: Array.from(images),
     warnings,
   }
 }

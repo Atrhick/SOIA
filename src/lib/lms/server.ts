@@ -81,12 +81,14 @@ export async function createCourseFromImport(
       outcomes: parsed.outcomes,
       audience: parsed.audience,
       dripDays: parsed.dripDays,
+      cast: parsed.cast.length ? (parsed.cast as unknown as Prisma.InputJsonValue) : undefined,
       sortOrder: (max._max.sortOrder ?? 0) + 1,
       createdBy,
       modules: {
         create: parsed.modules.map((m, mi) => ({
           title: m.title,
           description: m.description,
+          dimensions: m.dimensions,
           sortOrder: mi + 1,
           lessons: {
             create: m.lessons.map((l, li) => ({

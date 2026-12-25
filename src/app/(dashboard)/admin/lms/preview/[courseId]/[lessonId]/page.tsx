@@ -27,8 +27,10 @@ export default async function AdminLessonPreviewPage({ params }: PageProps) {
       basePath="/admin/lms/preview"
       audio={audioView.audio}
       listen={audioView.listen}
+      listenerId={session.user.id}
       curriculum={result.curriculum}
       exercises={result.exercises}
+      quizzes={result.quizzes}
       readOnly
       isPreview
     />

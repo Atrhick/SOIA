@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -19,11 +19,16 @@ import {
   BookOpen,
 } from 'lucide-react'
 import { updateContentProgress, markLessonComplete } from '@/lib/actions/lms/enrollment'
-import { LessonAudioPlayer, type LessonAudioInfo } from '@/components/learning/lesson-audio-player'
+import type { LessonAudioInfo } from '@/components/learning/lesson-audio-player'
+import { DeviceVoicePlayer } from '@/components/learning/device-voice-player'
+import type { CastMember } from '@/lib/lessons/device-voices'
 import { LessonText } from '@/components/learning/lesson-text'
 // Course platform (curriculum, exercises, reading time). Kept apart from the audio code above.
 import { usePathname } from 'next/navigation'
-import { PenLine, Award, X } from 'lucide-react'
+import { PenLine, Award, X, Sparkles } from 'lucide-react'
+import { LessonQuizBlock } from '@/components/learning/course/lesson-quiz-block'
+import { DimensionTag } from '@/components/learning/course/dimension-tag'
+import type { LessonQuizContent, QuizState } from '@/lib/lms/lesson-quiz'
 import { ExerciseBlock, type ExerciseState } from '@/components/learning/course/exercise-block'
 import { CurriculumDrawer, CurriculumList, CourseProgressBar, type Curriculum } from '@/components/learning/course/curriculum-nav'
 import { markdownWords, readingMinutes } from '@/lib/lms/markdown'
@@ -32,7 +37,7 @@ import type { ExerciseContent } from '@/lib/lms/exercise'
 interface ContentBlock {
   id: string
   title: string | null
-  type: 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE'
+  type: 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE' | 'LESSON_QUIZ'
   content: {
     url?: string
     provider?: string
@@ -58,8 +63,11 @@ interface Lesson {
   description: string | null
   estimatedDuration: number | null
   moduleTitle: string
+  moduleDimensions?: string[]
   courseId: string
   courseTitle: string
+  /** People in the course's stories (read-aloud voices, dialogue). */
+  cast?: CastMember[]
   contentBlocks: ContentBlock[]
 }
 
@@ -81,11 +89,16 @@ interface LessonViewerClientProps {
   progress: Progress
   navigation: Navigation
   basePath?: string
+  /** Old MP3 audio: no longer shown (the device-voice player reads the text). Kept so callers still type-check. */
   audio?: LessonAudioInfo | null
   listen?: { positionSec: number; completed: boolean }
+  /** Whose read-aloud choices to remember on this device. */
+  listenerId?: string
   // Course platform
   curriculum?: Curriculum
   exercises?: Record<string, ExerciseState>
+  /** This learner's quiz progress, by block id. */
+  quizzes?: Record<string, QuizState>
   readOnly?: boolean
   isPreview?: boolean
 }
@@ -96,9 +109,10 @@ const contentTypeIcons = {
   QUIZ: FileQuestion,
   DOCUMENT: File,
   EXERCISE: PenLine,
+  LESSON_QUIZ: Sparkles,
 }
 
-export function LessonViewerClient({ lesson, progress, navigation, basePath = '/coach/learning', audio = null, listen, curriculum, exercises = {}, readOnly = false, isPreview = false }: LessonViewerClientProps) {
+export function LessonViewerClient({ lesson, progress, navigation, basePath = '/coach/learning', listen, listenerId, curriculum, exercises = {}, quizzes = {}, readOnly = false, isPreview = false }: LessonViewerClientProps) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const lessonHref = (id: string) => `${basePath}/${lesson.courseId}/${id}`
@@ -107,6 +121,11 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
       (n, b) => n + (b.type === 'TEXT' ? markdownWords(b.content.content ?? '') : b.type === 'EXERCISE' ? markdownWords((b.content as ExerciseContent).intro ?? '') : 0),
       0
     )
+  )
+  const castNames = useMemo(() => (lesson.cast ?? []).map((c) => c.name), [lesson.cast])
+  const speechBlocks = useMemo(
+    () => lesson.contentBlocks.map((b) => ({ id: b.id, type: b.type, title: b.title, sortOrder: b.sortOrder, content: b.content })),
+    [lesson.contentBlocks]
   )
   const [isUpdating, setIsUpdating] = useState(false)
   const [localProgress, setLocalProgress] = useState<Record<string, { status: string; progressValue: number | null }>>(
@@ -117,6 +136,10 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
   )
 
   const isLessonComplete = progress.lessonStatus === 'COMPLETED'
+  // The quiz must be finished (any score) before the lesson can be marked complete.
+  const quizBlockIds = lesson.contentBlocks.filter((b) => b.type === 'LESSON_QUIZ').map((b) => b.id)
+  const [quizzesDone, setQuizzesDone] = useState<Set<string>>(() => new Set(quizBlockIds.filter((id) => quizzes[id]?.finishedAt)))
+  const quizPending = quizBlockIds.some((id) => !quizzesDone.has(id))
 
   const handleMarkBlockComplete = async (blockId: string) => {
     if (readOnly) return
@@ -257,6 +280,13 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
           <div className="min-w-0 lg:flex-1">
             {/* Lesson Title */}
             <div className="mb-6">
+              {(lesson.moduleDimensions?.length ?? 0) > 0 && (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {lesson.moduleDimensions!.map((d) => (
+                    <DimensionTag key={d} name={d} />
+                  ))}
+                </div>
+              )}
               <h1 className="text-2xl font-bold text-gray-900 mb-2">{lesson.title}</h1>
               {lesson.description && (
                 <p className="text-gray-700">{lesson.description}</p>
@@ -288,12 +318,16 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
             )}
 
             {lesson.contentBlocks.some((b) => b.type === 'TEXT') && (
-              <LessonAudioPlayer
+              <DeviceVoicePlayer
                 lessonId={lesson.id}
-                audio={audio}
+                lessonTitle={lesson.title}
+                blocks={speechBlocks}
+                cast={lesson.cast}
+                listenerId={listenerId}
                 startAt={listen?.positionSec ?? 0}
                 alreadyCompleted={listen?.completed ?? false}
-                onCompleted={handleAudioCompleted}
+                saveProgress={!readOnly}
+                onCompleted={readOnly ? undefined : handleAudioCompleted}
               />
             )}
 
@@ -301,7 +335,7 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
             {lesson.contentBlocks.map((block) =>
               block.type === 'TEXT' ? (
                 <div key={block.id} className="bg-white rounded-lg border mb-6 p-4 sm:p-6">
-                  <TextContent content={block.content} blockId={block.id} />
+                  <TextContent content={block.content} blockId={block.id} cast={castNames} />
                 </div>
               ) : block.type === 'EXERCISE' ? (
                 <ExerciseBlock
@@ -313,6 +347,20 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
                   readOnly={readOnly}
                   readOnlyReason={isPreview ? 'Preview: answers are not saved.' : 'You are viewing as this person, so answers cannot be changed.'}
                   onCompleted={(lessonDone) => {
+                    setLocalProgress((prev) => ({ ...prev, [block.id]: { status: 'COMPLETED', progressValue: 100 } }))
+                    if (lessonDone) router.refresh()
+                  }}
+                />
+              ) : block.type === 'LESSON_QUIZ' ? (
+                <LessonQuizBlock
+                  key={block.id}
+                  blockId={block.id}
+                  content={block.content as unknown as LessonQuizContent}
+                  initial={quizzes[block.id]}
+                  mode={isPreview ? 'preview' : readOnly ? 'viewing-as' : 'live'}
+                  listenerId={listenerId}
+                  onFinished={(lessonDone) => {
+                    setQuizzesDone((prev) => new Set(prev).add(block.id))
                     setLocalProgress((prev) => ({ ...prev, [block.id]: { status: 'COMPLETED', progressValue: 100 } }))
                     if (lessonDone) router.refresh()
                   }}
@@ -332,10 +380,16 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
 
             {/* Lesson Actions */}
             <div className="border-t pt-6 space-y-4">
+              {!readOnly && !isLessonComplete && quizPending && (
+                <p className="flex items-center gap-2 rounded-lg border bg-white p-3 text-sm text-gray-700">
+                  <Sparkles className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                  Finish the quiz above to complete this lesson. Any score is fine.
+                </p>
+              )}
               {!readOnly && !isLessonComplete && (
                 <button
                   onClick={handleMarkLessonComplete}
-                  disabled={isUpdating}
+                  disabled={isUpdating || quizPending}
                   className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-6 py-3 font-semibold text-white hover:bg-green-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 disabled:opacity-60"
                 >
                   {isUpdating ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle className="h-5 w-5" />}
@@ -552,7 +606,7 @@ function VideoContent({
 }
 
 // Text Content Component
-function TextContent({ content, blockId }: { content: ContentBlock['content']; blockId: string }) {
+function TextContent({ content, blockId, cast }: { content: ContentBlock['content']; blockId: string; cast?: string[] }) {
   if (!content.content) {
     return <p className="text-gray-500">No content provided</p>
   }
@@ -561,7 +615,7 @@ function TextContent({ content, blockId }: { content: ContentBlock['content']; b
   if (content.format === 'html') {
     return <div className="whitespace-pre-line text-gray-800">{content.content.replace(/<[^>]+>/g, '')}</div>
   }
-  return <LessonText blockId={blockId} markdown={content.content} />
+  return <LessonText blockId={blockId} markdown={content.content} cast={cast} />
 }
 
 // Quiz Content Component

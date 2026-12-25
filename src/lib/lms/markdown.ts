@@ -19,7 +19,7 @@ export type MdBlock = (
   | { type: 'list'; ordered: boolean; items: string[] }
   | { type: 'quote'; label: string | null; text: string }
   | { type: 'table'; header: string[]; rows: string[][] }
-  | { type: 'image'; alt: string; src: string }
+  | { type: 'image'; alt: string; src: string; caption?: string }
   | { type: 'hr' }
   | { type: 'code'; text: string }
 ) & {
@@ -102,10 +102,11 @@ export function parseMarkdown(md: string): MdBlock[] {
       i++
       continue
     }
-    const img = line.match(/^\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\s*$/)
+    const img = line.match(/^\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)\s*$/)
     if (img) {
       const src = safeHref(img[2])
-      if (src) push({ type: 'image', alt: img[1], src })
+      // The quoted part is a caption shown under the image: ![alt](/x.webp "Caption. Photo: Name, Unsplash")
+      if (src) push({ type: 'image', alt: img[1], src, ...(img[3]?.trim() ? { caption: img[3].trim() } : {}) })
       i++
       continue
     }

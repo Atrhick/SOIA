@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { queueLessonAudio } from '@/lib/lessons/audio'
 import { exerciseContentSchema } from '@/lib/lms/exercise'
+import { lessonQuizSchema } from '@/lib/lms/lesson-quiz'
 
 // ============================================
 // VALIDATION SCHEMAS
@@ -37,7 +38,7 @@ const documentContentSchema = z.object({
 const createContentBlockSchema = z.object({
   lessonId: z.string().min(1, 'Lesson ID is required'),
   title: z.string().optional(),
-  type: z.enum(['VIDEO', 'TEXT', 'QUIZ', 'DOCUMENT', 'EXERCISE']),
+  type: z.enum(['VIDEO', 'TEXT', 'QUIZ', 'DOCUMENT', 'EXERCISE', 'LESSON_QUIZ']),
   content: z.union([videoContentSchema, textContentSchema, quizContentSchema, documentContentSchema, z.record(z.string(), z.unknown())]),
   completionThreshold: z.number().int().min(0).max(100).optional(),
 })
@@ -64,6 +65,8 @@ function validateContent(type: string, content: unknown) {
       return documentContentSchema.safeParse(content)
     case 'EXERCISE':
       return exerciseContentSchema.safeParse(content)
+    case 'LESSON_QUIZ':
+      return lessonQuizSchema.safeParse(content)
     default:
       return { success: false, error: { issues: [{ message: 'Invalid content type' }] } }
   }
@@ -106,7 +109,7 @@ export async function createContentBlock(formData: FormData) {
   const data = {
     lessonId: formData.get('lessonId') as string,
     title: (formData.get('title') as string) || undefined,
-    type: formData.get('type') as 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE',
+    type: formData.get('type') as 'VIDEO' | 'TEXT' | 'QUIZ' | 'DOCUMENT' | 'EXERCISE' | 'LESSON_QUIZ',
     content,
     completionThreshold: formData.get('completionThreshold')
       ? parseInt(formData.get('completionThreshold') as string)

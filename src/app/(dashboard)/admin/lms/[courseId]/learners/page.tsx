@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation'
 import { ArrowLeft, ChevronRight, Users } from 'lucide-react'
 import { auth } from '@/lib/auth'
 import { getCourseLearners } from '@/lib/actions/lms/exercises'
+import { getQuizInsights } from '@/lib/actions/lms/lesson-quiz'
+import { QuizInsights } from '@/components/learning/course/quiz-insights'
 
 interface PageProps {
   params: Promise<{ courseId: string }>
@@ -12,7 +14,7 @@ export default async function AdminCourseLearnersPage({ params }: PageProps) {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') redirect('/login')
   const { courseId } = await params
-  const result = await getCourseLearners(courseId)
+  const [result, quiz] = await Promise.all([getCourseLearners(courseId), getQuizInsights(courseId)])
 
   return (
     <div className="space-y-6">
@@ -53,6 +55,12 @@ export default async function AdminCourseLearnersPage({ params }: PageProps) {
             </li>
           ))}
         </ul>
+      )}
+      {quiz.insights && quiz.insights.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold text-gray-900">Quiz results</h2>
+          <QuizInsights insights={quiz.insights} groupSize={quiz.groupSize ?? 0} who="learners" />
+        </section>
       )}
     </div>
   )

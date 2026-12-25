@@ -40,8 +40,10 @@ export default async function LessonViewerPage({ params }: PageProps) {
       navigation={result.navigation}
       audio={audioView.audio}
       listen={audioView.listen}
+      listenerId={session.user.id}
       curriculum={result.curriculum}
       exercises={result.exercises}
+      quizzes={result.quizzes}
       readOnly={result.readOnly}
     />
   )

@@ -5,6 +5,7 @@ import { CheckCircle, Loader2, MessageSquare, PenLine, AlertCircle, Lock } from 
 import { saveExerciseAnswer } from '@/lib/actions/lms/exercises'
 import { answeredCount, isExerciseComplete, type ExerciseAnswers, type ExerciseContent } from '@/lib/lms/exercise'
 import { InlineText, LessonMarkdown } from './lesson-markdown'
+import { AUDIO_PARAGRAPH } from '@/components/learning/lesson-text'
 
 export interface ExerciseComment {
   id: string
@@ -98,7 +99,7 @@ export function ExerciseBlock({ blockId, title, content, initial, readOnly, read
   return (
     <section aria-labelledby={`${uid}-title`} className="my-6 rounded-xl border-2 border-indigo-100 bg-indigo-50/40 p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <h3 id={`${uid}-title`} className="flex min-w-0 items-center gap-2 text-lg font-semibold text-gray-900">
+        <h3 id={`${uid}-title`} data-audio-key={`${blockId}:title`} className={`${AUDIO_PARAGRAPH} flex min-w-0 items-center gap-2 text-lg font-semibold text-gray-900`}>
           <PenLine className="h-5 w-5 shrink-0 text-indigo-700" aria-hidden="true" />
           <span className="min-w-0">{title ? `Exercise: ${title}` : 'Exercise'}</span>
         </h3>
@@ -112,7 +113,11 @@ export function ExerciseBlock({ blockId, title, content, initial, readOnly, read
         </span>
       </div>
 
-      {content.intro && <LessonMarkdown content={content.intro} className="mb-4 !text-base" />}
+      {content.intro && (
+        <div data-audio-key={`${blockId}:intro`} className={`${AUDIO_PARAGRAPH} mb-4`}>
+          <LessonMarkdown content={content.intro} className="!text-base" />
+        </div>
+      )}
 
       {readOnly && (
         <p className="mb-4 flex items-center gap-2 rounded-lg bg-white p-3 text-sm text-gray-700 border">
@@ -126,7 +131,7 @@ export function ExerciseBlock({ blockId, title, content, initial, readOnly, read
           const id = `${uid}-${p.id}`
           const value = answers[p.id]
           return (
-            <li key={p.id} className="rounded-lg bg-white p-3 sm:p-4 border">
+            <li key={p.id} data-audio-key={`${blockId}:${p.id}`} className={`${AUDIO_PARAGRAPH} rounded-lg border bg-white p-3 sm:p-4 data-[audio-active=true]:bg-amber-50`}>
               {p.kind === 'text' ? (
                 <>
                   <label htmlFor={id} className="mb-2 block font-medium text-gray-900">

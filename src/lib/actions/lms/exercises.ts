@@ -9,6 +9,7 @@ import { canCommentOnAnswers, canEditAnswers, canReadAnswers, type AnswerViewer 
 import { cleanAnswers, isExerciseComplete, readExerciseContent, MAX_COMMENT_CHARS, type ExerciseAnswers } from '@/lib/lms/exercise'
 import { learnerNames, loadAnswerLearner } from '@/lib/lms/server'
 import { progressPercent } from '@/lib/lms/course-rules'
+import { firstTryCorrect, readQuizContent, readQuizState } from '@/lib/lms/lesson-quiz'
 import { updateContentProgress } from './enrollment'
 
 const idSchema = z.string().min(1).max(64)
@@ -167,9 +168,9 @@ export async function getLearnerCourseWork(courseId: string, learnerUserId: stri
                 id: true,
                 title: true,
                 contentBlocks: {
-                  where: { type: 'EXERCISE' },
+                  where: { type: { in: ['EXERCISE', 'LESSON_QUIZ'] } },
                   orderBy: { sortOrder: 'asc' },
-                  select: { id: true, title: true, content: true },
+                  select: { id: true, title: true, content: true, type: true },
                 },
               },
             },
@@ -183,7 +184,12 @@ export async function getLearnerCourseWork(courseId: string, learnerUserId: stri
       where: { courseId_userId: { courseId, userId: learnerUserId } },
       include: { lessonProgress: { select: { lessonId: true, status: true, completedAt: true } } },
     })
-    const blockIds = course.modules.flatMap((m) => m.lessons.flatMap((l) => l.contentBlocks.map((b) => b.id)))
+    const blockIds = course.modules.flatMap((m) => m.lessons.flatMap((l) => l.contentBlocks.filter((b) => b.type === 'EXERCISE').map((b) => b.id)))
+    const quizIds = course.modules.flatMap((m) => m.lessons.flatMap((l) => l.contentBlocks.filter((b) => b.type === 'LESSON_QUIZ').map((b) => b.id)))
+    const quizRows = quizIds.length
+      ? await prisma.lMSQuizProgress.findMany({ where: { userId: learnerUserId, contentBlockId: { in: quizIds } } })
+      : []
+    const quizByBlock = new Map(quizRows.map((q) => [q.contentBlockId, q]))
     const answers = await prisma.lMSExerciseAnswer.findMany({
       where: { userId: learnerUserId, contentBlockId: { in: blockIds } },
       include: { comments: { orderBy: { createdAt: 'asc' } } },
@@ -220,7 +226,24 @@ export async function getLearnerCourseWork(courseId: string, learnerUserId: stri
             title: l.title,
             status: progress.get(l.id)?.status ?? 'NOT_STARTED',
             completedAt: progress.get(l.id)?.completedAt?.toISOString() ?? null,
-            exercises: l.contentBlocks.map((b) => {
+            quizzes: l.contentBlocks
+              .filter((b) => b.type === 'LESSON_QUIZ')
+              .map((b) => {
+                const content = readQuizContent(b.content)
+                const row = quizByBlock.get(b.id)
+                const state = row ? readQuizState(content, row.state) : null
+                return {
+                  id: b.id,
+                  questionCount: content.questions.length,
+                  started: !!row,
+                  finishedAt: row?.finishedAt?.toISOString() ?? null,
+                  firstTryCorrect: state ? firstTryCorrect(content, state) : 0,
+                  rounds: row?.rounds ?? 0,
+                  // Questions not right on the very first try: what to talk about.
+                  missed: state ? content.questions.filter((q) => state.questions[q.id]?.firstTry === false).map((q) => q.text) : [],
+                }
+              }),
+            exercises: l.contentBlocks.filter((b) => b.type === 'EXERCISE').map((b) => {
               const a = byBlock.get(b.id)
               return {
                 id: b.id,

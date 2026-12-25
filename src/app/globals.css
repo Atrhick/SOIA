@@ -399,3 +399,14 @@ html {
 table {
   position: relative;
 }
+
+/* Read-aloud follow-along (src/components/learning/voice/highlight.ts): the sentence being read, and the
+   word where the browser reports it. Paragraph highlight comes from AUDIO_PARAGRAPH in lesson-text.tsx. */
+::highlight(lesson-sentence) {
+  background-color: rgb(253 230 138 / 0.55);
+}
+::highlight(lesson-word) {
+  background-color: rgb(251 191 36 / 0.6);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}

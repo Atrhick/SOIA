@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, CheckCircle, Circle, Loader2, MessageSquare, PenLine, Trash2, X } from 'lucide-react'
+import { ArrowLeft, CheckCircle, Circle, Loader2, MessageSquare, PenLine, Sparkles, Trash2, X } from 'lucide-react'
 import { addExerciseComment, deleteExerciseComment, type getLearnerCourseWork } from '@/lib/actions/lms/exercises'
 import { isPromptAnswered, MAX_COMMENT_CHARS } from '@/lib/lms/exercise'
 import { InlineText } from './lesson-markdown'
@@ -81,6 +81,32 @@ export function LearnerWorkView({ work, backHref, backLabel }: { work: LearnerWo
                   )}
                   <span className="min-w-0">{l.title}</span>
                 </p>
+                {l.quizzes.map((q) => (
+                  <div key={q.id} className="mt-3 rounded-lg border border-sky-100 bg-sky-50/50 p-3 text-sm sm:ml-7">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-gray-900">
+                      <Sparkles className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" /> Quiz
+                      <span className="font-normal text-gray-700">
+                        {q.finishedAt
+                          ? `Finished · ${q.firstTryCorrect} of ${q.questionCount} right first time${q.rounds > 1 ? ` · ${q.rounds} goes` : ''}`
+                          : q.started
+                            ? 'Started, not finished'
+                            : 'Not started'}
+                      </span>
+                    </p>
+                    {q.missed.length > 0 && (
+                      <div className="mt-1 text-gray-700">
+                        <p>Not right first time:</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                          {q.missed.map((t, i) => (
+                            <li key={i}>
+                              <InlineText text={t} />
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                ))}
                 {l.exercises.length > 0 && (
                   <div className="mt-3 space-y-4 sm:pl-7">
                     {l.exercises.map((x) => (

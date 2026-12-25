@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { enrollInCourse } from '@/lib/actions/lms/enrollment'
 import { formatMinutes } from '@/lib/lms/course-rules'
+import { DimensionTag, dimensionStyle, orderDimensions } from '@/components/learning/course/dimension-tag'
 
 interface Lesson {
   id: string
@@ -39,6 +40,7 @@ interface Module {
   id: string
   title: string
   description: string | null
+  dimensions?: string[]
   sortOrder: number
   opensAt: string | null
   isOpen: boolean
@@ -59,6 +61,7 @@ interface Course {
   isPreview: boolean
   prerequisites: { id: string; title: string; completed: boolean }[]
   nextLessonId: string | null
+  hasProof?: boolean
   modules: Module[]
   enrollment: {
     id: string
@@ -98,6 +101,11 @@ export function CourseViewClient({ course, basePath = '/coach/learning' }: Cours
   const prereqsMissing = course.prerequisites.filter((p) => !p.completed)
   const completed = enrollment?.status === 'COMPLETED'
   const lessonHref = (id: string) => `${basePath}/${course.id}/${id}`
+  // Progress by dimension: lessons done in the weeks tagged with each one.
+  const dimensionProgress = orderDimensions(course.modules.flatMap((m) => m.dimensions ?? [])).map((d) => {
+    const lessons = course.modules.filter((m) => m.dimensions?.includes(d)).flatMap((m) => m.lessons)
+    return { name: d, total: lessons.length, done: lessons.filter((l) => l.progress.status === 'COMPLETED').length }
+  })
 
   const toggle = (id: string) =>
     setOpenModules((prev) => {
@@ -303,6 +311,54 @@ export function CourseViewClient({ course, basePath = '/coach/learning' }: Cours
         </div>
       )}
 
+      {(dimensionProgress.length > 0 || (course.hasProof && enrollment)) && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {dimensionProgress.length > 0 && (
+            <section className={`rounded-xl border bg-white p-5 sm:p-6 ${course.hasProof && enrollment ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+              <h2 className="mb-4 text-lg font-semibold text-gray-900">{enrollment ? 'Your progress by dimension' : 'The four dimensions'}</h2>
+              <ul className="space-y-3">
+                {dimensionProgress.map((d) => {
+                  const pct = d.total ? Math.round((d.done / d.total) * 100) : 0
+                  return (
+                    <li key={d.name}>
+                      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                        <DimensionTag name={d.name} />
+                        <span className="text-sm text-gray-700">
+                          {enrollment ? `${d.done} of ${d.total} lessons` : `${d.total} lessons`}
+                        </span>
+                      </div>
+                      {enrollment && (
+                        <div
+                          className="h-2 w-full rounded-full bg-gray-100"
+                          role="progressbar"
+                          aria-label={`${d.name}: ${d.done} of ${d.total} lessons done`}
+                          aria-valuenow={pct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                        >
+                          <div className={`h-2 rounded-full ${dimensionStyle(d.name).bar}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+          {course.hasProof && enrollment && (
+            <section className={`rounded-xl border bg-white p-5 sm:p-6 ${dimensionProgress.length ? '' : 'lg:col-span-3'}`}>
+              <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold text-gray-900">
+                <Award className="h-5 w-5 text-blue-700" aria-hidden="true" /> Proof I&rsquo;m becoming
+              </h2>
+              <p className="mb-3 text-sm text-gray-700">Everything you&rsquo;ve done that shows who you&rsquo;re becoming, from every week, in one place.</p>
+              <Link href={`${basePath}/${course.id}/proof`} className="inline-flex min-h-[44px] items-center font-medium text-blue-800 underline">
+                See my proof
+              </Link>
+            </section>
+          )}
+        </div>
+      )}
+
       {/* Curriculum */}
       <section className="rounded-xl border bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4">
@@ -332,6 +388,13 @@ export function CourseViewClient({ course, basePath = '/coach/learning' }: Cours
                     <ChevronDown className={`mt-1 h-5 w-5 shrink-0 text-gray-600 transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold text-gray-900">{m.title || `Week ${mi + 1}`}</span>
+                      {(m.dimensions?.length ?? 0) > 0 && (
+                        <span className="mt-1 flex flex-wrap gap-1.5">
+                          {m.dimensions!.map((d) => (
+                            <DimensionTag key={d} name={d} />
+                          ))}
+                        </span>
+                      )}
                       {m.description && <span className="mt-1 block text-sm text-gray-700">{m.description}</span>}
                       <span className="mt-1 block text-sm text-gray-600">
                         {m.lessons.length} lessons{minutes ? ` · ${formatMinutes(minutes)}` : ''}
