@@ -2,7 +2,7 @@ import Link from 'next/link'
 import prisma from '@/lib/prisma'
 import { CalendarPlus, ClipboardCheck, ArrowLeft, ListChecks } from 'lucide-react'
 import { requireGroupPageAccess, formatMeeting } from '../group-access'
-import { WEEKDAYS } from '../group-form'
+import { WEEKDAYS } from '@/lib/groups/weekdays'
 import { GroupDetailClient } from './group-detail-client'
 
 export default async function GroupDetailPage({ params }: { params: { id: string } }) {

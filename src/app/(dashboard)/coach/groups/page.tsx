@@ -4,7 +4,8 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Users, ChevronRight } from 'lucide-react'
-import { GroupForm, WEEKDAYS } from './group-form'
+import { GroupForm } from './group-form'
+import { WEEKDAYS } from '@/lib/groups/weekdays'
 
 export default async function CoachGroupsPage() {
   const session = await auth()

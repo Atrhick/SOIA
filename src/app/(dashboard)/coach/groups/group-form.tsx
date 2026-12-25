@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createGroup, updateGroup } from '@/lib/actions/ambassador-groups'
 import { TIME_ZONE_GROUPS } from '@/lib/get-involved/time-zones'
 
-export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+import { WEEKDAYS } from '@/lib/groups/weekdays'
 
 export interface GroupFormValues {
   name: string
