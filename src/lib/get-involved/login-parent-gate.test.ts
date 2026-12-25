@@ -15,23 +15,28 @@ const { db, gate, created } = vi.hoisted(() => {
       })),
       update: vi.fn(async () => ({})),
     },
-    user: { findFirst: vi.fn(async () => null), create: vi.fn(async (a: { data: Record<string, unknown> }) => { created.push(a.data); return { id: 'u-new' } }) },
+    user: {
+      findFirst: vi.fn(async () => null),
+      create: vi.fn(async (a: { data: Record<string, unknown> }) => { created.push(a.data); return { id: 'u-new' } }),
+      findUnique: vi.fn(async () => ({ invitePageOffAt: created[0]?.invitePageOffAt ?? null })),
+    },
     ambassador: { create: vi.fn(async () => ({})) },
     $transaction: async (fn: (tx: unknown) => unknown) => fn(db),
   }
   return { db, gate, created }
 })
 vi.mock('@/lib/prisma', () => ({ prisma: db, default: db }))
-vi.mock('@/lib/email', () => ({ sendEmail: vi.fn() }))
+const mails = vi.hoisted(() => [] as { to: string; html: string }[])
+vi.mock('@/lib/email', () => ({ sendEmail: vi.fn(async (m: { to: string; html: string }) => { mails.push(m); return { sent: true } }) }))
 vi.mock('@/lib/welcome-invite', () => ({ sendWelcomeInvite: vi.fn() }))
 vi.mock('./emails/team', () => ({ sendInviterJoined: vi.fn() }))
 vi.mock('./server', () => ({ emailEquals: (e: string) => e, notifyAdmins: vi.fn(), transitionStatus: vi.fn(async () => true) }))
 vi.mock('./roles', () => ({ prospectRoleConfig: async () => ({ role: 'YOUTH_AMBASSADOR', label: 'Youth ambassador', billing: 'FREE', priceCents: 0 }) }))
 vi.mock('./role-approval', () => ({ NEEDS_PARENT_ERROR: 'waiting for parent', roleApprovalGate: vi.fn(async () => gate.value) }))
 
-import { createJourneyLogin } from './login'
+import { completeJourney, createJourneyLogin } from './login'
 
-beforeEach(() => { created.length = 0 })
+beforeEach(() => { created.length = 0; mails.length = 0 })
 
 describe('no login before the parent approves', () => {
   it('refused while waiting, checked on the server', async () => {
@@ -53,5 +58,22 @@ describe('no login before the parent approves', () => {
     gate.value = { needed: false }
     await createJourneyLogin('p1')
     expect(created[0].invitePageOffAt).toBeNull()
+  })
+})
+
+describe('"login ready" email: the first step matches the invite page (teen and parent copy)', () => {
+  it('page off: both copies say sign in and look around, never One-A-Day', async () => {
+    gate.value = { needed: true, allowed: true, publicInvitePage: false }
+    expect(await completeJourney('p1')).toMatchObject({ ok: true })
+    expect(mails.map((m) => m.to)).toEqual(['robin@example.com', 'pat@example.com'])
+    for (const m of mails) {
+      expect(m.html).toContain('sign in and have a look around')
+      expect(m.html).not.toMatch(/One-A-Day|Get Involved link/)
+    }
+  })
+  it('page on: the One-A-Day line', async () => {
+    gate.value = { needed: true, allowed: true, publicInvitePage: true }
+    await completeJourney('p1')
+    expect(mails[0].html).toContain('One-A-Day')
   })
 })

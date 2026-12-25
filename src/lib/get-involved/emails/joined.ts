@@ -1,5 +1,19 @@
 /** E11 "Your login is ready" and the inviter's "joined your team" note. See ./index.ts for the rules. */
 import { Mail, P, SMALL, esc, layout } from '../emails'
+import { canInvite } from '../core'
+
+export const FIRST_STEP_INVITE = "Your first step: share your own Get Involved link with one person today. That's One-A-Day."
+export const FIRST_STEP_LOOK_AROUND = 'Your first step: sign in and have a look around.'
+
+/**
+ * The first-step line in E11. Only people who really have an invite link are told to share it: coaches
+ * and ambassadors (canInvite) whose public invite page is on. Associates (service provider, business
+ * affiliate, volunteer) have no link, and a 17-and-under whose parent didn't allow the public page has
+ * User.invitePageOffAt set (Release B).
+ */
+export function firstStepLine(p: { userRole: string | null | undefined; invitePageOff: boolean }): string {
+  return canInvite(p.userRole) && !p.invitePageOff ? FIRST_STEP_INVITE : FIRST_STEP_LOOK_AROUND
+}
 
 export function accountReadyEmail(p: {
   firstName: string
@@ -9,6 +23,8 @@ export function accountReadyEmail(p: {
   /** e.g. "Coach program, $99.00 (one time) · Nov 14, 2026"; null for free roles. */
   receipt: string | null
   prospectId?: string | null
+  /** firstStepLine(...): the invite line only when they can share a link. */
+  firstStep: string
 }): Mail {
   return {
     subject: `Welcome to the NowTransformed team, ${p.firstName}`,
@@ -18,7 +34,7 @@ export function accountReadyEmail(p: {
          <div style="color:#111827;font-size:14px">Sign in with <strong>${esc(p.email)}</strong></div>
          ${p.receipt ? `<div style="${SMALL};margin:6px 0 0">Receipt: ${esc(p.receipt)}</div>` : ''}
        </div>
-       <p style="${P}">Your first step: share your own Get Involved link with one person today. That's One-A-Day.</p>`,
+       <p style="${P}">${esc(p.firstStep)}</p>`,
       { label: 'Sign in', url: p.signInUrl },
       '',
       { prospectId: p.prospectId },

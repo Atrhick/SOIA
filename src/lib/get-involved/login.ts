@@ -11,7 +11,7 @@ import { sendEmail } from '@/lib/email'
 import { sendWelcomeInvite } from '@/lib/welcome-invite'
 import { billingLabel, canCreateLogin, formatDollars, isPaidRole, roleHasLogin, userRoleFor } from './core'
 import { appUrl } from './emails'
-import { accountReadyEmail } from './emails/joined'
+import { accountReadyEmail, firstStepLine } from './emails/joined'
 import { sendInviterJoined } from './emails/team'
 import { emailEquals, notifyAdmins, transitionStatus } from './server'
 import { prospectRoleConfig } from './roles'
@@ -168,7 +168,9 @@ export async function completeJourney(prospectId: string, opts: { passwordHash?:
     if (r.needsPasswordSetup) {
       await sendWelcomeInvite(r.userId, p.firstName, label)
     } else {
-      const m = accountReadyEmail({ firstName: p.firstName, roleLabel: label, email: p.email, signInUrl: appUrl(r.userRole === 'AMBASSADOR' ? '/ambassador-login' : '/login'), receipt })
+      const login = await prisma.user.findUnique({ where: { id: r.userId }, select: { invitePageOffAt: true } })
+      const firstStep = firstStepLine({ userRole: r.userRole, invitePageOff: !!login?.invitePageOffAt })
+      const m = accountReadyEmail({ firstName: p.firstName, roleLabel: label, email: p.email, signInUrl: appUrl(r.userRole === 'AMBASSADOR' ? '/ambassador-login' : '/login'), receipt, firstStep })
       await sendEmail({ to: p.email, ...m })
       if (p.ageRange === 'UNDER_18' && p.parentEmail) await sendEmail({ to: p.parentEmail, ...m })
     }
