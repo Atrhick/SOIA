@@ -13,8 +13,7 @@ import { callsPathFor, notifyAdmins, userDisplayName } from './server'
 import { extendJourneyLink, journeyFactsFor } from './journey'
 import {
   ApprovalState, answerOutcome, approvalAllowsLogin, approvalBlockers, approvalState, firstWord, hashApprovalToken,
-  looksLikeApprovalToken, needsRoleApproval, newLinkNonce, reminderDue, roleActivities, rowIsCurrent, sendPlan, tokenFromNonce,
-} from './role-approval-core'
+  looksLikeApprovalToken, needsRoleApproval, newLinkNonce, reminderDue, roleActivities, rowIsCurrent, sendPlan, tokenFromNonce, coachWaitLine, showCoachWaitLine } from './role-approval-core'
 import { hostRoleDeclinedEmail, roleApprovalRequestEmail, teenRoleApprovedEmail, teenRoleDeclinedEmail } from './emails/role-approval'
 
 /** Statuses where nothing more happens on the journey: no link is sent and no answer is taken. */
@@ -191,7 +190,7 @@ export type ApprovalContact = { name: string; email: string } | null
 export type ApprovalPage =
   | { kind: 'INVALID'; host?: ApprovalContact }
   | { kind: 'EXPIRED' | 'DECLINED'; childFirst: string; host: ApprovalContact }
-  | { kind: 'APPROVED'; childFirst: string; signature: string | null; host: ApprovalContact }
+  | { kind: 'APPROVED'; childFirst: string; signature: string | null; host: ApprovalContact; coachWait: string | null }
   | {
       kind: 'OPEN'
       childFirst: string
@@ -205,6 +204,8 @@ export type ApprovalPage =
       free: boolean
       terms: { version: number; body: string }
       host: { name: string; email: string } | null
+      /** Coach path line for the thank-you screen (null when it doesn't apply). */
+      coachWait: string | null
     }
 
 const rowByToken = (token: string) => prisma.prospectRoleApproval.findUnique({ where: { tokenHash: hashApprovalToken(token) }, select: { ...rowSelect, prospectId: true } })
@@ -230,7 +231,8 @@ export async function loadApprovalPage(token: string, now = new Date()): Promise
   const outcome = answerOutcome(row, p, now)
   const host = await hostFor(p)
   const contact: ApprovalContact = host ? { name: host.full, email: host.email } : null
-  if (outcome === 'ALREADY_APPROVED') return { kind: 'APPROVED', childFirst: p.firstName, signature: row.signature, host: contact }
+  const coachWait = showCoachWaitLine({ role: row.role, userId: p.userId, parentEmail: p.parentEmail }) ? coachWaitLine(p.firstName) : null
+  if (outcome === 'ALREADY_APPROVED') return { kind: 'APPROVED', childFirst: p.firstName, signature: row.signature, host: contact, coachWait }
   if (outcome === 'ALREADY_DECLINED') return { kind: 'DECLINED', childFirst: p.firstName, host: contact }
   if (outcome === 'EXPIRED') return { kind: 'EXPIRED', childFirst: p.firstName, host: contact }
   if (outcome !== 'OK' || CLOSED.has(p.status)) return { kind: 'INVALID', host: contact }
@@ -253,6 +255,7 @@ export async function loadApprovalPage(token: string, now = new Date()): Promise
     free: !isPaidRole(snap),
     terms: { version: terms.version, body: terms.body },
     host: contact,
+    coachWait,
   }
 }
 

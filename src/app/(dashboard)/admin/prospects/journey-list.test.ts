@@ -17,6 +17,10 @@ describe('listStageFor', () => {
     expect(listStageFor({ ...base, status: 'ORIENTATION_COMPLETED' })).toBe('TERMS_PAYMENT')
     expect(listStageFor({ ...base, status: 'PAYMENT_PENDING' })).toBe('TERMS_PAYMENT')
     expect(listStageFor({ ...base, status: 'PAYMENT_COMPLETED' })).toBe('TERMS_PAYMENT')
+    // coach path: waiting on us for a Ready coach (free or paid) is its own stage, so badge, filter and counts agree
+    expect(listStageFor({ ...base, status: 'ORIENTATION_COMPLETED', needsCoach: true })).toBe('NEEDS_COACH')
+    expect(listStageFor({ ...base, status: 'PAYMENT_COMPLETED', needsCoach: true })).toBe('NEEDS_COACH')
+    expect(listStageFor({ ...base, status: 'PAYMENT_COMPLETED', userId: 'u1', needsCoach: false })).toBe('JOINED')
     expect(listStageFor({ ...base, status: 'ACCOUNT_CREATED' })).toBe('JOINED')
     expect(listStageFor({ ...base, status: 'PAYMENT_COMPLETED', userId: 'u1' })).toBe('JOINED')
     expect(listStageFor({ ...base, status: 'DONATION_HANDOFF' })).toBe('DONATION')

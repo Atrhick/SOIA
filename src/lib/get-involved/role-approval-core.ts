@@ -211,3 +211,17 @@ export function approvalStatusLine(s: {
 
 /** "Hi Sam" when we know the parent's first name. */
 export const firstWord = (name: string | null | undefined) => String(name ?? '').trim().split(/\s+/)[0] || ''
+
+/**
+ * Coach path: the line on the parent's "Thank you. You said yes." screen about waiting for a coach.
+ * Only for the Youth ambassador role (Volunteers have no coach), only while the child has no login (after
+ * that it is out of date), and only with a parent email on file: the "login ready" email copies the parent
+ * on every route (straight away, placed by an admin, after payment), because Join always saves a password,
+ * and completeJourney copies parentEmail for 17 and under.
+ */
+export function showCoachWaitLine(p: { role: string | null; userId: string | null; parentEmail: string | null }): boolean {
+  return p.role === 'YOUTH_AMBASSADOR' && !p.userId && !!p.parentEmail?.trim()
+}
+export function coachWaitLine(childFirst: string): string {
+  return `Every youth ambassador is placed with a coach. If ${childFirst} has to wait for one, we'll email them as soon as their login is ready, and copy you.`
+}

@@ -8,7 +8,7 @@ import { BUSINESS_TZ } from '../../../../lib/get-involved/core'
 
 /** The stages the list groups people into (the mockup's stage filter). */
 export type ListStage =
-  | 'FORM' | 'CALL_BOOKED' | 'CALL_KEPT' | 'ASSESSMENT' | 'ORIENTATION' | 'TERMS_PAYMENT'
+  | 'FORM' | 'CALL_BOOKED' | 'CALL_KEPT' | 'ASSESSMENT' | 'ORIENTATION' | 'TERMS_PAYMENT' | 'NEEDS_COACH'
   | 'JOINED' | 'DONATION' | 'NO_SHOW' | 'NOT_A_FIT'
 
 export const LIST_STAGES: { value: ListStage; label: string; badge: string }[] = [
@@ -18,6 +18,8 @@ export const LIST_STAGES: { value: ListStage; label: string; badge: string }[] =
   { value: 'ASSESSMENT', label: 'Assessment', badge: 'bg-purple-100 text-purple-800' },
   { value: 'ORIENTATION', label: 'Orientation', badge: 'bg-purple-100 text-purple-800' },
   { value: 'TERMS_PAYMENT', label: 'Terms / payment', badge: 'bg-orange-100 text-orange-800' },
+  // Coach path: did their part (terms, and payment if paid), waiting on us for a Ready coach.
+  { value: 'NEEDS_COACH', label: 'Needs a coach', badge: 'bg-amber-100 text-amber-900' },
   { value: 'JOINED', label: 'Joined', badge: 'bg-green-100 text-green-800' },
   { value: 'DONATION', label: 'Sent to donate', badge: 'bg-emerald-100 text-emerald-800' },
   { value: 'NO_SHOW', label: 'No-show / paused', badge: 'bg-red-100 text-red-800' },
@@ -25,7 +27,7 @@ export const LIST_STAGES: { value: ListStage; label: string; badge: string }[] =
 ]
 
 /** Stages shown as count tiles above the list, in order. JOINED counts the last 30 days. */
-export const COUNT_STAGES: ListStage[] = ['FORM', 'CALL_BOOKED', 'CALL_KEPT', 'ASSESSMENT', 'ORIENTATION', 'TERMS_PAYMENT', 'JOINED']
+export const COUNT_STAGES: ListStage[] = ['FORM', 'CALL_BOOKED', 'CALL_KEPT', 'ASSESSMENT', 'ORIENTATION', 'TERMS_PAYMENT', 'NEEDS_COACH', 'JOINED']
 
 export function isListStage(v: unknown): v is ListStage {
   return typeof v === 'string' && LIST_STAGES.some((s) => s.value === v)
@@ -36,7 +38,8 @@ export function stageInfo(stage: ListStage) {
 }
 
 /** Which list stage a journey prospect is in, from the status (and a few fields). */
-export function listStageFor(p: { status: string; userId: string | null; noShowCount: number }): ListStage {
+/** `needsCoach` = waitingForCoach() from get-involved/core (the caller works it out; it needs the role config). */
+export function listStageFor(p: { status: string; userId: string | null; noShowCount: number; needsCoach?: boolean }): ListStage {
   const s = p.status
   if (s === 'NOT_A_FIT' || s === 'REJECTED') return 'NOT_A_FIT'
   if (s === 'PAUSED') return 'NO_SHOW'
@@ -48,6 +51,7 @@ export function listStageFor(p: { status: string; userId: string | null; noShowC
   if (s === 'DISCOVERY_COMPLETED') return 'CALL_KEPT'
   if (s === 'ASSESSMENT_PENDING') return 'ASSESSMENT'
   if (s === 'ASSESSMENT_COMPLETED' || s === 'ORIENTATION_SCHEDULED') return 'ORIENTATION'
+  if (p.needsCoach) return 'NEEDS_COACH'
   if (s === 'ORIENTATION_COMPLETED' || s === 'PAYMENT_PENDING' || s === 'PAYMENT_COMPLETED') return 'TERMS_PAYMENT'
   return 'FORM'
 }
@@ -146,6 +150,10 @@ export function lastActivity(f: ActivityFacts, now: Date): { text: string; at: D
       if (f.status === 'PAYMENT_COMPLETED') return pick(`Paid ${relativeDay(f.paidAt ?? f.updatedAt, now)}`, f.paidAt)
       if (f.roleTermsAcceptedAt) return pick('Terms accepted', f.roleTermsAcceptedAt)
       return pick(`Orientation watched ${relativeDay(f.orientationWatchedAt ?? f.updatedAt, now)}`, f.orientationWatchedAt)
+    case 'NEEDS_COACH': {
+      const since = f.status === 'PAYMENT_COMPLETED' ? (f.paidAt ?? f.roleTermsAcceptedAt) : f.roleTermsAcceptedAt
+      return pick(`Waiting for a coach since ${relativeDay(since ?? f.updatedAt, now)}`, since)
+    }
     case 'JOINED':
       return pick(`Joined ${relativeDay(f.joinedAt ?? f.updatedAt, now)}`, f.joinedAt)
     case 'DONATION':

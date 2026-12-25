@@ -21,6 +21,7 @@ export default async function RoleApprovalPage({ params }: { params: { token: st
     <div className="max-w-lg mx-auto bg-white border border-gray-200 rounded-2xl p-8 text-center" role="status">
       <h1 className="text-2xl font-bold text-gray-900">{msg.title}</h1>
       <p className="mt-3 text-gray-600">{msg.body}</p>
+      {page.kind === 'APPROVED' && page.coachWait && <p className="mt-3 text-gray-600">{page.coachWait}</p>}
       {host && (
         <p className="mt-3 text-gray-600 break-words">
           {page.kind === 'APPROVED' ? 'Changed your mind, or have a question? ' : 'Questions? '}Contact {host.name} at{' '}

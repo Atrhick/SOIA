@@ -58,6 +58,9 @@ export function inviterPersonStage(f: InviterPersonFacts, now: Date): PersonStag
         : f.status === 'PAYMENT_PENDING' ? (f.paymentStatus === 'FAILED' ? 'Payment did not go through' : 'Finishing payment')
         : 'Accept the terms and create a login'
       break
+    case 'NEEDS_COACH': // not passed here today (inviters see Terms / payment); kept so the switch stays complete
+      detail = 'Being matched with a coach'
+      break
     case 'JOINED':
       detail = `Joined ${relativeDay(f.joinedAt ?? f.createdAt, now)}`
       break

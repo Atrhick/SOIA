@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   answerOutcome, approvalAllowsLogin, approvalBlockers, approvalState, hasPlaceholder, hashApprovalToken, looksLikeApprovalToken,
-  approvalStatusLine, needsRoleApproval, newLinkNonce, reminderDue, roleActivities, rowIsCurrent, sendPlan, tokenFromNonce,
-} from './role-approval-core'
+  approvalStatusLine, needsRoleApproval, newLinkNonce, reminderDue, roleActivities, rowIsCurrent, sendPlan, tokenFromNonce, coachWaitLine, showCoachWaitLine } from './role-approval-core'
 
 const DAY = 86400_000
 const chosen = new Date('2026-12-20T10:00:00Z')
@@ -156,5 +155,17 @@ describe('link token', () => {
     expect(hashApprovalToken(t)).not.toBe(t)
     expect(tokenFromNonce(newLinkNonce())).not.toBe(t)
     expect(looksLikeApprovalToken('abc')).toBe(false)
+  })
+})
+
+describe('coach path: the wait line on the parent thank-you screen', () => {
+  it('only for Youth ambassador, only before the login exists, only with a parent email', () => {
+    expect(showCoachWaitLine({ role: 'YOUTH_AMBASSADOR', userId: null, parentEmail: 'pat@example.com' })).toBe(true)
+    expect(showCoachWaitLine({ role: 'VOLUNTEER', userId: null, parentEmail: 'pat@example.com' })).toBe(false)
+    expect(showCoachWaitLine({ role: 'YOUTH_AMBASSADOR', userId: 'u1', parentEmail: 'pat@example.com' })).toBe(false)
+    expect(showCoachWaitLine({ role: 'YOUTH_AMBASSADOR', userId: null, parentEmail: ' ' })).toBe(false)
+  })
+  it('the agreed words', () => {
+    expect(coachWaitLine('Robin')).toBe("Every youth ambassador is placed with a coach. If Robin has to wait for one, we'll email them as soon as their login is ready, and copy you.")
   })
 })

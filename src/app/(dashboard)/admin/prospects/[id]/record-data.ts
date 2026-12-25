@@ -134,7 +134,7 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
     : []
   const minor = p.ageRange === 'UNDER_18'
   const paid = cfg ? isPaidRole(cfg) : false
-  const listStage = listStageFor(p)
+  const listStage = listStageFor({ ...p, needsCoach })
 
   // ----- progress steps (Book a call is folded into Discovery call, as in the mockup) -----
   let current: JourneyStage = pos.stage === 'BOOK_CALL' ? 'DISCOVERY_CALL' : pos.stage

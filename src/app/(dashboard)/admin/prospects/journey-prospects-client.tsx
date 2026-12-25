@@ -61,7 +61,7 @@ export function JourneyProspectsClient({ rows, capped, joined30, roleOptions, in
       </div>
 
       <section aria-label="People in each stage" className="bg-white border border-gray-200 rounded-2xl p-3">
-        <ul className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        <ul className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
           {COUNT_STAGES.map((s) => {
             const on = f.stage === s
             const n = s === 'JOINED' ? joined30 : counts[s]
