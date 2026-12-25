@@ -102,6 +102,22 @@ export interface SpeechOptions {
 
 /** Said in interactive mode where the player waits for the learner. */
 export const WAIT_CUE = 'Take a moment to answer. Tap Continue when you are ready.'
+/** After the first wait in a lesson, only this short cue is said. */
+export const WAIT_CUE_SHORT = 'Your turn.'
+
+/** Where "Continue" goes from a waiting stop: the next unit, or null when that was the last one (the lesson ends). */
+export const unitAfterContinue = (unit: number, count: number): number | null => (unit + 1 < count ? unit + 1 : null)
+
+/** Say the full wait cue the first time in a lesson, then only "Your turn." */
+function shortenRepeatCues(units: SpeechUnit[]) {
+  let seen = false
+  for (const u of units) {
+    if (!u.pause || u.pause !== 'exercise' || !u.text.endsWith(WAIT_CUE)) continue
+    if (seen) u.text = `${u.text.slice(0, -WAIT_CUE.length)}${WAIT_CUE_SHORT}`
+    seen = true
+  }
+  return units
+}
 
 const castLookup = (cast?: string[]) => {
   const m = new Map<string, string>()
@@ -189,9 +205,6 @@ const snippet = (md: string) =>
     .map((u) => u.text)
     .join(' ')
 
-/** "a, b or c" */
-const orList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`)
-
 /** Interactive mode: an EXERCISE block read question by question, waiting after each. */
 function exerciseSpeechUnits(id: string, title: string | null | undefined, content: unknown): SpeechUnit[] {
   const c = (content && typeof content === 'object' ? content : {}) as { intro?: unknown; prompts?: unknown }
@@ -205,7 +218,8 @@ function exerciseSpeechUnits(id: string, title: string | null | undefined, conte
     let text = asSentence(snippet(p.label) || speakableLine(p.label))
     const options = Array.isArray(p.options) ? p.options.filter((o): o is string => typeof o === 'string').map(speakableLine).filter(Boolean) : []
     if ((p.kind === 'single' || p.kind === 'multi') && options.length) {
-      text = `${text} ${p.kind === 'single' ? 'Choose one' : 'Choose all that apply'}: ${asSentence(orList(options))}`
+      // Each choice is its own sentence, so the voice pauses between them.
+      text = `${text} ${p.kind === 'single' ? 'Choose one.' : 'Choose all that apply.'} ${options.map(asSentence).join(' ')}`
     }
     if (!text.trim()) return
     units.push({ key: `${id}:${typeof p.id === 'string' ? p.id : `p${i + 1}`}`, kind: 'text', text: `${text} ${WAIT_CUE}`, pause: 'exercise' })
@@ -259,7 +273,7 @@ export function buildSpeechUnits(blocks: AudioTextBlock[], title?: string, opts:
       units.push(...markdownSpeechUnits(c.content, prefix, opts))
     }
   })
-  return units
+  return opts.interactive ? shortenRepeatCues(units) : units
 }
 
 /** All TEXT blocks in sortOrder, as one speakable string (paragraphs separated by blank lines). */

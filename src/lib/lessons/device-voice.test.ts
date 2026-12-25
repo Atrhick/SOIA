@@ -14,7 +14,7 @@ import {
   type CastMember,
   type VoiceLike,
 } from './device-voices'
-import { buildSpeechUnits, WAIT_CUE } from './speech-units'
+import { buildSpeechUnits, unitAfterContinue, WAIT_CUE, WAIT_CUE_SHORT } from './speech-units'
 
 const v = (name: string, lang = 'en-US', localService = true, def = false): VoiceLike => ({ voiceURI: name, name, lang, localService, default: def })
 
@@ -199,8 +199,19 @@ describe('buildSpeechUnits for the device player', () => {
     expect(p1.pause).toBe('exercise')
     expect(p1.text).toBe(`What happened? ${WAIT_CUE}`)
     const p2 = units.find((u) => u.key === 'b2:p2')!
-    expect(p2.text).toContain('Choose one: Good or Bad.')
+    expect(p2.text).toContain('Choose one. Good. Bad.')
+    expect(p2.text.endsWith(` ${WAIT_CUE_SHORT}`)).toBe(true) // the full cue only the first time
+    expect(units.filter((u) => u.text.includes(WAIT_CUE)).length).toBe(1)
     expect(units.find((u) => u.key === 'b2:title')?.label).toBe('Exercise: Your turn')
+  })
+
+  it('Continue on the last stop ends the lesson instead of repeating it', () => {
+    const units = buildSpeechUnits(blocks, 'Lesson', { interactive: true })
+    const last = units.length - 1
+    expect(units[last].pause).toBe('quiz')
+    expect(unitAfterContinue(last, units.length)).toBeNull()
+    expect(unitAfterContinue(last - 1, units.length)).toBe(last)
+    expect(unitAfterContinue(0, 1)).toBeNull()
   })
 
   it('announces the quiz and waits', () => {

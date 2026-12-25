@@ -402,6 +402,7 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
                 <button
                   onClick={handleMarkLessonComplete}
                   disabled={isUpdating || quizPending}
+                  data-lesson-next
                   className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-6 py-3 font-semibold text-white hover:bg-green-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 disabled:opacity-60"
                 >
                   {isUpdating ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle className="h-5 w-5" />}

@@ -95,3 +95,14 @@ export function isExerciseComplete(content: ExerciseContent, answers: ExerciseAn
 export function answeredCount(content: ExerciseContent, answers: ExerciseAnswers): number {
   return content.prompts.filter((p) => isPromptAnswered(p, answers)).length
 }
+
+/** A "None yet" / "None of these" style option, which can't be ticked with others. Only the last option counts. */
+export const isNoneOption = (option: string, options: readonly string[]) =>
+  options.length > 1 && options[options.length - 1] === option && /^none\b/i.test(option.trim())
+
+/** Tick or untick one option of a "Choose all that apply" prompt. Ticking the "None..." option clears the others; ticking another clears it. */
+export function toggleMultiChoice(current: readonly string[], option: string, checked: boolean, options: readonly string[]): string[] {
+  if (!checked) return current.filter((x) => x !== option)
+  if (isNoneOption(option, options)) return [option]
+  return [...current.filter((x) => x !== option && !isNoneOption(x, options)), option]
+}

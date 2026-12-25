@@ -5,7 +5,7 @@ import { DimensionTag } from './dimension-tag'
 
 const longDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
 
-/** "Proof I'm becoming": all the learner's proof entries from every week, newest first. */
+/** "Proof I'm becoming": all the learner's proof entries from every week, in course order (week 1 first). */
 export function ProofLog({ course, done, todo, basePath }: { course: { id: string; title: string }; done: ProofEntry[]; todo: ProofEntry[]; basePath: string }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">

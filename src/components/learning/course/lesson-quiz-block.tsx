@@ -338,7 +338,7 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
             </ol>
           </div>
 
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-col items-start gap-1 sm:flex-row sm:justify-between sm:gap-2">
             <p ref={questionRef} tabIndex={-1} id={`${uid}-q`} className="text-base font-semibold text-gray-900 focus:outline-none sm:text-lg">
               <InlineText text={shown.text} />
             </p>
@@ -347,7 +347,7 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
                 type="button"
                 onClick={listen}
                 aria-label={speaking ? 'Stop reading' : feedback ? 'Read the feedback aloud' : 'Read the question aloud'}
-                className="flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-primary-800 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="-ml-2 flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-primary-800 sm:ml-0 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
               >
                 {speaking ? <Stop className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
                 {speaking ? 'Stop' : 'Listen'}

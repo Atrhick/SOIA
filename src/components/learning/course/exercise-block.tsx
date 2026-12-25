@@ -4,7 +4,7 @@ import { headingSlug } from '@/lib/lms/lesson-quiz'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { CheckCircle, Loader2, MessageSquare, PenLine, AlertCircle, Lock } from 'lucide-react'
 import { saveExerciseAnswer } from '@/lib/actions/lms/exercises'
-import { answeredCount, isExerciseComplete, type ExerciseAnswers, type ExerciseContent } from '@/lib/lms/exercise'
+import { answeredCount, isExerciseComplete, type ExerciseAnswers, type ExerciseContent, toggleMultiChoice } from '@/lib/lms/exercise'
 import { InlineText, LessonMarkdown } from './lesson-markdown'
 import { AUDIO_PARAGRAPH } from '@/components/learning/lesson-text'
 
@@ -181,7 +181,7 @@ export function ExerciseBlock({ blockId, title, content, initial, readOnly, read
                               if (p.kind === 'single') update(p.id, o)
                               else {
                                 const cur = Array.isArray(value) ? value : []
-                                update(p.id, e.target.checked ? [...cur, o] : cur.filter((x) => x !== o))
+                                update(p.id, toggleMultiChoice(cur, o, e.target.checked, p.options ?? []))
                               }
                             }}
                             className="h-5 w-5 shrink-0 accent-indigo-600"

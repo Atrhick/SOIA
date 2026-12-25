@@ -129,7 +129,7 @@ function Block({ b, audioKey }: { b: MdBlock; audioKey: string }) {
       // card's edges so a drawing's words stay readable. Alt text and captions are not read aloud.
       const drawing = /-[a-z]\.(webp|png|jpe?g|svg)$/i.test(b.src)
       return (
-        <figure className="-mx-4 my-5 sm:mx-0">
+        <figure className="group -mx-4 my-5 first:-mt-4 sm:mx-0 sm:first:mt-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={b.src}
@@ -137,7 +137,7 @@ function Block({ b, audioKey }: { b: MdBlock; audioKey: string }) {
             loading="lazy"
             decoding="async"
             {...(drawing ? {} : { width: 1600, height: 900 })}
-            className="block h-auto w-full bg-gray-50 sm:rounded-md"
+            className="block h-auto w-full bg-gray-50 group-first:rounded-t-[7px] sm:rounded-md"
           />
           {(b.caption || drawing) && (
             <figcaption className="mt-1.5 px-4 text-sm leading-snug text-gray-600 sm:px-0">

@@ -31,7 +31,7 @@ import {
   Info,
 } from 'lucide-react'
 import { saveListenPosition } from '@/lib/actions/lms/lesson-audio'
-import { buildSpeechUnits, type AudioTextBlock, type SpeechUnit } from '@/lib/lessons/speech-units'
+import { buildSpeechUnits, type AudioTextBlock, type SpeechUnit, unitAfterContinue } from '@/lib/lessons/speech-units'
 import { aboutMinutes, estimateSeconds, splitSentences } from '@/lib/lessons/sentences'
 import {
   assignCastVoices,
@@ -331,6 +331,18 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], sa
   )
   speakAtRef.current = speakAt
 
+  // The end of the lesson: counted as listened to, the place cleared.
+  const finish = useCallback(
+    (unit: number) => {
+      stopSpeech()
+      setStatusBoth('ended')
+      checkCompleted(unit, true)
+      save(unit, completed.current)
+      writePlace(listenerId, lessonId, null)
+    },
+    [stopSpeech, checkCompleted, save, listenerId, lessonId]
+  )
+
   const advance = useCallback(() => {
     const p = posRef.current
     const it = items[p.unit]
@@ -348,17 +360,13 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], sa
     }
     const next = p.unit + 1
     if (next >= items.length) {
-      stopSpeech()
-      setStatusBoth('ended')
-      checkCompleted(p.unit, true)
-      save(p.unit, completed.current)
-      writePlace(listenerId, lessonId, null)
+      finish(p.unit)
       return
     }
     checkCompleted(next)
     if (Math.abs(items[next].at - lastSaved.current) >= 10) save(next)
     speakAtRef.current({ unit: next, sentence: 0 })
-  }, [items, stopSpeech, save, checkCompleted, listenerId, lessonId])
+  }, [items, stopSpeech, save, checkCompleted, finish])
   advanceRef.current = advance
 
   // ---- One speaker at a time -------------------------------------------------------------------
@@ -386,7 +394,22 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], sa
       let p = from ?? posRef.current
       if (!from && statusRef.current === 'ended') p = { unit: 0, sentence: 0 }
       if (!from && statusRef.current === 'waiting') {
-        p = { unit: Math.min(items.length - 1, posRef.current.unit + 1), sentence: 0 }
+        const next = unitAfterContinue(posRef.current.unit, items.length)
+        if (next === null) {
+          // "Continue" after the last stop (the quiz): the reading is over. Close the mini player
+          // and put focus on the quiz, or else on the next step.
+          finish(posRef.current.unit)
+          setMiniClosed(true)
+          const target =
+            document.querySelector<HTMLElement>('[data-lesson-quiz]') ?? document.querySelector<HTMLElement>('[data-lesson-next]')
+          if (target) {
+            if (!target.hasAttribute('tabindex') && !/^(A|BUTTON)$/.test(target.tagName)) target.setAttribute('tabindex', '-1')
+            target.scrollIntoView({ block: 'start', behavior: 'smooth' })
+            target.focus({ preventScroll: true })
+          }
+          return
+        }
+        p = { unit: next, sentence: 0 }
       }
       followingRef.current = true
       setFollowing(true)
@@ -394,7 +417,7 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], sa
       setStatusBoth('playing')
       speakAt(p)
     },
-    [noVoices, needsChoice, announce, items.length, speakAt]
+    [noVoices, needsChoice, announce, items.length, speakAt, finish]
   )
   const pause = useCallback(() => {
     stopSpeech()
@@ -579,7 +602,8 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], sa
     io.observe(el)
     return () => io.disconnect()
   }, [noVoices])
-  const showMini = started && !cardVisible && !miniClosed && !noVoices
+  // Not once the lesson has been read to the end: nothing left to control from there.
+  const showMini = started && status !== 'ended' && !cardVisible && !miniClosed && !noVoices
   useEffect(() => {
     if (!showMini) return
     const prev = document.body.style.paddingBottom

@@ -17,7 +17,7 @@ export interface ProofEntry {
 }
 
 /**
- * "Proof I'm becoming": every proof exercise in the course with this learner's own answers, newest
+ * "Proof I'm becoming": every proof exercise in the course with this learner's own answers, in course order
  * first, plus the ones still to do. Only the learner's own answers (coaches use the review pages).
  */
 export async function getMyProof(courseId: string) {
@@ -84,7 +84,7 @@ export async function getMyProof(courseId: string) {
       if (filled.length) done.push(entry)
       else todo.push(entry)
     }
-    done.sort((a, z) => (z.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
+    // Course order (week 1 first): the last lesson asks people to read their proof from the start.
     return { course: { id: course.id, title: course.title }, done, todo }
   } catch (error) {
     console.error('Error loading proof log:', error)
