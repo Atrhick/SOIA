@@ -81,6 +81,28 @@ const RULE = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/
 
 export const baseName = (path: string) => path.split(/[\\/]/).pop() || path
 
+/** Notes that sit beside a course but aren't lessons: image credits and drawing notes. */
+const NOT_A_LESSON = /^(credits|drawings)\b/i
+
+/**
+ * Which picked files are lessons. Paths are as the browser gives them for a folder ("course/01-week-1.md")
+ * or bare names for single files. Kept: .md/.markdown files directly in the chosen folder (never in a
+ * subfolder such as images/), except CREDITS and DRAWINGS notes. Same rule as scripts/lms/import-course.ts.
+ * `skipped` counts markdown files left out (other file types aren't counted).
+ */
+export function lessonFiles<T extends { name: string }>(files: T[]): { kept: T[]; skipped: T[] } {
+  const kept: T[] = []
+  const skipped: T[] = []
+  for (const f of files) {
+    const parts = f.name.split(/[\\/]/).filter(Boolean)
+    const name = parts[parts.length - 1] || ''
+    if (!/\.(md|markdown)$/i.test(name)) continue
+    if (parts.length > 2 || NOT_A_LESSON.test(name)) skipped.push(f)
+    else kept.push(f)
+  }
+  return { kept, skipped }
+}
+
 const isMarker = (l: string) =>
   TEXT_MARKER.test(l) || INLINE_TEXT_MARKER.test(l) || BLANK_LINE_MARKER.test(l) || SINGLE_MARKER.test(l) || MULTI_MARKER.test(l)
 

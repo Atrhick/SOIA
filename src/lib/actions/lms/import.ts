@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
-import { parseCourseFolder } from '@/lib/lms/markdown-import'
+import { lessonFiles, parseCourseFolder } from '@/lib/lms/markdown-import'
 import { createCourseFromImport } from '@/lib/lms/server'
 
 const MAX_FILES = 80
@@ -29,7 +29,7 @@ export async function previewCourseImport(files: { name: string; content: string
   if (!(await requireAdmin())) return { error: 'Unauthorized - Admin only' }
   const parsed = filesSchema.safeParse(files)
   if (!parsed.success) return { error: parsed.error.issues[0]?.message || 'Check the files' }
-  const course = parseCourseFolder(parsed.data)
+  const course = parseCourseFolder(lessonFiles(parsed.data).kept)
   if (!course.modules.length) return { error: 'No weeks with lessons were found. Each file needs "## Lesson" headings.' }
   return {
     preview: {
@@ -65,7 +65,7 @@ export async function importCourseFromMarkdown(files: { name: string; content: s
   const parsed = filesSchema.safeParse(files)
   if (!parsed.success) return { error: parsed.error.issues[0]?.message || 'Check the files' }
   const cleanTitle = z.string().trim().max(200).optional().safeParse(title)
-  const course = parseCourseFolder(parsed.data)
+  const course = parseCourseFolder(lessonFiles(parsed.data).kept)
   if (!course.modules.length) return { error: 'No weeks with lessons were found. Each file needs "## Lesson" headings.' }
 
   try {

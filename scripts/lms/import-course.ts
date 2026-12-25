@@ -25,7 +25,7 @@
 import fs from 'fs'
 import path from 'path'
 import { PrismaClient } from '@prisma/client'
-import { parseCourseFolder, type ImportedCourse } from '../../src/lib/lms/markdown-import'
+import { lessonFiles, parseCourseFolder, type ImportedCourse } from '../../src/lib/lms/markdown-import'
 import { createCourseFromImport, loadCourseForSync, syncCourseFromImport } from '../../src/lib/lms/server'
 import { planCourseSync, riskyRemovals, type SyncPlan } from '../../src/lib/lms/course-sync'
 import { isProofTitle } from '../../src/lib/lms/proof'
@@ -130,9 +130,8 @@ async function main() {
     console.error('Usage: npx tsx scripts/lms/import-course.ts <folder> [--apply] [--update <courseId> | --update-by-title] [--allow-removals] [--remote-ok] [--title "..."] [--admin email]')
     process.exit(1)
   }
-  const files = fs
-    .readdirSync(folder)
-    .filter((f) => /\.(md|markdown)$/i.test(f))
+  const files = lessonFiles(fs.readdirSync(folder).map((name) => ({ name }))).kept
+    .map(({ name: f }) => f)
     .map((f) => ({ name: f, content: fs.readFileSync(path.join(folder, f), 'utf8') }))
   const course = parseCourseFolder(files)
   summary(course)

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { AlertTriangle, ArrowLeft, FileText, FolderOpen, Loader2, PenLine, Upload, X } from 'lucide-react'
 import { importCourseFromMarkdown, previewCourseImport } from '@/lib/actions/lms/import'
 import { formatMinutes } from '@/lib/lms/course-rules'
+import { lessonFiles } from '@/lib/lms/markdown-import'
 
 type Preview = NonNullable<Awaited<ReturnType<typeof previewCourseImport>>['preview']>
 type FileIn = { name: string; content: string }
@@ -36,6 +37,7 @@ export function CourseImportClient() {
   const folderInput = useRef<HTMLInputElement>(null)
   const filesInput = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<FileIn[]>([])
+  const [skipped, setSkipped] = useState(0)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [title, setTitle] = useState('')
   const [busy, setBusy] = useState<'reading' | 'importing' | null>(null)
@@ -53,10 +55,11 @@ export function CourseImportClient() {
     setPreview(null)
     setBusy('reading')
     try {
-      const picked = Array.from(list).filter((f) => /\.(md|markdown)$/i.test(f.name))
-      const read = await Promise.all(
-        picked.map(async (f) => ({ name: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name, content: await f.text() }))
-      )
+      // Only lesson files: .md directly in the chosen folder, not images/ or CREDITS/DRAWINGS notes.
+      const named = Array.from(list).map((file) => ({ name: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name, file }))
+      const { kept, skipped: left } = lessonFiles(named)
+      setSkipped(left.length)
+      const read = await Promise.all(kept.map(async ({ name, file }) => ({ name, content: await file.text() })))
       setFiles(read)
       if (!read.length) {
         setError('No .md files were found in what you chose.')
@@ -132,7 +135,12 @@ export function CourseImportClient() {
         </div>
         <input ref={folderInput} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => onPick(e.target.files)} />
         <input ref={filesInput} type="file" multiple accept=".md,.markdown,text/markdown" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => onPick(e.target.files)} />
-        {files.length > 0 && <p className="mt-3 text-sm text-gray-700">{files.length} markdown file(s) read.</p>}
+        {files.length > 0 && (
+          <p className="mt-3 text-sm text-gray-700">
+            {files.length} markdown {files.length === 1 ? 'file' : 'files'} read.
+            {skipped > 0 && ` Skipped ${skipped} ${skipped === 1 ? "file that isn't a lesson" : "files that aren't lessons"}.`}
+          </p>
+        )}
       </section>
 
       {preview && (
