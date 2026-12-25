@@ -1,0 +1,64 @@
+/**
+ * "Is the live database on this build's schema?" The container starts even when its startup
+ * `prisma db push` fails, so /api/health asks the database directly with tiny read-only queries that
+ * touch what recent releases added. Answer is only 'ok' or 'behind': never error text, table names,
+ * counts or data. Cached for a minute (one run at a time), so the route can't be used to load the DB.
+ *
+ * Adding to it: when a release adds a table, column or enum value, add one probe below that would
+ * fail on the old schema (select the new column, filter on the new enum value, read the new table).
+ */
+import { prisma } from '@/lib/prisma'
+
+export type SchemaStatus = 'ok' | 'behind'
+export type Probe = () => Promise<unknown>
+
+/** What this build's schema needs. Each is LIMIT 1 and read-only. */
+export const SCHEMA_PROBES: Probe[] = [
+  // ae63c06 (leadership course): LMSCourse.cast + sayAs, LMSModule.dimensions, lms_quiz_progress,
+  // LMSContentType.LESSON_QUIZ, NotificationType.LEARNING.
+  () => prisma.lMSCourse.findFirst({ select: { id: true, cast: true, sayAs: true } }),
+  () => prisma.lMSModule.findFirst({ select: { id: true, dimensions: true } }),
+  () => prisma.lMSQuizProgress.findFirst({ select: { id: true } }),
+  () => prisma.lMSContentBlock.findFirst({ where: { type: 'LESSON_QUIZ' }, select: { id: true } }),
+  () => prisma.adminNotification.findFirst({ where: { type: 'LEARNING' }, select: { id: true } }),
+]
+
+export const CACHE_MS = 60_000
+export const TIMEOUT_MS = 5_000
+
+const withTimeout = <T>(p: Promise<T>, ms: number) =>
+  new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), ms)
+    p.then((v) => { clearTimeout(t); resolve(v) }, (e) => { clearTimeout(t); reject(e) })
+  })
+
+/** Runs every probe; any failure or a slow answer = 'behind'. Never throws. */
+export async function runSchemaProbes(probes: Probe[], timeoutMs = TIMEOUT_MS): Promise<SchemaStatus> {
+  try {
+    await withTimeout(Promise.all(probes.map((p) => p())), timeoutMs)
+    return 'ok'
+  } catch {
+    return 'behind'
+  }
+}
+
+/** A cached checker: at most one run per CACHE_MS, shared by callers that arrive while it runs. */
+export function makeSchemaChecker(probes: Probe[], opts: { cacheMs?: number; timeoutMs?: number; now?: () => number } = {}) {
+  const cacheMs = opts.cacheMs ?? CACHE_MS
+  const now = opts.now ?? Date.now
+  let last: { status: SchemaStatus; at: number } | null = null
+  let running: Promise<SchemaStatus> | null = null
+  return async function check(): Promise<SchemaStatus> {
+    if (last && now() - last.at < cacheMs) return last.status
+    if (!running) {
+      running = runSchemaProbes(probes, opts.timeoutMs).then((status) => {
+        last = { status, at: now() }
+        running = null
+        return status
+      })
+    }
+    return running
+  }
+}
+
+export const checkSchema = makeSchemaChecker(SCHEMA_PROBES)
