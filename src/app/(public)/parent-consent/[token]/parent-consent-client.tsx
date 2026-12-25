@@ -8,8 +8,8 @@ const focusRing = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-pr
 const input = 'w-full h-12 rounded-[10px] border border-gray-400 px-3.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-primary-500'
 const btn = `w-full h-[52px] rounded-xl bg-primary-700 hover:bg-primary-800 text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-60 ${focusRing}`
 
-export function ParentConsentClient(props: { token: string; childFirst: string; parentName: string; relationship: 'Parent' | 'Legal guardian'; alreadyGiven: boolean }) {
-  const { token, childFirst, parentName } = props
+export function ParentConsentClient(props: { token: string; childFirst: string; parentName: string; coachName: string | null; relationship: 'Parent' | 'Legal guardian'; alreadyGiven: boolean }) {
+  const { token, childFirst, parentName, coachName } = props
   const [state, setState] = useState<'form' | 'given' | 'declined'>(props.alreadyGiven ? 'given' : 'form')
   const [busy, setBusy] = useState<'yes' | 'no' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -57,7 +57,7 @@ export function ParentConsentClient(props: { token: string; childFirst: string; 
       <h1 className="text-[22px] md:text-2xl leading-snug font-extrabold text-gray-900">{childFirst} would like to join NowTRANSFORMED</h1>
       {parentName && <p className="text-gray-700">Hi {parentName.split(' ')[0]}. Before {childFirst} can sign in, we need your okay.</p>}
       <ul className="list-disc pl-5 text-sm leading-7 text-gray-700">
-        <li>NowTRANSFORMED is a youth leadership development program. {childFirst} has been signed up as a youth ambassador, with a coach.</li>
+        <li>NowTRANSFORMED is a youth leadership development program. {childFirst} has been signed up as a youth ambassador{coachName ? `, with ${coachName} as their coach` : ', with a coach'}.</li>
         <li>{childFirst} can&apos;t sign in until you say yes here.</li>
         <li>We use {childFirst}&apos;s details only for the program. You can ask us to delete them any time.</li>
       </ul>
@@ -70,7 +70,7 @@ export function ParentConsentClient(props: { token: string; childFirst: string; 
           </div>
           <div>
             <label htmlFor="sig" className="block text-sm font-semibold text-gray-900 mb-1.5">Type your full name to sign</label>
-            <input id="sig" name="signature" required maxLength={120} defaultValue={parentName} autoComplete="name" className={input} aria-describedby={error ? 'consent-err' : undefined} />
+            <input id="sig" name="signature" required maxLength={120} autoComplete="name" className={input} aria-describedby={error ? 'consent-err' : undefined} />
           </div>
         </div>
         <label className="flex gap-2.5 items-start text-sm leading-snug text-gray-800">

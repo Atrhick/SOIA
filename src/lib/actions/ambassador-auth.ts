@@ -110,7 +110,12 @@ export async function createAmbassadorAccount(formData: FormData) {
     return { error: validated.error.issues[0]?.message || 'Validation failed' }
   }
 
-  const data = validated.data
+  // Emails are stored lowercased (as the Get Involved journey does) and compared ignoring case.
+  const data = {
+    ...validated.data,
+    email: validated.data.email.trim().toLowerCase(),
+    parentEmail: validated.data.parentEmail?.trim().toLowerCase() || undefined,
+  }
   const dob = new Date(data.dateOfBirth)
   const age = calculateAge(dob)
 
@@ -133,9 +138,15 @@ export async function createAmbassadorAccount(formData: FormData) {
     }
   }
 
-  // Check if email already exists
-  const existingUser = await prisma.user.findUnique({
-    where: { email: data.email },
+  // The consent email must reach a parent, never the young person's own inbox.
+  if (requiresParentalConsent && data.parentEmail && data.parentEmail === data.email) {
+    return { error: "The parent or guardian's email must be different from the ambassador's email." }
+  }
+
+  // Check if email already exists (any letter case)
+  const existingUser = await prisma.user.findFirst({
+    where: { email: { equals: data.email, mode: 'insensitive' } },
+    select: { id: true },
   })
 
   if (existingUser) {
@@ -144,8 +155,9 @@ export async function createAmbassadorAccount(formData: FormData) {
 
   // Check if parent email already exists (if provided)
   if (data.parentEmail) {
-    const existingParent = await prisma.user.findUnique({
-      where: { email: data.parentEmail },
+    const existingParent = await prisma.user.findFirst({
+      where: { email: { equals: data.parentEmail, mode: 'insensitive' } },
+      select: { id: true },
     })
     if (existingParent) {
       return { error: 'An account with the parent/guardian email already exists' }

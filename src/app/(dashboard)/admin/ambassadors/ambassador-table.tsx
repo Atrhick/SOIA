@@ -93,7 +93,7 @@ interface AdminAmbassadorTableProps {
   /** Shown when the list is empty (e.g. a search found no one). */
   emptyText?: string
   /** Parent consent by ambassador id, only for under-18s made with this form since 2026-12-25. */
-  consents?: Record<string, { state: 'WAITING' | 'EXPIRED' | 'GIVEN' | 'DECLINED'; label: string }>
+  consents?: Record<string, { state: 'WAITING' | 'EXPIRED' | 'GIVEN' | 'DECLINED'; label: string; noOn: string | null }>
 }
 
 function calculateAgeFromDate(dateString: string): number | null {
@@ -112,10 +112,12 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
   const router = useRouter()
   const [notice, setNotice] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null)
   const [resendingId, setResendingId] = useState<string | null>(null)
+  const [askAgainId, setAskAgainId] = useState<string | null>(null)
 
-  const sendAgain = async (id: string, name: string) => {
+  const sendAgain = async (id: string, name: string, askAgainAfterNo = false) => {
+    setAskAgainId(null)
     setResendingId(id)
-    const r = await resendParentConsent(id)
+    const r = await resendParentConsent(id, { askAgainAfterNo })
     setResendingId(null)
     if ('error' in r) setNotice({ text: r.error, tone: 'warn' })
     else if (r.emailed) setNotice({ text: `A new link was emailed to ${name}'s parent${r.to ? ` (${r.to})` : ''}. The old link no longer works.`, tone: 'ok' })
@@ -258,8 +260,9 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
     status: 'PENDING' | 'APPROVED' | 'INACTIVE' | 'COMPLETED' | 'ON_HOLD'
   ) => {
     setLoadingId(ambassadorId)
-    await updateAmbassadorStatus(ambassadorId, status)
+    const r = await updateAmbassadorStatus(ambassadorId, status)
     setLoadingId(null)
+    if (r && 'error' in r && r.error) setNotice({ text: r.error, tone: 'warn' })
   }
 
   const createButton = (
@@ -442,7 +445,7 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="parentRelationship">Relationship to Ambassador</Label>
+                <Label htmlFor="parentRelationship">Relationship to Ambassador *</Label>
                 <Select
                   value={formData.parentRelationship}
                   onValueChange={(value) => setFormData({ ...formData, parentRelationship: value })}
@@ -619,11 +622,22 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
                       <span className={`rounded-full px-2 py-0.5 font-medium ${consents[ambassador.id].state === 'GIVEN' ? 'bg-green-50 text-green-800' : consents[ambassador.id].state === 'DECLINED' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
                         {consents[ambassador.id].label}
                       </span>
-                      {consents[ambassador.id].state !== 'GIVEN' && (
-                        <button type="button" onClick={() => sendAgain(ambassador.id, ambassador.firstName)} disabled={resendingId === ambassador.id}
+                      {consents[ambassador.id].state !== 'GIVEN' && askAgainId !== ambassador.id && (
+                        <button type="button"
+                          onClick={() => (consents[ambassador.id].state === 'DECLINED' ? setAskAgainId(ambassador.id) : sendAgain(ambassador.id, ambassador.firstName))}
+                          disabled={resendingId === ambassador.id}
                           className="font-semibold text-primary-700 underline disabled:opacity-60" aria-label={`Send the parent consent email again for ${ambassador.firstName} ${ambassador.lastName}`}>
                           {resendingId === ambassador.id ? 'Sending...' : 'Send again'}
                         </button>
+                      )}
+                      {askAgainId === ambassador.id && (
+                        <div role="group" aria-label={`Ask ${ambassador.firstName}'s parent again`} className="mt-1 w-full max-w-xs rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-900">
+                          <p>{ambassador.firstName}&apos;s parent said no{consents[ambassador.id].noOn ? ` on ${consents[ambassador.id].noOn}` : ''}. Ask them again with a new link?</p>
+                          <div className="mt-1.5 flex flex-wrap gap-2">
+                            <button type="button" onClick={() => sendAgain(ambassador.id, ambassador.firstName, true)} className="rounded border border-amber-300 bg-white px-2 py-1 font-semibold">Yes, ask again</button>
+                            <button type="button" onClick={() => setAskAgainId(null)} className="rounded border border-gray-300 bg-white px-2 py-1 font-semibold text-gray-800">Cancel</button>
+                          </div>
+                        </div>
                       )}
                     </div>
                   )}

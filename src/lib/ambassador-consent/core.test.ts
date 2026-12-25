@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canResend, CONSENT_LINK_DAYS, confirmOutcome, consentBlocksSignIn, consentLabel, consentState, declineOutcome, hashConsentToken, looksLikeToken, newConsentToken } from './core'
+import { approvalBlocked, canResend, CONSENT_LINK_DAYS, confirmOutcome, consentBlocksSignIn, consentLabel, consentState, declineOutcome, hashConsentToken, looksLikeToken, newConsentToken } from './core'
 
 const now = new Date('2026-12-25T12:00:00Z')
 const days = (n: number) => new Date(now.getTime() - n * 86400_000)
@@ -47,7 +47,21 @@ describe('parent consent rules', () => {
     const fmt = () => 'Dec 25, 2026'
     expect(consentLabel(row(), now, fmt)).toBe('Waiting for parent')
     expect(consentLabel(row({ givenAt: now }), now, fmt)).toBe('Parent said yes on Dec 25, 2026')
-    expect(consentLabel(row({ declinedAt: now }), now, fmt)).toBe('Parent said no')
+    expect(consentLabel(row({ declinedAt: now }), now, fmt)).toBe('Parent said no on Dec 25, 2026')
+  })
+  it('after a no and "Send again", the row keeps the earlier no until the parent answers', () => {
+    const f = (d: Date) => d.toISOString().slice(0, 10)
+    const asked = row({ requestedAt: days(1) })
+    expect(consentLabel(asked, now, f, days(3))).toBe(`Asked again on ${f(days(1))}, said no on ${f(days(3))}`)
+    expect(consentLabel(row({ requestedAt: days(20) }), now, f, days(25))).toMatch(/^Asked again on .*, said no on .* · link expired$/)
+    expect(consentLabel(row({ requestedAt: days(1), givenAt: now }), now, f, days(3))).toMatch(/^Parent said yes on/)
+    expect(consentLabel(row({ requestedAt: days(5) }), now, f, days(1))).toBe('Waiting for parent')
+  })
+  it('approving: blocked without a yes when there is a request; no request = unchanged', () => {
+    expect(approvalBlocked(null, 'Sam')).toBeNull()
+    expect(approvalBlocked({ givenAt: now, declinedAt: null }, 'Sam')).toBeNull()
+    expect(approvalBlocked({ givenAt: null, declinedAt: null }, 'Sam')).toMatch(/hasn't confirmed/)
+    expect(approvalBlocked({ givenAt: null, declinedAt: now }, 'Sam')).toMatch(/said no/)
   })
   it('tokens: 64 hex, stored only as a hash', () => {
     const t = newConsentToken()

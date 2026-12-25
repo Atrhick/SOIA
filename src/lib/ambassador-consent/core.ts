@@ -70,14 +70,25 @@ export function canResend(row: Pick<ConsentRow, 'givenAt' | 'requestedAt'>, now:
   return { ok: true }
 }
 
-/** The admin's words for the ambassador row. */
-export function consentLabel(row: ConsentRow, now: Date, fmt: (d: Date) => string): string {
-  switch (consentState(row, now)) {
-    case 'GIVEN': return `Parent said yes on ${fmt(row.givenAt as Date)}`
-    case 'DECLINED': return 'Parent said no'
-    case 'EXPIRED': return 'Parent link expired'
-    default: return 'Waiting for parent'
-  }
+/**
+ * The admin's words for the ambassador row. `lastNoAt` = when the parent last said no (from the audit log):
+ * after "Send again" the row keeps showing it until the parent answers the new link.
+ */
+export function consentLabel(row: ConsentRow, now: Date, fmt: (d: Date) => string, lastNoAt: Date | null = null): string {
+  const state = consentState(row, now)
+  if (state === 'GIVEN') return `Parent said yes on ${fmt(row.givenAt as Date)}`
+  if (state === 'DECLINED') return `Parent said no on ${fmt(row.declinedAt as Date)}`
+  const askedAgain = lastNoAt && row.requestedAt > lastNoAt ? `Asked again on ${fmt(row.requestedAt)}, said no on ${fmt(lastNoAt)}` : null
+  if (state === 'EXPIRED') return askedAgain ? `${askedAgain} · link expired` : 'Parent link expired'
+  return askedAgain ?? 'Waiting for parent'
+}
+
+/** Approving needs the parent's yes, but only for accounts with a consent request (everyone else unchanged). */
+export function approvalBlocked(row: Pick<ConsentRow, 'givenAt' | 'declinedAt'> | null | undefined, firstName: string): string | null {
+  if (!row || row.givenAt) return null
+  return row.declinedAt
+    ? `${firstName}'s parent said no, so ${firstName} can't be approved. If the parent changes their mind, use "Send again".`
+    : `${firstName}'s parent hasn't confirmed by email yet, so ${firstName} can't be approved until they say yes.`
 }
 
 export const RELATIONSHIPS = ['Parent', 'Legal guardian'] as const

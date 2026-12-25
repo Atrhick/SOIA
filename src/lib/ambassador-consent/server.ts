@@ -43,7 +43,7 @@ export async function loadConsentPage(token: string) {
     where: { tokenHash: hashConsentToken(token) },
     select: {
       requestedAt: true, givenAt: true, declinedAt: true, tokenHash: true,
-      ambassador: { select: { firstName: true, parentFirstName: true, parentLastName: true, parentRelationship: true } },
+      ambassador: { select: { firstName: true, parentFirstName: true, parentLastName: true, parentRelationship: true, coach: { select: { firstName: true, lastName: true } } } },
     },
   })
 }

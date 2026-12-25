@@ -1,5 +1,6 @@
 'use server'
 
+import { approvalBlocked } from '@/lib/ambassador-consent/core'
 import { revalidatePath } from 'next/cache'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
@@ -197,6 +198,12 @@ export async function updateAmbassadorStatus(
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') {
     return { error: 'Unauthorized - Admin only' }
+  }
+
+  if (status === 'APPROVED') {
+    const a = await prisma.ambassador.findUnique({ where: { id: ambassadorId }, select: { firstName: true, parentConsent: { select: { givenAt: true, declinedAt: true } } } })
+    const blocked = approvalBlocked(a?.parentConsent, a?.firstName || 'This ambassador')
+    if (blocked) return { error: blocked }
   }
 
   try {

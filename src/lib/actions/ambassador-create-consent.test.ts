@@ -7,7 +7,7 @@ const { db, created, mails } = vi.hoisted(() => {
   const mails: { to: string }[] = []
   const db: Record<string, unknown> = {
     coachProfile: { findUnique: async () => ({ id: 'coach1' }) },
-    user: { findUnique: async () => null, create: async ({ data }: { data: Record<string, unknown> }) => { created.users.push(data); return { id: `u${created.users.length}`, ...data } } },
+    user: { findFirst: vi.fn(async () => null as unknown), create: async ({ data }: { data: Record<string, unknown> }) => { created.users.push(data); return { id: `u${created.users.length}`, ...data } } },
     ambassador: {
       create: async ({ data }: { data: Record<string, unknown> }) => { created.ambassador = data; return { id: 'amb1', ...data } },
       findUnique: async () => ({ firstName: 'Sam', parentFirstName: 'Pat', parentEmail: 'pat@example.com', coach: { firstName: 'Casey', lastName: 'Coach' } }),
@@ -56,6 +56,26 @@ describe('creating an ambassador with the admin form', () => {
     expect(r).toMatchObject({ success: true, parentConsent: { emailed: false } })
     expect(created.consent).not.toBeNull()
     expect(created.ambassador).toMatchObject({ parentalConsentGiven: false })
+  })
+  it("the parent's email can't be the child's own, in any letter case", async () => {
+    const f = form(15); f.set('email', 'Sam.Young@Example.com'); f.set('parentEmail', ' SAM.YOUNG@example.COM ')
+    expect(await createAmbassadorAccount(f)).toEqual({ error: "The parent or guardian's email must be different from the ambassador's email." })
+    expect(created.ambassador).toBeNull()
+    expect(mails).toHaveLength(0)
+  })
+  it('emails are stored lowercased and existing accounts are matched ignoring case', async () => {
+    const f = form(15); f.set('email', 'Sam@Example.com'); f.set('parentEmail', 'Pat@Example.com')
+    await createAmbassadorAccount(f)
+    expect(created.users.map((u) => u.email)).toEqual(['sam@example.com', 'pat@example.com'])
+    expect(created.ambassador).toMatchObject({ email: 'sam@example.com', parentEmail: 'pat@example.com' })
+    const calls = ((db.user as { findFirst: { mock: { calls: unknown[][] } } }).findFirst.mock.calls).map((c) => c[0])
+    expect(calls).toContainEqual(expect.objectContaining({ where: { email: { equals: 'sam@example.com', mode: 'insensitive' } } }))
+    expect(calls).toContainEqual(expect.objectContaining({ where: { email: { equals: 'pat@example.com', mode: 'insensitive' } } }))
+  })
+  it('an existing account with the same email in other letters is refused', async () => {
+    ;(db.user as { findFirst: { mockResolvedValueOnce: (v: unknown) => void } }).findFirst.mockResolvedValueOnce({ id: 'old' })
+    const f = form(19); f.set('email', 'SAM@example.com')
+    expect(await createAmbassadorAccount(f)).toEqual({ error: 'An account with this email already exists' })
   })
   it('18 or over: unchanged (no consent request, no parent email)', async () => {
     const r = await createAmbassadorAccount(form(19))

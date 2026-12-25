@@ -94,19 +94,24 @@ export async function declineParentConsentForAmbassador(token: string): Promise<
 }
 
 /** Admin "Send again": a new link (the old one stops working). Rate limited per ambassador. */
-export async function resendParentConsent(ambassadorId: string): Promise<{ success: true; emailed: boolean; to: string | null } | { error: string }> {
+export async function resendParentConsent(
+  ambassadorId: string,
+  opts: { askAgainAfterNo?: boolean } = {},
+): Promise<{ success: true; emailed: boolean; to: string | null } | { error: string; saidNoOn?: string }> {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') return { error: 'Unauthorized' }
   if (session.user.isImpersonating) return { error: 'You can’t do this while viewing as someone else.' }
   const id = String(ambassadorId ?? '')
-  const row = await prisma.ambassadorParentConsent.findUnique({ where: { ambassadorId: id }, select: { givenAt: true, requestedAt: true } })
+  const row = await prisma.ambassadorParentConsent.findUnique({ where: { ambassadorId: id }, select: { givenAt: true, requestedAt: true, declinedAt: true } })
   if (!row) return { error: 'This ambassador doesn’t have a parent consent request.' }
+  // Asking again after a "no" clears that answer, so the admin must confirm it first.
+  if (row.declinedAt && !row.givenAt && !opts.askAgainAfterNo) return { error: 'The parent said no. Confirm that you want to ask them again.', saidNoOn: row.declinedAt.toISOString() }
   const check = canResend(row, new Date())
   if (!check.ok) return { error: check.reason }
   if (rateLimited(`amb-consent-resend:${id}`, RESEND_MAX, RESEND_WINDOW_MS)) return { error: 'That link has been sent several times this hour. Please try again later.' }
   const token = await prisma.$transaction((tx) => openConsentRequest(tx, id))
   const mail = await emailParentLink(id, token)
-  await prisma.auditLog.create({ data: { userId: session.user.id, action: 'PARENT_CONSENT_RESENT', entityType: 'Ambassador', entityId: id, details: JSON.stringify({ emailed: mail.sent }) } }).catch(() => {})
+  await prisma.auditLog.create({ data: { userId: session.user.id, action: 'PARENT_CONSENT_RESENT', entityType: 'Ambassador', entityId: id, details: JSON.stringify({ emailed: mail.sent, afterNoOn: row.declinedAt?.toISOString() ?? null }) } }).catch(() => {})
   revalidatePath('/admin/ambassadors')
   return { success: true, emailed: mail.sent, to: mail.to }
 }

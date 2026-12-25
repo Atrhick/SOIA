@@ -117,6 +117,17 @@ describe('parent consent by email', () => {
     expect(fresh).not.toBe(token)
     expect(await confirmParentConsent(fresh, form())).toEqual({ success: true })
   })
+  it('Send again after a no needs the admin to confirm, and names the date of the no', async () => {
+    await declineParentConsentForAmbassador(token)
+    row().requestedAt = new Date(Date.now() - 5 * 60_000)
+    const r = await resendParentConsent('amb1')
+    expect(r).toMatchObject({ error: expect.stringMatching(/said no/), saidNoOn: row().declinedAt?.toISOString() })
+    expect(row().declinedAt).not.toBeNull()
+    expect(mailbox).toHaveLength(0)
+    expect(await resendParentConsent('amb1', { askAgainAfterNo: true })).toMatchObject({ success: true, emailed: true })
+    expect(row().declinedAt).toBeNull()
+    expect(mailbox).toHaveLength(1)
+  })
   it('the parent email carries the link and no login details', async () => {
     row().requestedAt = new Date(Date.now() - 5 * 60_000)
     await resendParentConsent('amb1')

@@ -78,11 +78,20 @@ export default async function AdminAmbassadorsPage({ searchParams }: { searchPar
     where: { ambassadorId: { in: rows.map((r) => r.id) } },
     select: { ambassadorId: true, requestedAt: true, givenAt: true, declinedAt: true },
   })
+  // The parent's last "no" (kept in the audit log), so an asked-again row still shows it.
+  const noes = consentRows.length
+    ? await prisma.auditLog.findMany({
+        where: { action: 'PARENT_CONSENT_DECLINED', entityType: 'Ambassador', entityId: { in: consentRows.map((c) => c.ambassadorId) } },
+        select: { entityId: true, createdAt: true },
+        orderBy: { createdAt: 'asc' },
+      })
+    : []
+  const lastNo = new Map(noes.map((n) => [n.entityId, n.createdAt]))
   const now = new Date()
   const day = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago' })
   const consents = Object.fromEntries(consentRows.map((c) => {
     const row = { ...c, tokenHash: null }
-    return [c.ambassadorId, { state: consentState(row, now), label: consentLabel(row, now, day) }]
+    return [c.ambassadorId, { state: consentState(row, now), label: consentLabel(row, now, day, lastNo.get(c.ambassadorId) ?? null), noOn: c.declinedAt ? day(c.declinedAt) : null }]
   }))
 
   const href = (f: Filter) => {

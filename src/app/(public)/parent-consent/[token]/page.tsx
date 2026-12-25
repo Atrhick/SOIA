@@ -25,6 +25,7 @@ export default async function ParentConsentPage({ params }: { params: { token: s
       token={params.token}
       childFirst={a.firstName}
       parentName={parentName}
+      coachName={[a.coach?.firstName, a.coach?.lastName].filter(Boolean).join(' ') || null}
       relationship={/guardian/i.test(a.parentRelationship ?? '') ? 'Legal guardian' : 'Parent'}
       alreadyGiven={state === 'GIVEN'}
     />
