@@ -10,13 +10,15 @@ const card = 'rounded-xl border border-gray-200 bg-white p-5 min-w-0'
 const when = (iso: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso))
 
-function Stat({ label, value, warn }: { label: string; value: number; warn?: boolean }) {
-  return (
-    <div className={`rounded-xl border p-4 ${warn && value > 0 ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-white'}`}>
+function Stat({ label, value, warn, href }: { label: string; value: number; warn?: boolean; href?: string }) {
+  const cls = `block rounded-xl border p-4 ${warn && value > 0 ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-white'}`
+  const body = (
+    <>
       <p className="text-2xl font-bold text-gray-900">{value}</p>
-      <p className="text-sm text-gray-700">{label}</p>
-    </div>
+      <p className="text-sm text-gray-700">{label}{href && value > 0 ? <span className="block font-semibold text-primary-700 underline">See who</span> : null}</p>
+    </>
   )
+  return href && value > 0 ? <a href={href} className={`${cls} hover:border-primary-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600`}>{body}</a> : <div className={cls}>{body}</div>
 }
 
 /** Coach path overview: counts, safety warnings and the list of coaches. Admins only. */
@@ -73,13 +75,31 @@ export default async function CoachPathPage() {
           <Stat label="Ambassadors with a coach who isn't Ready" value={c.ambassadorsWithNotReadyCoach} />
           <Stat label="Of them, under 18" value={c.under18WithNotReadyCoach} warn />
           <Stat label="Active groups led by a coach who isn't Ready" value={c.activeGroupsNotReady} />
-          <Stat label="New ambassadors waiting for a Ready coach" value={c.waitingForCoach} warn />
+          <Stat label="New ambassadors waiting for a Ready coach" value={c.waitingForCoach} warn href="#waiting-h" />
           <Stat label="Background check not recorded" value={c.bgNotRecorded} />
           <Stat label="Background check pending" value={c.bgPending} />
           <Stat label="Background check not clear" value={c.bgNotClear} warn />
           <Stat label="Coaches (active logins)" value={c.coaches} />
         </div>
       </section>
+
+      {o.waiting.length > 0 && (
+        <section aria-labelledby="waiting-h" className={card}>
+          <h2 id="waiting-h" className="text-lg font-semibold text-gray-900 scroll-mt-24">New ambassadors waiting for a Ready coach ({o.waiting.length})</h2>
+          <p className="text-sm text-gray-600">Nobody is placed automatically. Once a coach is Ready, open each person and choose &quot;Place with this coach and create login&quot;.</p>
+          <ul className="mt-3 divide-y divide-gray-100">
+            {o.waiting.map((w) => (
+              <li key={w.id} className="py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span className="min-w-0">
+                  <Link href={`/admin/prospects/${w.id}`} className="font-semibold text-primary-700 underline">{w.name}</Link>
+                  <span className="text-sm text-gray-700"> · {w.role}{w.under18 ? ' · under 18' : ''}</span>
+                </span>
+                <span className="text-sm text-gray-600">Waiting since {new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' }).format(new Date(w.since))}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="list-h" className={card}>
         <h2 id="list-h" className="text-lg font-semibold text-gray-900">Coaches</h2>

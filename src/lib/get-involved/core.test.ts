@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  waitingForCoach,
   generateSlots, pickHost, computeStreak, rankLeaderboard, linkStillValid,
   canProspectChange, slugifyName, businessDay, formatCallTime, journeyOpen, dayKey, dayKeyIn, isDayKey,
 } from './core'
@@ -234,6 +235,21 @@ describe('journey stages', () => {
     expect(journeyPosition({ ...base, status: 'ACCOUNT_CREATED', userId: 'u' }).stage).toBe('DONE')
     expect(journeyPosition({ ...base, status: 'NOT_A_FIT' }).stage).toBe('CLOSED')
     expect(journeyPosition({ ...base, status: 'DONATION_HANDOFF', journeyRole: 'SPONSOR' }).stage).toBe('DONATION')
+  })
+  it('an ambassador waiting for a Ready coach waits on us, not on themselves (coach path, QA B5)', () => {
+    const done = { ...base, assessmentSubmittedAt: d, orientationWatchedAt: d, roleTermsAcceptedAt: d }
+    // free ambassador, terms accepted, no login
+    for (const journeyRole of ['AMBASSADOR', 'YOUTH_AMBASSADOR']) {
+      expect(journeyPosition({ ...done, journeyRole, paid: false, status: 'ORIENTATION_COMPLETED' })).toEqual({ stage: 'LOGIN', waitingOn: 'STAFF', nextStep: 'Waiting on us: a Ready coach to place them with' })
+    }
+    // paid and paid: also waiting on us
+    expect(journeyPosition({ ...done, journeyRole: 'AMBASSADOR', paid: true, status: 'PAYMENT_COMPLETED', paymentStatus: 'COMPLETED' }).waitingOn).toBe('STAFF')
+    // paid, not yet paid: still the prospect's move
+    expect(journeyPosition({ ...done, journeyRole: 'AMBASSADOR', paid: true, status: 'PAYMENT_PENDING', paymentStatus: 'PENDING' })).toMatchObject({ stage: 'PAYMENT', waitingOn: 'PROSPECT' })
+    // other roles unchanged
+    expect(journeyPosition({ ...done, journeyRole: 'VOLUNTEER', paid: false, status: 'ORIENTATION_COMPLETED' })).toMatchObject({ waitingOn: 'PROSPECT', nextStep: 'Needs to create their login' })
+    expect(waitingForCoach({ status: 'ACCOUNT_CREATED', journeyRole: 'AMBASSADOR', roleTermsAcceptedAt: d, userId: 'u', paid: false })).toBe(false)
+    expect(waitingForCoach({ status: 'ORIENTATION_COMPLETED', journeyRole: 'AMBASSADOR', roleTermsAcceptedAt: null, userId: null, paid: false })).toBe(false)
   })
   it('points each stage at its page', () => {
     expect(stagePath('BOOK_CALL', 'tok')).toBe('/discovery/tok')

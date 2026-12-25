@@ -54,8 +54,8 @@ function CoachMatch({ v }: { v: Extract<JoinView, { kind: 'coach' }> }) {
         <div className="min-w-0">
           <p className="font-semibold">One more thing on our side</p>
           <p className="text-sm mt-1 break-words">
-            Every ambassador is placed with a coach. Our team is choosing yours now and will email <strong className="break-all">{v.email}</strong> as soon as your login is ready
-            {v.passwordSaved ? ', so you can sign in with the password you just chose.' : ', with a link to set your password.'}
+            Every ambassador is placed with a coach. We&apos;ll email <strong className="break-all">{v.email}</strong> as soon as yours is ready
+            {v.passwordSaved ? ', and you can sign in then with the password you just chose.' : ', with a link to set your password.'}
           </p>
         </div>
       </div>

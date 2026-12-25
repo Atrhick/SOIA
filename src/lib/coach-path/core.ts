@@ -73,6 +73,9 @@ export function overrideProblem(p: CoachPathFacts, reason: string): string | nul
 
 /** Shown wherever a not-Ready coach tries to take someone new. */
 export const COACH_NOT_READY = "This coach isn't Ready yet, so they can't take new young people. They keep the ones they already have."
+/** Groups refused after a NOT_CLEAR background check. Coach-facing words stay neutral. */
+export const GROUPS_ON_HOLD_COACH = 'Your groups are on hold for now. Please get in touch with the team.'
+export const GROUPS_ON_HOLD_ADMIN = "This coach's background check isn't clear, so they can't start a group or add members."
 export const YOU_ARE_NOT_READY = "You can take new young people once your three coach steps are done. You keep everyone you already have."
 
 /**

@@ -112,6 +112,8 @@ export interface CoachPathOverview {
     waitingForCoach: number
   }
   under18HostsBookable: number
+  /** New ambassadors who did their part and wait for a Ready coach (nobody is placed automatically). */
+  waiting: { id: string; name: string; under18: boolean; role: string; since: string }[]
   callsWithNotReadyHost: { id: string; when: string; hostName: string; prospectFirst: string }[]
   rows: CoachPathRow[]
 }
@@ -147,9 +149,15 @@ export async function loadCoachPathOverview(now = new Date()): Promise<CoachPath
   const bg = (s: BgStatus) => coaches.filter((c) => (c.coachPath?.bgStatus ?? 'NOT_RECORDED') === s).length
 
   // Prospects who finished the journey and wait for a Ready coach (ambassador roles, terms accepted, no login).
-  const waitingForCoach = await prisma.prospect.count({
-    where: { journeyRole: { in: ['AMBASSADOR', 'YOUTH_AMBASSADOR'] }, userId: null, roleTermsAcceptedAt: { not: null }, status: 'ORIENTATION_COMPLETED' },
+  // Same rule as waitingForCoach() in get-involved/core.ts: free and terms accepted, or paid.
+  // (A paid role sits in PAYMENT_PENDING until paid, so ORIENTATION_COMPLETED here means free.)
+  const waitingRows = await prisma.prospect.findMany({
+    where: { journeyRole: { in: ['AMBASSADOR', 'YOUTH_AMBASSADOR'] }, userId: null, roleTermsAcceptedAt: { not: null }, status: { in: ['ORIENTATION_COMPLETED', 'PAYMENT_COMPLETED'] } },
+    orderBy: { roleTermsAcceptedAt: 'asc' },
+    take: 200,
+    select: { id: true, firstName: true, lastName: true, ageRange: true, journeyRole: true, roleTermsAcceptedAt: true },
   })
+  const waitingForCoach = waitingRows.length
   const under18HostsBookable = await prisma.discoveryHost.count({
     where: { active: true, ageRanges: { has: 'UNDER_18' }, availability: { some: {} }, user: { status: 'ACTIVE', ...UNDER18_HOST_USER_WHERE } },
   })
@@ -175,6 +183,7 @@ export async function loadCoachPathOverview(now = new Date()): Promise<CoachPath
       waitingForCoach,
     },
     under18HostsBookable,
+    waiting: waitingRows.map((w) => ({ id: w.id, name: `${w.firstName} ${w.lastName}`.trim(), under18: w.ageRange === 'UNDER_18', role: w.journeyRole === 'YOUTH_AMBASSADOR' ? 'Youth ambassador' : 'Ambassador', since: w.roleTermsAcceptedAt!.toISOString() })),
     callsWithNotReadyHost: calls.map((c) => ({
       id: c.id,
       when: c.startsAt.toISOString(),

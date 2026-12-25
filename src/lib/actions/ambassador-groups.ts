@@ -6,8 +6,8 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { buildWeeklySchedule, isValidTimeZone, parseHHMM } from '@/lib/groups/schedule'
 import { chatUserIds, type AmbLite } from '@/lib/groups/members'
-import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
-import { COACH_NOT_READY, YOU_ARE_NOT_READY } from '@/lib/coach-path/core'
+import { coachMayRunGroups } from '@/lib/coach-path/server'
+import { GROUPS_ON_HOLD_ADMIN, GROUPS_ON_HOLD_COACH } from '@/lib/coach-path/core'
 
 type Result<T = object> = ({ success: true } & T) | { error: string }
 
@@ -90,8 +90,8 @@ export async function createGroup(
 ): Promise<Result<{ groupId: string }>> {
   const actor = await getActor(input.coachId)
   if ('error' in actor) return { error: actor.error ?? 'Something went wrong.' }
-  // Coach path: a new group (and its chat) only for a Ready coach. Existing groups carry on as they are.
-  if (!(await coachMayTakeYoungPeople(actor.coachId))) return { error: actor.session.user.role === 'COACH' ? YOU_ARE_NOT_READY : COACH_NOT_READY }
+  // Coach path: a coach may group their OWN ambassadors while catching up (checked below); refused after a NOT_CLEAR check.
+  if (!(await coachMayRunGroups(actor.coachId))) return { error: actor.session.user.role === 'COACH' ? GROUPS_ON_HOLD_COACH : GROUPS_ON_HOLD_ADMIN }
   const cleaned = cleanForm(input)
   if ('error' in cleaned) return { error: cleaned.error }
   const d = cleaned.data
@@ -298,8 +298,8 @@ export async function addGroupMembers(groupId: string, ambassadorIds: string[]):
   const ids = z.array(z.string().min(1)).min(1, 'Pick at least one ambassador').safeParse(ambassadorIds)
   if (!ids.success) return { error: ids.error.issues[0]?.message || 'Pick at least one ambassador' }
   const unique = Array.from(new Set(ids.data))
-  // Coach path: no new group members (or re-adds) until the group's coach is Ready.
-  if (!(await coachMayTakeYoungPeople(g.group.coachId))) return { error: g.session.user.role === 'COACH' ? YOU_ARE_NOT_READY : COACH_NOT_READY }
+  // Coach path: members are always the coach's own ambassadors (checked below); refused after a NOT_CLEAR check.
+  if (!(await coachMayRunGroups(g.group.coachId))) return { error: g.session.user.role === 'COACH' ? GROUPS_ON_HOLD_COACH : GROUPS_ON_HOLD_ADMIN }
   const found = await prisma.ambassador.findMany({ where: { id: { in: unique }, coachId: g.group.coachId }, select: { id: true } })
   if (found.length !== unique.length) return { error: 'You can only add your own ambassadors.' }
   try {

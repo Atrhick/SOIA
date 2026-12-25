@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // Coach path: staff recording, Ready, the override rule and the not-clear alert.
 const { db, state, session } = vi.hoisted(() => {
   const session = { value: { user: { id: 'admin1', role: 'ADMIN', isImpersonating: false } } as unknown }
-  const state = { row: null as Record<string, unknown> | null, notices: [] as Record<string, unknown>[], audits: [] as Record<string, unknown>[] }
+  const state = { row: null as Record<string, unknown> | null, notices: [] as Record<string, unknown>[], audits: [] as Record<string, unknown>[], coachStatus: 'ONBOARDING_INCOMPLETE' }
   const blank = (coachId: string) => ({ coachId, callKeptAt: null, ref1At: null, ref2At: null, ref1Name: null, ref2Name: null, bgStatus: 'NOT_RECORDED', bgDate: null, coachReadyPassedAt: null, practiceStatus: 'NOT_YET', readyOverrideAt: null, readyOverrideReason: null, readyAt: null })
   const matches = (where: Record<string, unknown>) => {
     if (!state.row) return false
@@ -16,6 +16,11 @@ const { db, state, session } = vi.hoisted(() => {
   }
   const db: Record<string, unknown> = {
     coachProfile: {
+      updateMany: vi.fn(async (a: { where: { coachStatus?: string }; data: { coachStatus: string } }) => {
+        if (a.where.coachStatus && a.where.coachStatus !== state.coachStatus) return { count: 0 }
+        state.coachStatus = a.data.coachStatus
+        return { count: 1 }
+      }),
       findUnique: vi.fn(async () => ({ id: 'c1', firstName: 'Casey', lastName: 'Coach', userId: 'u-coach', ambassadors: [{ firstName: 'Robin', lastName: 'Young', dateOfBirth: null, parentEmail: 'p@example.com', parentUserId: null }] })),
     },
     coachPath: {
@@ -40,7 +45,7 @@ import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
 
 const DATE = '2026-12-20'
 beforeEach(() => {
-  state.row = null; state.notices.length = 0; state.audits.length = 0
+  state.row = null; state.notices.length = 0; state.audits.length = 0; state.coachStatus = 'ONBOARDING_INCOMPLETE'
   session.value = { user: { id: 'admin1', role: 'ADMIN', isImpersonating: false } }
 })
 
@@ -88,6 +93,26 @@ describe('Ready', () => {
   })
   it('a clear or not-clear result needs its date', async () => {
     expect(await recordBackgroundCheck('c1', { status: 'CLEAR', date: null })).toMatchObject({ ok: false, error: expect.stringMatching(/date/) })
+  })
+})
+
+describe('old coach status (QA B1)', () => {
+  it('becoming Ready sets ACTIVE_COACH, so /coach stops sending them to the checklist', async () => {
+    await recordBackgroundCheck('c1', { status: 'CLEAR', date: DATE })
+    expect(state.coachStatus).toBe('ONBOARDING_INCOMPLETE') // CLEAR alone is not Ready
+    await allSteps()
+    expect(state.coachStatus).toBe('ACTIVE_COACH')
+  })
+  it('Ready by override sets it too', async () => {
+    await recordBackgroundCheck('c1', { status: 'CLEAR', date: DATE })
+    await setReadyOverride('c1', { on: true, reason: 'Long-time volunteer, checked by Pervis' })
+    expect(state.coachStatus).toBe('ACTIVE_COACH')
+  })
+  it('losing Ready leaves the status alone; the Ready check does the blocking', async () => {
+    await allSteps()
+    await recordBackgroundCheck('c1', { status: 'NOT_CLEAR', date: DATE })
+    expect(await coachMayTakeYoungPeople('c1')).toBe(false)
+    expect(state.coachStatus).toBe('ACTIVE_COACH')
   })
 })
 

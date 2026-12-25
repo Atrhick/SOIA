@@ -45,7 +45,11 @@ describe('every way a coach gets a young person checks Ready', () => {
     const groups = calls(src, /\bambassadorGroup\.create\(/)
     const members = calls(src, /\bambassadorGroupMember\.(create|createMany|upsert)\(/)
     if (!creates.length && !coachChanges.length && !groups.length && !members.length) continue
-    if (src.includes('coachMayTakeYoungPeople(')) covered.push(rel)
+    // Ambassador writes need the Ready check; group writes need at least the groups check
+    // (own ambassadors only, refused after NOT_CLEAR).
+    const ambassadorOk = (!creates.length && !coachChanges.length) || src.includes('coachMayTakeYoungPeople(')
+    const groupOk = (!groups.length && !members.length) || src.includes('coachMayTakeYoungPeople(') || src.includes('coachMayRunGroups(')
+    if (ambassadorOk && groupOk) covered.push(rel)
     else if (!ALLOWED[rel]) offenders.push(rel)
   }
   it('no file writes these without the check', () => expect(offenders).toEqual([]))

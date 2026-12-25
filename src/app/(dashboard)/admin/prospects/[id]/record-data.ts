@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma'
 import {
   ASSESSMENT_REMINDER_DAYS, JourneyStage, STAGE_LABELS, StoredAnswer, ageRangeLabel, canAnswerAssessment, canChooseRole, canMarkNotAFit,
   isGetInvolvedRole, isPaidRole, journeyPosition, journeyStages, priceLabel, roleLabel, rolesForAge, stagePath, LINK_VALID_DAYS,
+  waitingForCoach,
 } from '@/lib/get-involved/core'
 import { journeyFactsFor, journeyLinkUsable } from '@/lib/get-involved/journey'
 import { listRoleConfigs, prospectRoleConfig } from '@/lib/get-involved/roles'
@@ -104,12 +105,6 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
   })
   if (!p || !p.journeyToken) return null
   const now = new Date()
-  // A free ambassador role stops after the terms when the inviter has no coach (see login.ts).
-  const needsCoach = (p.journeyRole === 'AMBASSADOR' || p.journeyRole === 'YOUTH_AMBASSADOR') && !p.userId && !!p.roleTermsAcceptedAt && p.status === 'ORIENTATION_COMPLETED'
-  const coachOptions = needsCoach
-    ? (await prisma.coachProfile.findMany({ where: { user: { status: 'ACTIVE' }, ...READY_COACH_WHERE }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } }))
-        .map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}`.trim() }))
-    : []
 
   const audits = await prisma.auditLog.findMany({
     where: { entityType: 'Prospect', entityId: p.id, action: { in: ['RESEND_ASSESSMENT', 'CHANGE_PROSPECT_ROLE', 'SEND_BOOKING_LINK'] } },
@@ -131,6 +126,12 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
   const cfg = await prospectRoleConfig(p)
   const facts = journeyFactsFor(p, cfg)
   const pos = journeyPosition(facts)
+  // An ambassador who did their part but has no Ready coach yet (see login.ts; free, or paid and paid).
+  const needsCoach = waitingForCoach(facts)
+  const coachOptions = needsCoach
+    ? (await prisma.coachProfile.findMany({ where: { user: { status: 'ACTIVE' }, ...READY_COACH_WHERE }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } }))
+        .map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}`.trim() }))
+    : []
   const minor = p.ageRange === 'UNDER_18'
   const paid = cfg ? isPaidRole(cfg) : false
   const listStage = listStageFor(p)

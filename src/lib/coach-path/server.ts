@@ -20,6 +20,18 @@ export const UNDER18_HOST_USER_WHERE: Prisma.UserWhereInput = {
   OR: [{ role: 'ADMIN' }, { extraRoles: { has: 'ADMIN' } }, { coachProfile: { is: READY_COACH_WHERE } }],
 }
 
+/**
+ * Groups (QA round 1, Pervis's "current coaches keep their young people"): a coach may start a group
+ * and add members while catching up, because groups only ever hold the coach's OWN ambassadors
+ * (createGroup/addGroupMembers check ambassador.coachId), and only a Ready coach can get new ones.
+ * Refused once their background check is NOT_CLEAR, and for an unknown coach.
+ */
+export async function coachMayRunGroups(coachId: string | null | undefined, db: Pick<typeof prisma, 'coachProfile'> = prisma): Promise<boolean> {
+  if (!coachId) return false
+  const c = await db.coachProfile.findUnique({ where: { id: coachId }, select: { id: true, coachPath: { select: { bgStatus: true } } } })
+  return !!c && c.coachPath?.bgStatus !== 'NOT_CLEAR'
+}
+
 /** True only for a Ready coach. Every new ambassador, coach change and new group member goes through this. */
 export async function coachMayTakeYoungPeople(coachId: string | null | undefined, db: Db = prisma): Promise<boolean> {
   if (!coachId) return false
@@ -39,6 +51,9 @@ export async function refreshCoachReady(coachId: string): Promise<'GAINED' | 'LO
   const row = await prisma.coachPath.findUnique({ where: { coachId }, select: factsSelect })
   if (!row) return 'SAME'
   const ready = readyNow(row as CoachPathFacts)
+  // A Ready coach is an active coach: lift the old onboarding status so /coach stops sending them to
+  // the checklist and events open to them. Losing Ready leaves this status alone (the Ready check blocks).
+  if (ready) await prisma.coachProfile.updateMany({ where: { id: coachId, coachStatus: 'ONBOARDING_INCOMPLETE' }, data: { coachStatus: 'ACTIVE_COACH' } })
   if (ready && !row.readyAt) {
     const r = await prisma.coachPath.updateMany({ where: { coachId, readyAt: null }, data: { readyAt: new Date() } })
     return r.count ? 'GAINED' : 'SAME'

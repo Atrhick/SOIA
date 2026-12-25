@@ -520,6 +520,17 @@ export interface JourneyPosition {
 
 const CLOSED_STATUSES = ['NOT_A_FIT', 'PAUSED', 'REJECTED']
 
+/**
+ * An ambassador who has done their part (terms accepted, and paid if the role is paid) but has no login,
+ * because no Ready coach could take them (login.ts NEEDS_COACH; coach path). They wait on us, not on
+ * themselves. Shared by journeyPosition and the record's "Needs a coach" card.
+ */
+export function waitingForCoach(f: Pick<JourneyFacts, 'status' | 'journeyRole' | 'roleTermsAcceptedAt' | 'userId' | 'paid'>): boolean {
+  if (f.journeyRole !== 'AMBASSADOR' && f.journeyRole !== 'YOUTH_AMBASSADOR') return false
+  if (f.userId || !f.roleTermsAcceptedAt) return false
+  return f.status === 'PAYMENT_COMPLETED' || (f.status === 'ORIENTATION_COMPLETED' && !f.paid)
+}
+
 /** Where a Get Involved prospect is now, from their fields. */
 export function journeyPosition(f: JourneyFacts): JourneyPosition {
   if (CLOSED_STATUSES.includes(f.status)) return { stage: 'CLOSED', waitingOn: 'NONE', nextStep: f.status === 'PAUSED' ? 'Paused after missed calls' : 'Closed: not a fit' }
@@ -534,6 +545,7 @@ export function journeyPosition(f: JourneyFacts): JourneyPosition {
   if (!f.orientationWatchedAt) return { stage: 'ORIENTATION', waitingOn: 'PROSPECT', nextStep: 'Needs to watch the orientation' }
   if (!f.roleTermsAcceptedAt) return { stage: 'TERMS', waitingOn: 'PROSPECT', nextStep: 'Needs to accept the terms' }
   if (f.paid && f.paymentStatus !== 'COMPLETED') return { stage: 'PAYMENT', waitingOn: 'PROSPECT', nextStep: f.paymentStatus === 'FAILED' ? 'Payment failed' : 'Waiting for payment' }
+  if (waitingForCoach(f)) return { stage: 'LOGIN', waitingOn: 'STAFF', nextStep: 'Waiting on us: a Ready coach to place them with' }
   return { stage: 'LOGIN', waitingOn: 'PROSPECT', nextStep: 'Needs to create their login' }
 }
 
