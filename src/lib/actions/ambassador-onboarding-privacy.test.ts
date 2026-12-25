@@ -34,6 +34,11 @@ describe('removed actions', () => {
     expect('getAmbassadorOnboardingProgress' in onboarding).toBe(false)
     expect('getAmbassadorOnboardingTasks' in onboarding).toBe(false)
   })
+  it('getAmbassadorProfile and resetAmbassadorPassword are gone from ambassador-auth.ts', async () => {
+    const mod = await import('./ambassador-auth')
+    expect('getAmbassadorProfile' in mod).toBe(false)
+    expect('resetAmbassadorPassword' in mod).toBe(false)
+  })
   it('updateAssessmentStatus is gone from ambassadors.ts', async () => {
     const mod = await import('./ambassadors')
     expect('updateAssessmentStatus' in mod).toBe(false)

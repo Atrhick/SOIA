@@ -141,7 +141,8 @@ export async function loadInvitePage(userId: string, role: 'COACH' | 'AMBASSADOR
   return {
     role,
     myFirstName: name?.first ?? '',
-    myFullName: name?.full ?? name?.first ?? '',
+    // "Email them for me" preview: the name the email really uses (public name, "Robin C." for an under-18).
+    myFullName: name?.public ?? name?.first ?? '',
     programs: list,
     // Two or more programs of their own and no default chosen: -1 = they must pick one first, so nobody
     // sends the wrong program without noticing.

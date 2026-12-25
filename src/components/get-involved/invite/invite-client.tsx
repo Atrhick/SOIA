@@ -36,7 +36,7 @@ export function InviteClient({ data, profileHref }: { data: InvitePageData; prof
 
   const choices: { key: Mode; title: string; line: string; icon: React.ReactNode }[] = [
     { key: 'email', title: 'Email them for me', line: 'We send a friendly invitation from you.', icon: <Mail className="h-7 w-7" aria-hidden /> },
-    { key: 'copy', title: 'Copy a message or link', line: 'For a text, WhatsApp, social message or post.', icon: <MessageSquareText className="h-7 w-7" aria-hidden /> },
+    { key: 'copy', title: 'Copy a message or link', line: data.minor ? 'For a text, WhatsApp or social message.' : 'For a text, WhatsApp, social message or post.', icon: <MessageSquareText className="h-7 w-7" aria-hidden /> },
   ]
 
   return (

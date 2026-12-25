@@ -42,7 +42,8 @@ export async function InviteProfilePage({ role }: { role: 'COACH' | 'AMBASSADOR'
       <Link href={`${base}/one-a-day`} className={`${kit.quiet} -ml-2`}><ArrowLeft className="h-5 w-5" aria-hidden />Back to Invite</Link>
       <InviteProfileClient
         role={role}
-        name={name?.full ?? ''}
+        // The preview shows the name as the public page does ("Robin C." for an under-18).
+        name={name?.public ?? ''}
         slug={slug}
         photoUrl={photoUrl}
         why={profile?.why ?? ''}
