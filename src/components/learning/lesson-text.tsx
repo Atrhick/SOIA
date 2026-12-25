@@ -128,7 +128,7 @@ function Block({ b, audioKey }: { b: MdBlock; audioKey: string }) {
       return (
         <figure className="my-5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={b.src} alt={b.alt} loading="lazy" decoding="async" className="aspect-[3/2] w-full rounded-md bg-gray-100 object-cover" />
+          <img src={b.src} alt={b.alt} loading="lazy" decoding="async" width={1600} height={900} className="aspect-video w-full rounded-md bg-gray-50 object-contain" />
           {b.caption && <figcaption className="mt-1.5 text-sm leading-snug text-gray-600">{inline(b.caption)}</figcaption>}
         </figure>
       )

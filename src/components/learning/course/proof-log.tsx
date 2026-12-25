@@ -17,7 +17,7 @@ export function ProofLog({ course, done, todo, basePath }: { course: { id: strin
           <Award className="h-6 w-6 text-blue-700" aria-hidden="true" /> Proof I&rsquo;m becoming
         </h1>
         <p className="mt-2 text-gray-700">
-          Not what you plan to do: what you did. Each week ends with one piece of proof. Read them together and you can see who you&rsquo;re becoming.
+          This is a record of things you&rsquo;ve actually done. Each week ends with one piece of proof. Read them together and you can see who you&rsquo;re becoming.
         </p>
       </header>
 
@@ -59,8 +59,9 @@ export function ProofLog({ course, done, todo, basePath }: { course: { id: strin
           <ul className="space-y-1">
             {todo.map((e) => (
               <li key={e.blockId}>
-                <Link href={`${basePath}/${course.id}/${e.lessonId}`} className="inline-flex min-h-[44px] items-center text-blue-800 underline">
-                  {e.weekTitle}: {e.title}
+                <Link href={`${basePath}/${course.id}/${e.lessonId}`} className="flex min-h-[44px] flex-col justify-center py-1 text-blue-800">
+                  <span className="text-sm text-gray-600">{e.weekTitle}</span>
+                  <span className="underline">{e.title}</span>
                 </Link>
               </li>
             ))}

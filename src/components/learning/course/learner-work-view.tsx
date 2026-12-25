@@ -54,7 +54,7 @@ export function LearnerWorkView({ work, backHref, backLabel }: { work: LearnerWo
           <p className="mt-2 text-gray-700">Has not joined this course yet.</p>
         )}
         <p className="mt-3 text-xs text-gray-600">
-          Answers are private: only {work.learner.name}, their coach and the NowTransformed team can see them.
+          Answers are private: only {work.learner.name}, their coach and the NowTRANSFORMED team can see them.
         </p>
       </div>
 

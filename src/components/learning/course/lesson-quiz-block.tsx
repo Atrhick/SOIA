@@ -10,7 +10,7 @@ import { ArrowRight, BookOpen, Check, CheckCircle2, Eye, Lightbulb, Loader2, Loc
 import { answerQuizQuestion, retakeQuiz, revealQuizAnswer } from '@/lib/actions/lms/lesson-quiz'
 import {
   applyAnswer,
-  currentQuestionIndex,
+  displayedQuestionIndex,
   emptyQuizState,
   headingSlug,
   isMulti,
@@ -58,9 +58,9 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
   const questionRef = useRef<HTMLParagraphElement>(null)
   const readOnly = mode === 'viewing-as'
 
-  const index = currentQuestionIndex(content, state)
-  // While feedback shows, stay on the question just answered.
-  const shownIndex = feedback ? content.questions.findIndex((q) => q.id === feedback.questionId) : index
+  const [revealedId, setRevealedId] = useState<string | null>(null)
+  // While feedback or a revealed answer shows, stay on that question (state has moved on).
+  const shownIndex = displayedQuestionIndex(content, state, { feedbackId: feedback?.questionId, revealedId })
   const question: QuizQuestion | undefined = content.questions[shownIndex]
   const qState = question ? state.questions[question.id] : undefined
   const options = useMemo(() => (question ? optionOrder(question, state.round) : []), [question, state.round])
@@ -167,7 +167,6 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
     }
   }
 
-  const [revealedId, setRevealedId] = useState<string | null>(null)
   // After "Show me the answer", keep the answer on screen until they tap Next.
   const advance = (s: QuizState, revealed?: string) => {
     if (revealed) setRevealedId(revealed)
@@ -221,7 +220,7 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
   // ---- Screen ----------------------------------------------------------------------------------
   const summary = roundSummary(content, state)
   const revealedQ = revealedId ? content.questions.find((q) => q.id === revealedId) : null
-  const shown = revealedQ ?? question
+  const shown = question
 
   return (
     <section aria-labelledby={`${uid}-title`} className="my-6 rounded-xl border-2 border-sky-100 bg-sky-50/50 p-4 sm:p-5" data-lesson-quiz>
@@ -236,11 +235,15 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
           <Sparkles className="h-5 w-5 shrink-0 text-sky-700" aria-hidden="true" />
           <span className="min-w-0">Quiz: what stuck?</span>
         </h3>
-        {finishedOnce && (
+        {finishedOnce && (showSummary || state.round <= 1 ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-sm font-medium text-green-800">
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Finished
           </span>
-        )}
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-sm font-medium text-gray-700">
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Finished before
+          </span>
+        ))}
       </div>
       {!showSummary && (
         <p className="mb-3 text-sm text-gray-700">
@@ -262,7 +265,7 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
               ? `All ${summary.total} right first time.`
               : `You got ${summary.rightFirstTime} of ${summary.total} right first time.`}
           </p>
-          <p className="mt-1 text-sm text-gray-700">That&rsquo;s the quiz done for this lesson. The score is just for you.</p>
+          <p className="mt-1 text-sm text-gray-700">That&rsquo;s the quiz done for this lesson. There&rsquo;s no pass mark. Your coach can see which questions were tricky, so you can talk about them.</p>
           {summary.review.length > 0 && (
             <div className="mt-4">
               <p className="text-sm font-medium text-gray-900">Worth a second look:</p>
@@ -485,7 +488,7 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
                 .filter((o) => o.correct && o.why)
                 .map((o) => (
                   <p key={o.id} className="mt-1 text-sm text-gray-800">
-                    <InlineText text={o.why} />
+                    <InlineText text={withoutLeadingRight(o.why)} />
                   </p>
                 ))}
               {revealedQ.why && (

@@ -226,7 +226,7 @@ export function ExerciseBlock({ blockId, title, content, initial, readOnly, read
               </button>
             </span>
           )}
-          {state !== 'error' && <span className="text-gray-600">Only you, your coach and the NowTransformed team can see your answers.</span>}
+          {state !== 'error' && <span className="text-gray-600">Only you, your coach and the NowTRANSFORMED team can see your answers.</span>}
         </div>
       )}
 

@@ -352,7 +352,7 @@ export function CourseViewClient({ course, basePath = '/coach/learning' }: Cours
               </h2>
               <p className="mb-3 text-sm text-gray-700">Everything you&rsquo;ve done that shows who you&rsquo;re becoming, from every week, in one place.</p>
               <Link href={`${basePath}/${course.id}/proof`} className="inline-flex min-h-[44px] items-center font-medium text-blue-800 underline">
-                See my proof
+                Open Proof I&rsquo;m becoming
               </Link>
             </section>
           )}
@@ -397,7 +397,7 @@ export function CourseViewClient({ course, basePath = '/coach/learning' }: Cours
                       )}
                       {m.description && <span className="mt-1 block text-sm text-gray-700">{m.description}</span>}
                       <span className="mt-1 block text-sm text-gray-600">
-                        {m.lessons.length} lessons{minutes ? ` · ${formatMinutes(minutes)}` : ''}
+                        {m.lessons.length} {m.lessons.length === 1 ? 'lesson' : 'lessons'}{minutes ? ` · ${formatMinutes(minutes)}` : ''}
                         {enrollment ? ` · ${done} done` : ''}
                         {!m.isOpen && m.opensAt ? ` · opens ${shortDate(m.opensAt)}` : ''}
                       </span>

@@ -756,7 +756,7 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], li
             className="h-6 w-full cursor-pointer accent-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           />
           <div className="mt-1 flex justify-between text-xs text-gray-600">
-            <span>{started ? `Paragraph ${pos.unit + 1} of ${items.length}` : 'Times are estimates'}</span>
+            <span>{started || pos.unit > 0 ? `Paragraph ${pos.unit + 1} of ${items.length}` : 'Times are estimates'}</span>
             <span>{started ? `${aboutMinutes(remainingSec)} left` : aboutMinutes(total / (prefs.speed || 1))}</span>
           </div>
         </div>
@@ -781,7 +781,7 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], li
               type="button"
               onClick={toggle}
               disabled={!device.ready}
-              aria-label={device.ready ? playLabel : 'Loading the voices on this device'}
+              aria-label={device.ready ? (playLabel === 'Resume' && !started ? `Carry on from paragraph ${pos.unit + 1}` : playLabel) : 'Loading the voices on this device'}
               className="mx-1 flex h-14 w-14 disabled:opacity-60 shrink-0 items-center justify-center rounded-full bg-primary-700 text-white shadow hover:bg-primary-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
             >
               <PlayIcon className="h-6 w-6" aria-hidden="true" />
@@ -794,6 +794,27 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], li
             <SkipForward className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
+
+        {/* Coming back to a lesson: say in words where it will carry on from. */}
+        {!started && pos.unit > 0 && !noVoices && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary-50 px-3 py-2 text-sm text-gray-800">
+            <p className="min-w-0">
+              Carry on from paragraph {pos.unit + 1}
+              {nowLabel && nowLabel !== lessonTitle ? <> in &ldquo;{nowLabel}&rdquo;</> : null}. Tap play.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                jump(0, false)
+                writePlace(listenerId, lessonId, null)
+                save(0)
+              }}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 font-medium text-primary-800 underline hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            >
+              <SkipBack className="h-4 w-4" aria-hidden="true" /> Start from the beginning
+            </button>
+          </div>
+        )}
 
         {sections.length > 1 && (
           <div className="mt-3 border-t pt-2">

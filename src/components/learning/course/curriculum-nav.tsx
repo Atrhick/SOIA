@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 // @ts-expect-error -- the project has no @types/react-dom (react-dom itself ships with Next); typed below
 import { createPortal as untypedCreatePortal } from 'react-dom'
 import Link from 'next/link'
-import { CheckCircle, Circle, Lock, ListOrdered, X, PlayCircle } from 'lucide-react'
+import { CheckCircle, ChevronDown, Circle, Lock, ListOrdered, X, PlayCircle } from 'lucide-react'
 
 const createPortal = untypedCreatePortal as (children: ReactNode, container: Element) => ReactNode
 
@@ -65,22 +65,66 @@ export function CourseProgressBar({ curriculum, compact }: { curriculum: Curricu
   )
 }
 
+/** Courses with more groups than this fold every group except the one being read. */
+const FOLD_AFTER = 3
+
 export function CurriculumList({ curriculum, currentLessonId, lessonHref, onNavigate }: Props & { onNavigate?: () => void }) {
+  const fold = curriculum.modules.length > FOLD_AFTER
+  const currentModule = curriculum.modules.find((m) => m.lessons.some((l) => l.id === currentLessonId))?.id ?? curriculum.modules[0]?.id
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set(currentModule ? [currentModule] : []))
+  const toggle = (id: string) =>
+    setOpenIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
   return (
     <nav aria-label="Course contents">
-      <ol className="space-y-4">
-        {curriculum.modules.map((m, mi) => (
+      <ol className={fold ? 'space-y-1' : 'space-y-4'}>
+        {curriculum.modules.map((m, mi) => {
+          const title = m.title || `Module ${mi + 1}`
+          const done = m.lessons.filter((l) => l.completed).length
+          const open = !fold || openIds.has(m.id)
+          const listId = `curriculum-${m.id}`
+          return (
           <li key={m.id}>
-            <p className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-gray-600">
-              {m.title || `Module ${mi + 1}`}
-            </p>
-            {!m.isOpen && m.opensAt && (
-              <p className="mb-1 flex items-center gap-1 px-2 text-xs text-gray-600">
-                <Lock className="h-3 w-3" aria-hidden="true" />
-                Opens {new Date(m.opensAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-              </p>
+            {fold ? (
+              <button
+                type="button"
+                onClick={() => toggle(m.id)}
+                aria-expanded={open}
+                aria-controls={listId}
+                className={`flex min-h-[44px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${m.id === currentModule ? 'bg-gray-50' : ''}`}
+              >
+                <ChevronDown className={`h-4 w-4 shrink-0 text-gray-600 transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-gray-900">{title}</span>
+                  <span className="block text-xs text-gray-600">
+                    {!m.isOpen && m.opensAt
+                      ? `Opens ${new Date(m.opensAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                      : `${done} of ${m.lessons.length} done`}
+                  </span>
+                </span>
+                {done === m.lessons.length && m.lessons.length > 0 ? (
+                  <CheckCircle className="h-5 w-5 shrink-0 text-green-600" aria-label="All done" />
+                ) : !m.isOpen ? (
+                  <Lock className="h-4 w-4 shrink-0 text-gray-500" aria-label="Not open yet" />
+                ) : null}
+              </button>
+            ) : (
+              <>
+                <p className="mb-1 px-2 text-xs font-semibold uppercase tracking-wide text-gray-600">{title}</p>
+                {!m.isOpen && m.opensAt && (
+                  <p className="mb-1 flex items-center gap-1 px-2 text-xs text-gray-600">
+                    <Lock className="h-3 w-3" aria-hidden="true" />
+                    Opens {new Date(m.opensAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                  </p>
+                )}
+              </>
             )}
-            <ol>
+            {open && (
+            <ol id={listId} className={fold ? 'mb-2 ml-3 border-l pl-1' : ''}>
               {m.lessons.map((l) => {
                 const current = l.id === currentLessonId
                 const Icon = !m.isOpen ? Lock : l.completed ? CheckCircle : current ? PlayCircle : Circle
@@ -118,8 +162,10 @@ export function CurriculumList({ curriculum, currentLessonId, lessonHref, onNavi
                 )
               })}
             </ol>
+            )}
           </li>
-        ))}
+          )
+        })}
       </ol>
     </nav>
   )

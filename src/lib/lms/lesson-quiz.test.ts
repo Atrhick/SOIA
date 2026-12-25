@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   applyAnswer,
   currentQuestionIndex,
+  displayedQuestionIndex,
   emptyQuizState,
   firstTryCorrect,
   headingSlug,
@@ -169,5 +170,32 @@ describe('headingSlug', () => {
   it('makes stable anchors', () => {
     expect(headingSlug("Proof I'm **becoming**")).toBe('h-proof-im-becoming')
     expect(headingSlug('The story you tell yourself')).toBe('h-the-story-you-tell-yourself')
+  })
+})
+
+describe('question on screen', () => {
+  it('after "Show me the answer" keeps the revealed question, not the next one', () => {
+    const c = quiz()
+    const [a, b] = c.questions
+    let s = emptyQuizState(c)
+    s = applyAnswer(c, s, a.id, [a.options[0].id]).state
+    s = applyAnswer(c, s, a.id, [a.options[2].id]).state
+    s = revealAnswer(c, s, a.id)
+    expect(currentQuestionIndex(c, s)).toBe(1) // state has moved on
+    expect(displayedQuestionIndex(c, s, { revealedId: a.id })).toBe(0) // screen has not
+    expect(displayedQuestionIndex(c, s)).toBe(1)
+    // On the last question the round is over, but the revealed question still shows.
+    s = applyAnswer(c, s, b.id, [b.options[2].id]).state
+    s = applyAnswer(c, s, b.id, [b.options[2].id]).state
+    s = revealAnswer(c, s, b.id)
+    expect(currentQuestionIndex(c, s)).toBe(-1)
+    expect(displayedQuestionIndex(c, s, { revealedId: b.id })).toBe(1)
+  })
+
+  it('after a right answer keeps the answered question until Next', () => {
+    const c = quiz()
+    const [a] = c.questions
+    const s = applyAnswer(c, emptyQuizState(c), a.id, [a.options[1].id]).state
+    expect(displayedQuestionIndex(c, s, { feedbackId: a.id })).toBe(0)
   })
 })

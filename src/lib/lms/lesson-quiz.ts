@@ -181,6 +181,24 @@ export function applyAnswer(content: LessonQuizContent, state: QuizState, questi
 }
 
 /** Wrong tries before "Show me the answer" is offered. */
+/**
+ * The question on screen. After an answer (feedback) or "Show me the answer" (revealed) the
+ * state has already moved on, but the screen must keep showing the question just answered,
+ * with its own options. Returns -1 when the round is over.
+ */
+export function displayedQuestionIndex(
+  content: LessonQuizContent,
+  state: QuizState,
+  hold: { feedbackId?: string | null; revealedId?: string | null } = {}
+): number {
+  const held = hold.revealedId ?? hold.feedbackId
+  if (held) {
+    const i = content.questions.findIndex((q) => q.id === held)
+    if (i >= 0) return i
+  }
+  return currentQuestionIndex(content, state)
+}
+
 export const REVEAL_AFTER = 2
 
 /** "Show me the answer": the question counts as done this round, not as right. */
