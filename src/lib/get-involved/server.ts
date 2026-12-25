@@ -86,10 +86,18 @@ export async function ensureInviteSlug(userId: string): Promise<string> {
 
 export async function inviterBySlug(slug: string) {
   if (!slug) return null
-  const u = await prisma.user.findUnique({ where: { inviteSlug: slug }, select: { id: true, status: true, role: true, extraRoles: true } })
+  const u = await prisma.user.findUnique({ where: { inviteSlug: slug }, select: { id: true, status: true, role: true, extraRoles: true, invitePageOffAt: true } })
   // Only coaches and ambassadors (main or extra role) have a One-A-Day page, leaderboard place and My Team.
   if (!u || u.status !== 'ACTIVE' || !inviterRoleOf(u)) return null
-  return u
+  // Release B: a 17-and-under whose parent didn't turn the public invite page on has no page at all.
+  if (u.invitePageOffAt) return null
+  return { id: u.id, status: u.status, role: u.role, extraRoles: u.extraRoles }
+}
+
+/** Release B: true when this user's public invite page and link are off (see User.invitePageOffAt). */
+export async function invitePageOff(userId: string): Promise<boolean> {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { invitePageOffAt: true } })
+  return !!u?.invitePageOffAt
 }
 
 /** Users who can invite: Coach or Ambassador as their main role or an extra one. */

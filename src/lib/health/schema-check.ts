@@ -27,6 +27,10 @@ export const SCHEMA_PROBES: Probe[] = [
   () => prisma.adminNotification.findFirst({ where: { type: 'PARENT_CONSENT' }, select: { id: true } }),
   // Release A (privacy fixes): admin-only interview notes.
   () => prisma.ambassadorOnboardingProgress.findFirst({ select: { id: true, adminNotes: true } }),
+  // Release B (parent approves the role): prospect_role_approvals, read by every Join page and login for
+  // 17 and under, and User.invitePageOffAt, read by every /join/<slug>.
+  () => prisma.prospectRoleApproval.findFirst({ select: { id: true, tokenHash: true, linkNonce: true, termsVersion: true, approvedAt: true, publicInvitePage: true, reminder2SentAt: true } }),
+  () => prisma.user.findFirst({ select: { id: true, invitePageOffAt: true } }),
 ]
 
 export const CACHE_MS = 60_000

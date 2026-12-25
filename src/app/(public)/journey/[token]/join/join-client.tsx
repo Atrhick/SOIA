@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, CreditCard, Eye, EyeOff, Loader2, Mail } from 'lucide-react'
-import { acceptTermsAndJoin, createMyLogin, startJourneyCheckout } from '@/lib/actions/journey-join'
+import { acceptTermsAndJoin, createMyLogin, sendParentRoleApproval, startJourneyCheckout } from '@/lib/actions/journey-join'
 import { journeyBtn, journeyCard } from '@/components/get-involved/join-shell'
 
 interface Base { firstName: string; inviterName: string | null; roleLabel: string; email: string }
@@ -20,6 +20,8 @@ export type JoinView =
   | (Base & { kind: 'payment'; amount: string; billing: string; termsVersion: number | null; acceptedAt: string | null; online: boolean; failed: boolean; notice: 'paid' | 'cancelled' | null })
   | (Base & { kind: 'login'; paymentReceived: boolean })
   | (Base & { kind: 'coach'; passwordSaved: boolean; paymentReceived: boolean })
+  /** Release B: a 17-and-under waits here until their parent approves the role. */
+  | (Base & { kind: 'parent'; parentFirst: string; state: 'NONE' | 'WAITING' | 'EXPIRED' | 'DECLINED' | 'TERMS_CHANGED' | 'APPROVED'; sentAt: string | null })
 
 const asA = (label: string) => `${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label}`
 const PW_HINT = 'At least 8 characters, with an upper-case letter, a lower-case letter and a number.'
@@ -28,6 +30,7 @@ export function JoinClient({ token, view }: { token: string; view: JoinView }) {
   if (view.kind === 'payment') return <Payment token={token} v={view} />
   if (view.kind === 'login') return <Login token={token} v={view} />
   if (view.kind === 'coach') return <CoachMatch v={view} />
+  if (view.kind === 'parent') return <ParentWait token={token} v={view} />
   return <Terms token={token} v={view} />
 }
 
@@ -57,6 +60,54 @@ function CoachMatch({ v }: { v: Extract<JoinView, { kind: 'coach' }> }) {
         </div>
       </div>
       <p className="text-sm text-gray-600">There&apos;s nothing else to do for now. You can come back to this link at any time to see where things stand.</p>
+    </div>
+  )
+}
+
+/** Release B: "Waiting for <parent>" with a rate-limited Send again. */
+function ParentWait({ token, v }: { token: string; v: Extract<JoinView, { kind: 'parent' }> }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const who = v.parentFirst || 'your parent'
+  const declined = v.state === 'DECLINED'
+  const neverSent = v.state === 'NONE' || v.state === 'TERMS_CHANGED' || v.state === 'EXPIRED'
+  async function send() {
+    setBusy(true); setMsg(null)
+    try {
+      const r = await sendParentRoleApproval(token)
+      setMsg(r.ok ? { ok: true, text: r.message } : { ok: false, text: r.error })
+      if (r.ok) router.refresh()
+    } catch {
+      setMsg({ ok: false, text: 'Something went wrong. Please try again.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className={journeyCard}>
+      <InvitedBy name={v.inviterName} />
+      <h1 className="text-2xl md:text-3xl font-bold text-gray-900">{declined ? `${who} has said no for now` : `Waiting for ${who}`}</h1>
+      {declined ? (
+        <p className="text-gray-700">Thanks for everything you&apos;ve done so far, {v.firstName}. Because you&apos;re 17 or under, {who} has to say yes before we make your login, and they&apos;ve decided not to for now. That&apos;s okay. Nothing has been deleted. If things change, they can talk to the person who ran your call.</p>
+      ) : (
+        <>
+          <p className="text-gray-700">
+            Because you&apos;re 17 or under, {who} has to say yes to the {v.roleLabel} role before we make your login.
+            {v.state === 'TERMS_CHANGED' ? ` The ${v.roleLabel} terms have changed since they said yes, so they need to look at the new version.` : ''}
+            {v.state === 'EXPIRED' ? ' The link we sent them has expired.' : ''}
+            {' '}When they do, we&apos;ll email you, and you&apos;ll come back here to agree to the terms yourself and choose your password.
+          </p>
+          {v.state === 'WAITING' && v.sentAt && <p className="text-sm text-gray-600">We emailed {who} a link on {new Date(v.sentAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}. Ask them to check their email, and their spam folder.</p>}
+          <div className="flex flex-wrap gap-3">
+            <button type="button" onClick={send} disabled={busy} className={`${journeyBtn} sm:w-auto sm:px-6`}>
+              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{neverSent ? `Send the link to ${who}` : 'Send again'}
+            </button>
+            <button type="button" onClick={() => router.refresh()} className="min-h-11 px-4 rounded-xl border border-gray-300 bg-white text-gray-800 font-semibold">They&apos;ve said yes: check again</button>
+          </div>
+          {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-sm rounded-lg px-3 py-2 border ${msg.ok ? 'text-green-800 bg-green-50 border-green-200' : 'text-red-700 bg-red-50 border-red-200'}`}>{msg.text}</p>}
+        </>
+      )}
     </div>
   )
 }
@@ -277,7 +328,7 @@ function Login({ token, v }: { token: string; v: Extract<JoinView, { kind: 'logi
     try {
       const r = await createMyLogin(token, { password })
       if (!r.ok) { setError(r.error); setPwError(r.fieldErrors?.password); setBusy(false); return }
-      if (r.next === 'coach') { router.refresh(); setBusy(false); return }
+      if (r.next === 'coach' || r.next === 'parent') { router.refresh(); setBusy(false); return }
       router.push(`/journey/${token}/welcome`)
     } catch {
       setError('Something went wrong. Please try again.')

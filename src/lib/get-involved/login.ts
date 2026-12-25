@@ -15,6 +15,7 @@ import { accountReadyEmail } from './emails/joined'
 import { sendInviterJoined } from './emails/team'
 import { emailEquals, notifyAdmins, transitionStatus } from './server'
 import { prospectRoleConfig } from './roles'
+import { NEEDS_PARENT_ERROR, roleApprovalGate } from './role-approval'
 
 /** Where an inviter's My Team page is. */
 export function teamPathFor(role: string): string {
@@ -26,7 +27,7 @@ export const hashJourneyPassword = (plain: string) => bcrypt.hash(plain, 12)
 
 export type CreateLoginResult =
   | { ok: true; userId: string; userRole: string; needsPasswordSetup: boolean }
-  | { ok: false; error: string; code?: 'NEEDS_COACH' }
+  | { ok: false; error: string; code?: 'NEEDS_COACH' | 'NEEDS_PARENT' }
 
 export const NEEDS_COACH_ERROR = 'We need to match you with a coach first. Our team has been told and will email you as soon as your login is ready.'
 const NEEDS_COACH_TITLE = 'Ambassador needs a coach'
@@ -85,6 +86,12 @@ export async function createJourneyLogin(prospectId: string, opts: { passwordHas
   const coachId = sponsorCoachId(p.invitedBy, opts.coachProfileId)
   if (userRole === 'AMBASSADOR' && !coachId) return { ok: false, error: NEEDS_COACH_ERROR, code: 'NEEDS_COACH' }
 
+  // Release B: no login for a 17-and-under until their parent has approved this role and the live terms.
+  const gate = await roleApprovalGate(p.id)
+  if (gate.needed && !gate.allowed) return { ok: false, error: NEEDS_PARENT_ERROR, code: 'NEEDS_PARENT' }
+  // Without the parent's separate tick, a new 17-and-under's public invite page stays off.
+  const invitePageOffAt = gate.needed && !gate.publicInvitePage ? new Date() : null
+
   const supplied = opts.passwordHash ?? p.pendingPasswordHash
   const passwordHash = supplied ?? (await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 12))
   const minor = p.ageRange === 'UNDER_18'
@@ -96,7 +103,7 @@ export async function createJourneyLogin(prospectId: string, opts: { passwordHas
       // moment, can't both win. The whole transaction rolls back on STALE.
       const moved = await transitionStatus(tx, p.id, p.status, 'ACCOUNT_CREATED', opts.byUserId ?? null, `Login created (${cfg.label})`, { where: { userId: null } })
       if (!moved) throw new Error('STALE')
-      const user = await tx.user.create({ data: { email, password: passwordHash, role: userRole, status: 'ACTIVE' } })
+      const user = await tx.user.create({ data: { email, password: passwordHash, role: userRole, status: 'ACTIVE', invitePageOffAt } })
       let coachProfileId: string | null = null
       if (userRole === 'COACH') {
         const coach = await tx.coachProfile.create({

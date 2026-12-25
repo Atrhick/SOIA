@@ -66,6 +66,9 @@ model User {
   invitePhoto             String?               @db.Text // small JPEG data URL from the invite profile
   inviteWhy               String? // one line, "why I do this"
   inviteProgramId         String? // program their main link shares (null = latest approved)
+  // Release B: set for a 17-and-under who joined without their parent's tick for the public invite page.
+  // While set, /join/<slug> is off and the invite tools are hidden. null = on (everyone before Release B).
+  invitePageOffAt         DateTime?
   outreachShares          OutreachShare[]
   outreachInvites         OutreachInvite[]
   outreachGroups          OutreachGroupMember[]
@@ -2413,6 +2416,7 @@ model Prospect {
   notAFitAt                 DateTime?
   notes                     ProspectNote[]
   partnerCodes              PartnerCode[]
+  roleApproval              ProspectRoleApproval?
 
   @@index([email])
   @@index([status])
@@ -3296,13 +3300,14 @@ model GetInvolvedRoleConfig {
 // Every saved version of a role's terms. Never edited or deleted: a prospect is bound
 // to the version that was live when they accepted. Live = highest version for the role.
 model GetInvolvedRoleTerms {
-  id          String          @id @default(cuid())
+  id          String                 @id @default(cuid())
   role        GetInvolvedRole
   version     Int
-  body        String          @db.Text
+  body        String                 @db.Text
   createdById String?
-  createdAt   DateTime        @default(now())
+  createdAt   DateTime               @default(now())
   acceptedBy  Prospect[]
+  approvals   ProspectRoleApproval[]
 
   @@unique([role, version])
   @@map("get_involved_role_terms")
@@ -4352,4 +4357,41 @@ model AmbassadorParentConsent {
   updatedAt DateTime @updatedAt
 
   @@map("ambassador_parent_consents")
+}
+
+// Release B (2026-12-25): a parent's approval of the role and terms chosen for a 17-and-under prospect.
+// One row per prospect, for the current role choice (role + roleChosenAt = Prospect.journeyRoleChosenAt).
+// Choosing another role resets it. No login is made for a 17-and-under until this is approved for the
+// current role and the live terms version. Rules in src/lib/get-involved/role-approval-core.ts.
+model ProspectRoleApproval {
+  id               String               @id @default(cuid())
+  prospectId       String               @unique
+  prospect         Prospect             @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  role             GetInvolvedRole
+  roleChosenAt     DateTime
+  termsId          String
+  terms            GetInvolvedRoleTerms @relation(fields: [termsId], references: [id], onDelete: Restrict)
+  termsVersion     Int
+  /// Random; the emailed token is HMAC(secret, nonce), so reminders can repeat the same link.
+  linkNonce        String
+  /// SHA-256 of the emailed token.
+  tokenHash        String               @unique
+  /// When this link was issued (it works for 14 days). Reminders count from here.
+  requestedAt      DateTime
+  lastSentAt       DateTime
+  sendCount        Int                  @default(1)
+  reminder1SentAt  DateTime?
+  reminder2SentAt  DateTime?
+  /// Set only by the parent's button on /role-approval/[token].
+  approvedAt       DateTime?
+  signature        String?
+  relationship     String?
+  /// The parent's separate, optional tick for the public invite page.
+  publicInvitePage Boolean              @default(false)
+  declinedAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("prospect_role_approvals")
 }

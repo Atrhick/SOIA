@@ -5,6 +5,7 @@ import { journeyFactsFor, journeyLinkUsable, prospectForJourney } from '@/lib/ge
 import { getLiveTerms, prospectRoleConfig } from '@/lib/get-involved/roles'
 import { userDisplayName } from '@/lib/get-involved/server'
 import { needsCoachMatch } from '@/lib/get-involved/login'
+import { approvalSummary } from '@/lib/get-involved/role-approval'
 import { onlinePaymentAvailableFor } from '@/lib/payments'
 import { JoinShell, journeyBtn, journeyCard } from '@/components/get-involved/join-shell'
 import { JourneyExpired } from '@/components/get-involved/journey-expired'
@@ -48,8 +49,12 @@ export default async function JoinPage({ params, searchParams }: { params: { tok
   const paid = isPaidRole(cfg)
   const base = { firstName: p.firstName, inviterName: inviter, roleLabel: cfg.label, email: p.email }
   const online = paid && onlinePaymentAvailableFor(cfg.billing)
+  // Release B: a 17-and-under without a login waits here until their parent approves the role (checked again on the server).
+  const approval = p.ageRange === 'UNDER_18' && !p.userId && pos.stage !== 'PAYMENT' ? await approvalSummary(p.id) : null
   let view: JoinView
-  if (pos.stage === 'TERMS') {
+  if (approval?.needed && approval.state !== 'APPROVED') {
+    view = { kind: 'parent', ...base, parentFirst: approval.parentFirst, state: approval.state, sentAt: approval.sentAt }
+  } else if (pos.stage === 'TERMS') {
     const terms = await getLiveTerms(cfg.role)
     view = {
       kind: 'terms', ...base, paid,

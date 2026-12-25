@@ -18,7 +18,8 @@ import { primeEmailFooter } from '@/lib/get-involved/emails/footer-settings'
 import { inviteEmail } from '@/lib/get-involved/emails/invite'
 import { getInviteProfile, getRegularPrices, getSignupOffer } from '@/lib/get-involved/offer'
 import { invitePrograms } from '@/lib/get-involved/program-welcome-server'
-import { ensureInviteSlug, rateLimited, userDisplayName } from '@/lib/get-involved/server'
+import { ensureInviteSlug, invitePageOff, rateLimited, userDisplayName } from '@/lib/get-involved/server'
+import { INVITE_PAGE_OFF } from '@/lib/get-involved/role-approval-core'
 import { getGeneralScripts, loadProgramPitches } from '@/lib/get-involved/scripts-server'
 import { hasBlank, resolveScript } from '@/lib/get-involved/scripts'
 import { disclosureLine, MAIN_LINK_PROGRAM } from '@/lib/get-involved/outreach-templates'
@@ -62,6 +63,9 @@ export async function sendInvites(input: unknown): Promise<Response> {
   const role = session.user.role
   // Burst guard on top of the daily limit (double taps, scripts).
   if (rateLimited(`gi-invite:${userId}`, 10, 10 * 60_000)) return { ok: false, error: 'Too many sends in a few minutes. Please wait a little and try again.' }
+
+  // Release B: these emails carry the sender's invite link, which is off for some 17-and-unders.
+  if (await invitePageOff(userId)) return { ok: false, error: INVITE_PAGE_OFF }
 
   const { programId, personalLine } = parsed.data
   const now = new Date()

@@ -22,13 +22,14 @@ import { clientIp, emailInviter, isStatusConflict, notifyAdmins, rateLimited } f
 import { ensureLiveTerms, getLiveTerms, prospectRoleConfig } from '@/lib/get-involved/roles'
 import { extendJourneyLink, journeyLink, journeyLinkUsable, prospectForJourney } from '@/lib/get-involved/journey'
 import { completeJourney, hashJourneyPassword } from '@/lib/get-involved/login'
+import { NEEDS_PARENT_ERROR, roleApprovalGate, sendRoleApproval } from '@/lib/get-involved/role-approval'
 import { markJourneyPaid, openJourneyPayment } from '@/lib/get-involved/payment'
 import { afterLoginExtras } from '@/lib/get-involved/after-login'
 import { CheckoutError, getPaymentProvider, onlinePaymentAvailableFor } from '@/lib/payments'
 import { newClientRequestId } from '@/lib/payments/invo'
 
 export type JoinResult =
-  | { ok: true; next: 'welcome' | 'payment' | 'coach' }
+  | { ok: true; next: 'welcome' | 'payment' | 'coach' | 'parent' }
   | { ok: false; error: string; fieldErrors?: { accept?: string; password?: string } }
 
 const GENERIC = 'This link is no longer valid. Please ask for a new one below.'
@@ -76,6 +77,9 @@ export async function acceptTermsAndJoin(token: string, input: unknown): Promise
   if (!canAcceptTerms(p.status) || p.roleTermsAcceptedAt) {
     return { ok: false, error: p.roleTermsAcceptedAt ? 'You have already accepted the terms. Please reload the page.' : 'This step is not open yet. Please reload the page.' }
   }
+  // Release B: a 17-and-under accepts the terms only after their parent has approved the role.
+  const gate = await roleApprovalGate(p.id)
+  if (gate.needed && !gate.allowed) return { ok: false, error: NEEDS_PARENT_ERROR }
 
   const fieldErrors: { accept?: string; password?: string } = {}
   if (!parsed.data.accept) fieldErrors.accept = `Please tick the box to accept the ${cfg.label} terms.`
@@ -124,6 +128,7 @@ export async function acceptTermsAndJoin(token: string, input: unknown): Promise
     const r = await completeJourney(p.id, { passwordHash })
     // Waiting for a coach: the terms and password are saved; the Join page explains what happens next.
     if (!r.ok && r.code === 'NEEDS_COACH') return { ok: true, next: 'coach' }
+    if (!r.ok && r.code === 'NEEDS_PARENT') return { ok: true, next: 'parent' }
     if (!r.ok) return { ok: false, error: r.error }
     await afterLoginExtras(p.id)
     return { ok: true, next: 'welcome' }
@@ -168,14 +173,42 @@ export async function createMyLogin(token: string, input: unknown): Promise<Join
 
   const passwordHash = await hashJourneyPassword(pw.data)
   const r = await completeJourney(p.id, { passwordHash })
-  if (!r.ok && r.code === 'NEEDS_COACH') {
-    // Keep this password for when an admin places them with a coach.
+  if (!r.ok && (r.code === 'NEEDS_COACH' || r.code === 'NEEDS_PARENT')) {
+    // Keep this password for when an admin places them with a coach, or the parent says yes.
     await prisma.prospect.updateMany({ where: { id: p.id, userId: null }, data: { pendingPasswordHash: passwordHash } })
-    return { ok: true, next: 'coach' }
+    return { ok: true, next: r.code === 'NEEDS_COACH' ? 'coach' : 'parent' }
   }
   if (!r.ok) return { ok: false, error: r.error }
   await afterLoginExtras(p.id)
   return { ok: true, next: 'welcome' }
+}
+
+/**
+ * Release B: the young person's "Send to <parent>" / "Send again" on the Join page. Rate limited per
+ * link and per IP; the same link is re-sent while it still works. Never reveals the parent's address.
+ */
+export async function sendParentRoleApproval(token: string): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  const t = tokenSchema.safeParse(token)
+  if (!t.success) return { ok: false, error: GENERIC }
+  const ip = await clientIp()
+  if (rateLimited(`role-approval-teen:${ip}`, 10, 60 * 60_000) || rateLimited(`role-approval-teen-t:${t.data}`, 3, 60 * 60_000)) {
+    return { ok: false, error: 'We have sent it a few times already. Please wait an hour, or ask them to check their spam folder.' }
+  }
+  const p = await prospectForJourney(t.data)
+  if (!p || !journeyLinkUsable(p)) return { ok: false, error: GENERIC }
+  const parentFirst = (p.parentName ?? '').trim().split(/\s+/)[0] || 'your parent'
+  const r = await sendRoleApproval(p.id, { byUserId: null, source: 'TEEN' })
+  if (r.ok) return { ok: true, message: r.emailed ? `Sent. Ask ${parentFirst} to check their email.` : `We couldn't send the email just now. Please try again in a few minutes.` }
+  if (r.code === 'BLOCKED' || r.code === 'NO_EMAIL') {
+    // Something the team has to fix first: tell admins (at most once a day per person), not the young person's problem.
+    if (!rateLimited(`role-approval-blocked:${p.id}`, 1, 24 * 60 * 60_000)) {
+      await notifyAdmins('Parent approval link can\'t be sent', `${p.firstName} is waiting for their parent's approval, but the link can't go out: ${r.code === 'NO_EMAIL' ? 'there is no parent email on file.' : (r.blockers ?? []).join(' ')}`, p.id).catch(() => {})
+    }
+    return { ok: false, error: "We're still getting a couple of things ready for your role. Our team has been told and will email you." }
+  }
+  if (r.code === 'DECLINED') return { ok: false, error: `${parentFirst} has said no to this role for now.` }
+  if (r.code === 'APPROVED') return { ok: true, message: `${parentFirst} has already said yes. Please reload the page.` }
+  return { ok: false, error: r.error }
 }
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; error: string }

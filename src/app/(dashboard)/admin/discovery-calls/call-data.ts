@@ -17,6 +17,7 @@ import { channelLabel } from '@/lib/get-involved/outreach-stats'
 import type { CallRow } from './calls-client'
 import type { CallRecordData } from './[id]/call-record-client'
 import type { BlockedDay } from './availability/blocked-dates-client'
+import { approvalSummary } from '@/lib/get-involved/role-approval'
 
 /** Staff see times in their own host time zone, or Central Time if they are not a host. */
 export async function staffTimeZone(userId: string): Promise<string> {
@@ -75,11 +76,12 @@ export async function loadCallRecord(callId: string, opts: { tz: string; admin: 
   const minor = p.ageRange === 'UNDER_18'
   const dateOnly = (d: Date) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: opts.tz }).format(d)
 
-  const [configs, state, host, inviter] = await Promise.all([
+  const [configs, state, host, inviter, approval] = await Promise.all([
     listRoleConfigs(),
     journeyStateFor(p),
     call.hostId ? userDisplayName(call.hostId) : null,
     p.invitedById ? userDisplayName(p.invitedById) : null,
+    minor ? approvalSummary(p.id) : null,
   ])
   const pos = journeyPosition(state.facts)
   const role = isGetInvolvedRole(p.journeyRole) ? (p.journeyRole as GetInvolvedRoleValue) : null
@@ -129,6 +131,7 @@ export async function loadCallRecord(callId: string, opts: { tz: string; admin: 
     closed: pos.stage === 'CLOSED',
     tz: opts.tz,
     prospectHref: opts.admin ? `/admin/prospects/${p.id}` : null,
+    approval: approval?.needed || approval?.approvedAt || approval?.declinedAt ? approval : null,
   }
 }
 

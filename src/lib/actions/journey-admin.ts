@@ -211,6 +211,7 @@ export async function assignCoachAndCreateLogin(prospectId: string, input: z.inp
   if (!p.roleTermsAcceptedAt) return { error: 'They have not accepted the terms yet.' }
   // Uses the password the prospect chose on the Join page (kept as pendingPasswordHash) when there is one.
   const r = await completeJourney(p.id, { byUserId: g.session.user.id, coachProfileId: coach.id })
+  if (!r.ok && r.code === 'NEEDS_PARENT') return { error: "Their parent hasn't approved the role yet, so no login can be made. Send the approval link from their call record." }
   if (!r.ok) return { error: r.error }
   // Same extras as the Join page: ambassador onboarding tasks, and a parent login for 17 and under.
   await afterLoginExtras(p.id)

@@ -6,7 +6,7 @@ import { CLOSED_BODY, CLOSED_TITLE } from '@/lib/get-involved/journey-page'
 import { appUrl } from '@/lib/get-involved/emails'
 import { journeyFactsFor, journeyLinkUsable, prospectForJourney } from '@/lib/get-involved/journey'
 import { prospectRoleConfig } from '@/lib/get-involved/roles'
-import { ensureInviteSlug, userDisplayName } from '@/lib/get-involved/server'
+import { ensureInviteSlug, invitePageOff, userDisplayName } from '@/lib/get-involved/server'
 import { journeyBtn, journeyCard } from '@/components/get-involved/join-shell'
 import { JourneyExpired } from '@/components/get-involved/journey-expired'
 import { WelcomeClient } from './welcome-client'
@@ -57,7 +57,8 @@ export default async function WelcomePage({ params }: { params: { token: string 
   const inviter = p.invitedById ? (await userDisplayName(p.invitedById))?.public ?? null : null
   let inviteUrl: string | null = null
   // Only coaches and ambassadors have a One-A-Day page and leaderboard for their invites.
-  if (inviterRoleOf(user)) {
+  // Release B: no link for a 17-and-under whose parent didn't turn the public invite page on.
+  if (inviterRoleOf(user) && !(await invitePageOff(p.userId))) {
     try { inviteUrl = appUrl(`/join/${await ensureInviteSlug(p.userId)}`) } catch { inviteUrl = null }
   }
   const paid = p.payment?.status === 'COMPLETED'

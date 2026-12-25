@@ -9,6 +9,7 @@
  *   on day 2 and day 7, the "Maybe later" check-in.
  * - Deletes under-18 sign-ups whose parent never answered within 14 days.
  * - Journey reminders (assessment after 2 days; orientation at the time the prospect picked).
+ * - Release B: reminders to a parent who hasn't answered the role approval link (day 2 and day 7, same link).
  * - Program page reminders (program-info/reminders.ts): day 3/7 reminders to page owners 9:00-19:00 Central,
  *   day-10 stalls to the team.
  * - Bell and phone notices to the inviter and admins when someone has not booked a call (day 2, day 10; no-call-notices.ts).
@@ -33,6 +34,7 @@ import { runProgramPageReminders } from '@/lib/program-info/reminders'
 import { primeEmailFooter } from '@/lib/get-involved/emails/footer-settings'
 import { dayBeforeReminderEmail } from '@/lib/get-involved/emails/reminders'
 import { runGuestJobs } from '@/lib/event-plans/guests-jobs'
+import { runRoleApprovalReminders } from '@/lib/get-involved/role-approval'
 
 export const dynamic = 'force-dynamic'
 
@@ -110,6 +112,7 @@ export async function POST(req: Request) {
     const deleted = await sweepUnansweredConsent()
     const journey = await runJourneyReminders()
     const outreach = await runOutreachEmails()
+    const roleApprovals = await runRoleApprovalReminders().catch((e) => { console.error('[CRON] role approval reminders failed', e); return 0 })
     const programPages = await runProgramPageReminders().catch((e) => { console.error('[CRON] program page reminders failed', e); return null })
     const draftNotices = await runDraftNotices().catch((e) => { console.error('[CRON] draft notices failed', e); return null })
     const adminDigest = await runAdminDigest().catch((e) => { console.error('[CRON] admin digest failed', e); return 0 })
@@ -118,7 +121,7 @@ export async function POST(req: Request) {
     // Event plans Phase 3: guest consent reminders/expiry (only with EVENT_PLANNING on) and the 180-day erase (always runs).
     let guests: Awaited<ReturnType<typeof runGuestJobs>> | null = null
     try { guests = await runGuestJobs(new Date()) } catch (e) { console.error('[CRON] guest jobs failed', e) }
-    return NextResponse.json({ ok: true, sent, deleted, journey, outreach, programPages, draftNotices, adminDigest, noCallNotices, messageEmails, guests })
+    return NextResponse.json({ ok: true, sent, deleted, journey, outreach, roleApprovals, programPages, draftNotices, adminDigest, noCallNotices, messageEmails, guests })
   } catch (e) {
     console.error('[CRON] discovery reminders failed', e)
     return NextResponse.json({ ok: false }, { status: 500 })

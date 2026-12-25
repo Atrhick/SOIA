@@ -1,10 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Check, Loader2, Video } from 'lucide-react'
 import { decideAfterCall, saveCallRecord } from '@/lib/actions/discovery-admin'
+import { hostRoleApprovalStatus, hostSendRoleApproval } from '@/lib/actions/role-approval'
+import type { ApprovalSummary } from '@/lib/get-involved/role-approval'
 import { CALL_OUTCOMES, CALL_TOPICS, CallOutcome, PARENT_RELATIONSHIPS, callRecordSubmitLabel } from '@/lib/get-involved/call-record'
 import type { GetInvolvedRoleValue } from '@/lib/get-involved/core'
 
@@ -28,6 +30,8 @@ export interface CallRecordData {
   tz: string
   /** Link to the full prospect record (admins only); null for a coach host. */
   prospectHref: string | null
+  /** Release B: the parent's approval of a 17-and-under's role (null when not needed). */
+  approval?: ApprovalSummary | null
 }
 
 const whenIn = (iso: string, tz: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: tz, timeZoneName: 'short' }).format(new Date(iso))
@@ -315,6 +319,7 @@ function Recorded({ data, onDone }: { data: CallRecordData; onDone: (m: string) 
   const { call, prospect: p } = data
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start">
+      {call.status === 'KEPT' && data.approval && <RoleApprovalPanel callId={call.id} initial={data.approval} tz={data.tz} admin={!!data.prospectHref} />}
       <section className={`${card} space-y-3 min-w-0`}>
         <h2 className={h2}>Call record</h2>
         <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[160px_minmax(0,1fr)] text-sm">
@@ -388,5 +393,104 @@ function DecideLater({ data, onDone }: { data: CallRecordData; onDone: (m: strin
         {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{busy ? 'Saving…' : label}
       </button>
     </form>
+  )
+}
+
+/**
+ * Release B: right after Kept + role for a 17-and-under. The host sends the parent the approval link
+ * while they're still on the call, and sees the answer without reloading (polls every 4 seconds
+ * while waiting, for up to 30 minutes).
+ */
+function RoleApprovalPanel({ callId, initial, tz, admin }: { callId: string; initial: ApprovalSummary; tz: string; admin: boolean }) {
+  const [a, setA] = useState<ApprovalSummary>(initial)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; blockers?: string[] } | null>(null)
+  const [askAgain, setAskAgain] = useState(false)
+  const first = a.parentFirst || 'their parent'
+  const at = (iso: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: tz, timeZoneName: 'short' }).format(new Date(iso))
+
+  useEffect(() => {
+    if (a.state !== 'WAITING') return
+    const started = Date.now()
+    const id = setInterval(async () => {
+      if (Date.now() - started > 30 * 60_000) { clearInterval(id); return }
+      try {
+        const r = await hostRoleApprovalStatus(callId)
+        if ('summary' in r && r.summary) { setA(r.summary); if (r.summary.state !== 'WAITING') setMsg(null) }
+      } catch { /* try again next tick */ }
+    }, 4000)
+    return () => clearInterval(id)
+  }, [a.state, callId])
+
+  async function send(opts: { askAgainAfterNo?: boolean } = {}) {
+    setBusy(true); setMsg(null)
+    try {
+      const r = await hostSendRoleApproval(callId, opts)
+      if ('error' in r) setMsg({ ok: false, text: r.error, blockers: r.blockers })
+      else { setMsg({ ok: true, text: r.message }); if (r.summary) setA(r.summary); setAskAgain(false) }
+    } catch {
+      setMsg({ ok: false, text: 'Something went wrong. Please try again.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const blocked = a.blockers.length > 0
+  const sendBtn = (label: string, opts: { askAgainAfterNo?: boolean } = {}) => (
+    <button type="button" onClick={() => send(opts)} disabled={busy || blocked || !a.hasParentEmail}
+      className={`w-full min-h-12 px-4 py-2 rounded-xl bg-primary-700 hover:bg-primary-800 text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 ${focus}`}>
+      {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{label}
+    </button>
+  )
+
+  return (
+    <section className={`${card} space-y-3 min-w-0 lg:col-span-2 border-2 ${a.state === 'APPROVED' ? 'border-green-300' : a.state === 'DECLINED' ? 'border-red-300' : 'border-orange-300'}`} aria-labelledby="approval-h">
+      <h2 id="approval-h" className={h2}>{a.state === 'APPROVED' ? `${first} approved the role` : `Next: ${first}'s okay for the ${a.roleLabel ?? 'role'}`}</h2>
+      {a.state === 'APPROVED' && a.approvedAt && (
+        <p role="status" className="flex items-start gap-2 text-sm text-green-800">
+          <Check className="h-4 w-4 mt-0.5 flex-none" aria-hidden />
+          <span>Approved by {a.signature ?? first}{a.relationship ? ` (${a.relationship})` : ''} at {at(a.approvedAt)}. Public invite page: {a.publicInvitePage ? 'on' : 'off'}. The young person can now finish joining.</span>
+        </p>
+      )}
+      {a.state === 'DECLINED' && a.declinedAt && (
+        <>
+          <p className="text-sm text-red-800">{first} said no at {at(a.declinedAt)}. No login will be made. We told the young person kindly, and nothing has been deleted.</p>
+          {!askAgain
+            ? <button type="button" onClick={() => setAskAgain(true)} className={`min-h-11 px-4 rounded-lg border border-gray-300 text-sm font-semibold ${focus}`}>Ask {first} again</button>
+            : <div className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-2"><p className="text-sm text-red-900">This clears their no and sends a new link. Only do this if {first} has asked for it.</p>{sendBtn(`Yes, send ${first} a new link`, { askAgainAfterNo: true })}</div>}
+        </>
+      )}
+      {a.state !== 'APPROVED' && a.state !== 'DECLINED' && (
+        <>
+          {!a.hasParentEmail && <p className="text-sm text-red-700">There is no parent email on file. {admin ? 'Add it on the prospect record first.' : 'Ask an admin to add it.'}</p>}
+          {blocked && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+              <p className="font-semibold">The link can&apos;t be sent until Role Settings are finished:</p>
+              <ul className="list-disc pl-5 mt-1">{a.blockers.map((b) => <li key={b}>{b}</li>)}</ul>
+              {admin ? <Link href="/admin/role-settings" className="mt-2 inline-block font-semibold text-primary-700 underline">Open Role Settings</Link> : <p className="mt-1">Please tell an admin.</p>}
+            </div>
+          )}
+          {a.state === 'WAITING' && a.sentAt ? (
+            <>
+              <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-gray-800"><Loader2 className="h-4 w-4 animate-spin flex-none" aria-hidden />Sent to {first} at {at(a.sentAt)}. Waiting for their answer. This updates by itself.</p>
+              {sendBtn('Send again')}
+            </>
+          ) : (
+            <>
+              {a.state === 'EXPIRED' && <p className="text-sm text-gray-700">The last link expired.</p>}
+              {a.state === 'TERMS_CHANGED' && <p className="text-sm text-gray-700">{first} said yes to an older version of the terms. They need to approve the new version.</p>}
+              {sendBtn(`Send approval link to ${first} now`)}
+              <p className="text-sm text-gray-600 text-center">Ask them to open it while you&apos;re on the call.</p>
+            </>
+          )}
+        </>
+      )}
+      {msg && (
+        <div role={msg.ok ? 'status' : 'alert'} className={`text-sm rounded-lg border px-3 py-2 ${msg.ok ? 'text-green-800 bg-green-50 border-green-200' : 'text-red-700 bg-red-50 border-red-200'}`}>
+          <p>{msg.text}</p>
+          {msg.blockers && msg.blockers.length > 0 && <ul className="list-disc pl-5 mt-1">{msg.blockers.map((b) => <li key={b}>{b}</li>)}</ul>}
+        </div>
+      )}
+    </section>
   )
 }
