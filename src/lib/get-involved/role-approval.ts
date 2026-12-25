@@ -334,7 +334,8 @@ export async function runRoleApprovalReminders(now = new Date()): Promise<number
     const which = reminderDue(row, now)
     if (!which) continue
     const p = await loadProspect(row.prospectId)
-    if (!p || !p.parentEmail || CLOSED.has(p.status) || !rowIsCurrent(row, p)) continue
+    // "Stop emails about this" (emailOptOutAt) stops the automatic reminders too; Send again still works.
+    if (!p || !p.parentEmail || p.emailOptOutAt || CLOSED.has(p.status) || !rowIsCurrent(row, p)) continue
     const f = await factsFor(p, now)
     if (f.blockers.length || !f.live || f.terms?.version !== row.termsVersion) continue
     const claim = await prisma.prospectRoleApproval.updateMany({

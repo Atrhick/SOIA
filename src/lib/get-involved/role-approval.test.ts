@@ -204,6 +204,12 @@ describe('reminders', () => {
     expect(mailbox[0].subject).toMatch(/Reminder/)
     expect(await runRoleApprovalReminders()).toBe(0)
   })
+  it('no reminder after "Stop emails about this"', async () => {
+    await sendRoleApproval('p1', { byUserId: 'u-host', source: 'HOST' })
+    teen({ emailOptOutAt: new Date() })
+    state.row!.requestedAt = new Date(Date.now() - 3 * 86400_000)
+    expect(await runRoleApprovalReminders()).toBe(0)
+  })
   it('no reminder after an answer', async () => {
     await sendRoleApproval('p1', { byUserId: 'u-host', source: 'HOST' })
     await recordApproval(linkFromMail(), form)
