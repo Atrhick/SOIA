@@ -6,6 +6,7 @@ import {
   insightsByWeek,
   isQuickChoice,
   latestAnswers,
+  rankLatest,
   notAnsweredTitles,
   summaryLine,
   type ReviewExercise,
@@ -75,5 +76,16 @@ describe('learner review for coaches', () => {
       ['Week 1', [1]],
       ['Week 3', [4]],
     ])
+  })
+  it('latest answers: proof and written answers first, newest first, then choice-only ones', () => {
+    const choice = (id: string, at: string): ReviewExercise => ({ id, title: id, content: { prompts: [{ id: 'c', kind: 'single', label: 'Pick', options: ['x', 'y'] }] }, answer: { answers: { c: 'x' }, updatedAt: at, completedAt: at } })
+    const items = [
+      { exercise: choice('choice-new', '2026-12-24T12:00:00.000Z') },
+      { exercise: ex('written-old', 'Written', { a: 'words' }, '2026-12-20T10:00:00.000Z') },
+      { exercise: { ...choice('proof-choice', '2026-12-21T10:00:00.000Z'), title: 'Proof: one thing' } },
+      { exercise: ex('written-new', 'Written', { b: 'more words' }, '2026-12-23T10:00:00.000Z') },
+      { exercise: choice('choice-old', '2026-12-19T12:00:00.000Z') },
+    ]
+    expect(rankLatest(items, (x) => /^proof/i.test(x.title ?? '')).map((i) => i.exercise.id)).toEqual(['written-new', 'proof-choice', 'written-old', 'choice-new', 'choice-old'])
   })
 })

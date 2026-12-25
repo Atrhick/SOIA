@@ -7,13 +7,17 @@ import { ArrowLeft, CheckCircle, ChevronRight, Circle, Loader2, MessageSquare, P
 import { addExerciseComment, deleteExerciseComment, type getLearnerCourseWork } from '@/lib/actions/lms/exercises'
 import { isPromptAnswered, MAX_COMMENT_CHARS } from '@/lib/lms/exercise'
 import { InlineText } from './lesson-markdown'
+import { stripInlineMarkdown } from '@/lib/lessons/lesson-paragraphs'
 import { isProofTitle } from '@/lib/lms/proof'
 import {
   currentGroupIndex,
   groupSummary,
   hasAnswer,
+  answeredCount,
   isQuickChoice,
+  LATEST_SHOWN,
   latestAnswers,
+  rankLatest,
   notAnsweredTitles,
   summaryLine,
 } from '@/lib/lms/learner-review'
@@ -34,8 +38,9 @@ export function LearnerWorkView({ work, backHref, backLabel }: { work: LearnerWo
   )
 
   const current = currentGroupIndex(work.modules)
-  const latest = e ? latestAnswers(work.modules, new Date()) : []
-  const inLatest = new Set(latest.map((x) => x.exercise.id))
+  const latest = e ? rankLatest(latestAnswers(work.modules, new Date()), (x) => isProofTitle(x.title)) : []
+  const [showAllLatest, setShowAllLatest] = useState(false)
+  const latestShown = showAllLatest ? latest : latest.slice(0, LATEST_SHOWN)
   const proof = work.modules.flatMap((m) =>
     m.lessons.flatMap((l) => l.exercises.filter((x) => isProofTitle(x.title) && hasAnswer(x)).map((x) => ({ m, l, x })))
   )
@@ -105,18 +110,27 @@ export function LearnerWorkView({ work, backHref, backLabel }: { work: LearnerWo
         <section id="latest" aria-labelledby="latest-h" className="scroll-mt-24 space-y-3">
           <div>
             <h2 id="latest-h" className="text-lg font-semibold text-gray-900">Latest answers</h2>
-            <p className="text-sm text-gray-700">Answered or changed in the last 7 days, newest first.</p>
+            <p className="text-sm text-gray-700">Answered or changed in the last 7 days. Proof and written answers first, newest first.</p>
           </div>
           {latest.length === 0 ? (
             <p className="rounded-xl border bg-white p-4 text-gray-700">
               Nothing new from {work.learner.name} this week. Their earlier answers are in the weeks below.
             </p>
           ) : (
-            latest.map(({ module: m, lesson: l, exercise: x }) => (
-              <div key={x.id} id={`latest-${x.id}`} className="scroll-mt-24">
-                <ExerciseItem idPrefix="latest" context={`${m.title} · ${l.title}`} exercise={x} work={work} onError={setError} />
-              </div>
-            ))
+            <>
+              {latestShown.map(({ module: m, lesson: l, exercise: x }) => (
+                <ExerciseItem key={x.id} idPrefix="latest" context={`${m.title} · ${l.title}`} exercise={x} work={work} onError={setError} />
+              ))}
+              {latest.length > latestShown.length && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllLatest(true)}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 font-medium text-gray-900 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                >
+                  Show {latest.length - latestShown.length} more
+                </button>
+              )}
+            </>
           )}
         </section>
       )}
@@ -157,44 +171,26 @@ export function LearnerWorkView({ work, backHref, backLabel }: { work: LearnerWo
                         <span className="min-w-0">{l.title}</span>
                       </h3>
                       {l.quizzes.filter((q) => q.started).map((q) => (
-                        <div key={q.id} className="mt-3 rounded-lg border border-sky-100 bg-sky-50/50 p-3 text-sm sm:ml-7">
-                          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-gray-900">
-                            <Sparkles className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" /> Quiz
-                            <span className="font-normal text-gray-700">
-                              {q.finishedAt
-                                ? `Finished · ${q.firstTryCorrect} of ${q.questionCount} right first time${q.rounds > 1 ? ` · ${q.rounds} goes` : ''}`
-                                : 'Started, not finished'}
-                            </span>
-                          </p>
-                          {q.missed.length > 0 && (
-                            <div className="mt-1 text-gray-700">
-                              <p>Not right first time:</p>
-                              <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                                {q.missed.map((t, i) => (
-                                  <li key={i}>
-                                    <InlineText text={t} />
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
+                        <p key={q.id} className="mt-2 flex items-start gap-2 text-sm text-gray-700 sm:ml-7">
+                          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+                          <span className="min-w-0">
+                            <span className="font-medium text-gray-900">Quiz</span>{' '}
+                            {q.finishedAt
+                              ? `finished · ${q.firstTryCorrect} of ${q.questionCount} right first time${q.rounds > 1 ? ` · ${q.rounds} goes` : ''}`
+                              : 'started, not finished'}
+                            {q.missed.length > 0 && (
+                              <>
+                                {' · '}Not right first time: {q.missed.map(stripInlineMarkdown).join('; ')}
+                              </>
+                            )}
+                          </span>
+                        </p>
                       ))}
                       {l.exercises.some(hasAnswer) && (
                         <div className="mt-3 space-y-3 sm:pl-7">
-                          {l.exercises.filter(hasAnswer).map((x) =>
-                            inLatest.has(x.id) ? (
-                              // Already shown in full (with the comment box) under Latest answers: one line here.
-                              <p key={x.id} className="rounded-lg border bg-white p-3 text-sm text-gray-700">
-                                <span className="font-medium text-gray-900">{x.title || 'Exercise'}</span> ·{' '}
-                                <a href={`#latest-${x.id}`} className="font-medium text-primary-800 underline">
-                                  answered this week, see Latest answers
-                                </a>
-                              </p>
-                            ) : (
-                              <ExerciseItem key={x.id} idPrefix="week" exercise={x} work={work} onError={setError} />
-                            )
-                          )}
+                          {l.exercises.filter(hasAnswer).map((x) => (
+                            <WeekExercise key={x.id} exercise={x} work={work} onError={setError} />
+                          ))}
                         </div>
                       )}
                     </li>
@@ -227,6 +223,35 @@ function Summary({ title, line }: { title: string; line: string }) {
   )
 }
 
+/**
+ * Inside a week: a written exercise is a row that opens in place (answers, comments, comment button),
+ * so an open week stays short; a one-question choice is already one line.
+ */
+function WeekExercise(props: { exercise: Exercise; work: LearnerWork; onError: (e: string | null) => void }) {
+  const x = props.exercise
+  if (isQuickChoice(x.content) && !x.answer?.comments.length) return <ExerciseItem {...props} idPrefix="week" />
+  const n = answeredCount(x)
+  const c = x.answer?.comments.length ?? 0
+  return (
+    <details className="group/ex rounded-lg border border-indigo-100 bg-indigo-50/40">
+      <summary className="flex min-h-[48px] cursor-pointer list-none items-start gap-2 rounded-lg p-3 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-gray-600 transition-transform group-open/ex:rotate-90 motion-reduce:transition-none" aria-hidden="true" />
+        <span className="min-w-0 text-sm">
+          <span className="font-semibold text-gray-900">{x.title || 'Exercise'}</span>{' '}
+          <span className="text-gray-700">
+            · {n} of {x.content.prompts.length} answered
+            {x.answer ? ` · ${when(x.answer.updatedAt)}` : ''}
+            {c ? ` · ${c} ${c === 1 ? 'comment' : 'comments'}` : ''}
+          </span>
+        </span>
+      </summary>
+      <div className="px-3 pb-3">
+        <ExerciseReview {...props} idPrefix="week" bare />
+      </div>
+    </details>
+  )
+}
+
 /** A one-question choice ("Take a guess") is one line; anything else gets the full review with comments. */
 function ExerciseItem(props: { exercise: Exercise; work: LearnerWork; onError: (e: string | null) => void; idPrefix: string; context?: string }) {
   const x = props.exercise
@@ -247,10 +272,11 @@ function ExerciseItem(props: { exercise: Exercise; work: LearnerWork; onError: (
   return <ExerciseReview {...props} />
 }
 
-function ExerciseReview({ exercise, work, onError, idPrefix, context }: { exercise: Exercise; work: LearnerWork; onError: (e: string | null) => void; idPrefix: string; context?: string }) {
+function ExerciseReview({ exercise, work, onError, idPrefix, context, bare }: { exercise: Exercise; work: LearnerWork; onError: (e: string | null) => void; idPrefix: string; context?: string; bare?: boolean }) {
   const router = useRouter()
   const [body, setBody] = useState('')
   const [saving, setSaving] = useState(false)
+  const [writing, setWriting] = useState(false)
   const a = exercise.answer
   const answers = a?.answers ?? {}
 
@@ -264,6 +290,7 @@ function ExerciseReview({ exercise, work, onError, idPrefix, context }: { exerci
     if ('error' in r && r.error) onError(r.error)
     else {
       setBody('')
+      setWriting(false)
       router.refresh()
     }
   }
@@ -276,32 +303,34 @@ function ExerciseReview({ exercise, work, onError, idPrefix, context }: { exerci
   }
 
   return (
-    <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-3 sm:p-4">
+    <div className={bare ? '' : 'rounded-lg border border-indigo-100 bg-indigo-50/40 p-3'}>
       {context && <p className="mb-1 text-xs text-gray-600">{context}</p>}
-      <p className="mb-2 flex flex-wrap items-center gap-2 font-semibold text-gray-900">
-        <PenLine className="h-4 w-4 text-indigo-700" aria-hidden="true" />
-        {exercise.title ? `Exercise: ${exercise.title}` : 'Exercise'}
-        <span className="text-sm font-normal text-gray-600">
-          {a ? (a.completedAt ? `finished · updated ${when(a.updatedAt)}` : `started · updated ${when(a.updatedAt)}`) : 'not started'}
+      <p className={`mb-1.5 items-start gap-2 font-semibold leading-snug text-gray-900 ${bare ? 'hidden' : 'flex'}`}>
+        <PenLine className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700" aria-hidden="true" />
+        <span className="min-w-0">
+          {exercise.title ? `Exercise: ${exercise.title}` : 'Exercise'}{' '}
+          <span className="text-sm font-normal text-gray-600">
+            {a ? (a.completedAt ? `finished · updated ${when(a.updatedAt)}` : `started · updated ${when(a.updatedAt)}`) : 'not started'}
+          </span>
         </span>
       </p>
-      <ol className="space-y-3">
+      <dl className="space-y-2 rounded-lg bg-white px-3 py-2">
         {exercise.content.prompts.map((p, i) => {
           if (!isPromptAnswered(p, answers)) return null
           const v = answers[p.id]
           return (
-            <li key={p.id} className="rounded-lg border bg-white p-3">
-              <p className="text-sm font-medium text-gray-900">
+            <div key={p.id}>
+              <dt className="text-sm text-gray-600">
                 {i + 1}. <InlineText text={p.label} />
-              </p>
-              <p className="mt-1 whitespace-pre-wrap text-gray-900">{Array.isArray(v) ? v.join(', ') : v}</p>
-            </li>
+              </dt>
+              <dd className="whitespace-pre-wrap text-gray-900">{Array.isArray(v) ? v.join(', ') : v}</dd>
+            </div>
           )
         })}
-      </ol>
+      </dl>
       {(() => {
         const left = exercise.content.prompts.filter((p) => !isPromptAnswered(p, answers)).length
-        return left > 0 ? <p className="mt-2 text-sm text-gray-600">{left === 1 ? '1 question' : `${left} questions`} not answered yet.</p> : null
+        return left > 0 ? <p className="mt-1.5 text-sm text-gray-600">{left === 1 ? '1 question' : `${left} questions`} not answered yet.</p> : null
       })()}
 
       {a && a.comments.length > 0 && (
@@ -330,7 +359,16 @@ function ExerciseReview({ exercise, work, onError, idPrefix, context }: { exerci
         </div>
       )}
 
-      {a && work.canComment && (
+      {a && work.canComment && !writing && (
+        <button
+          type="button"
+          onClick={() => setWriting(true)}
+          className="mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-indigo-200 bg-white px-3 text-sm font-medium text-indigo-800 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        >
+          <MessageSquare className="h-4 w-4" aria-hidden="true" /> {a.comments.length ? 'Add a comment' : 'Leave a comment'}
+        </button>
+      )}
+      {a && work.canComment && writing && (
         <form onSubmit={submit} className="mt-3 space-y-2">
           <label htmlFor={`c-${idPrefix}-${exercise.id}`} className="block text-sm font-medium text-gray-900">
             Leave a short comment for {work.learner.name}
@@ -343,14 +381,30 @@ function ExerciseReview({ exercise, work, onError, idPrefix, context }: { exerci
             maxLength={MAX_COMMENT_CHARS}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
             placeholder="What stood out, or a question to think about"
+            autoFocus
+            onKeyDown={(ev) => {
+              if (ev.key === 'Escape' && !body.trim()) setWriting(false)
+            }}
           />
-          <button
-            type="submit"
-            disabled={saving || !body.trim()}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-indigo-700 px-4 font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
-          >
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />} Post comment
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              disabled={saving || !body.trim()}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-indigo-700 px-4 font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
+            >
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />} Post comment
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setWriting(false)
+                setBody('')
+              }}
+              className="inline-flex min-h-[44px] items-center rounded-lg px-3 font-medium text-gray-700 hover:bg-gray-100"
+            >
+              Cancel
+            </button>
+          </div>
         </form>
       )}
     </div>

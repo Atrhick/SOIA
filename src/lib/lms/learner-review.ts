@@ -112,6 +112,24 @@ export function latestAnswers<M extends ReviewModule>(modules: M[], now: Date, d
   return out.sort((a, z) => z.exercise.answer!.updatedAt.localeCompare(a.exercise.answer!.updatedAt))
 }
 
+/** Did they write something (a text question answered), rather than only pick choices? */
+export const hasWriting = (x: ReviewExercise) =>
+  !!x.answer && x.content.prompts.some((p) => p.kind === 'text' && isPromptAnswered(p, x.answer!.answers))
+
+/**
+ * Latest answers in the order a coach gets most from: proof entries and written answers first (newest first),
+ * then the choice-only ones (newest first). The page shows the first few and a "Show more" button.
+ */
+export function rankLatest<T extends { exercise: ReviewExercise }>(items: T[], isProof: (x: ReviewExercise) => boolean): T[] {
+  const tier = (x: ReviewExercise) => (isProof(x) || hasWriting(x) ? 0 : 1)
+  return [...items].sort(
+    (a, z) => tier(a.exercise) - tier(z.exercise) || z.exercise.answer!.updatedAt.localeCompare(a.exercise.answer!.updatedAt)
+  )
+}
+
+/** How many latest answers show before "Show more". */
+export const LATEST_SHOWN = 5
+
 /** Titles of the group's exercises with no answer yet ("Your two views", "Take a guess"). */
 export function notAnsweredTitles(m: ReviewModule): string[] {
   const out: string[] = []
