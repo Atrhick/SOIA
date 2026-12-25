@@ -283,6 +283,45 @@ export function headingSlug(text: string): string {
   )
 }
 
+/** A lesson a "Look back" can point at in another lesson. */
+export interface LessonRef {
+  id: string
+  title: string
+  /** The group (week) it's in, e.g. "Week 1: Self-Awareness" or "Getting started". */
+  group: string
+}
+
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[*_`]/g, '')
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+/** "Week 1", "Getting started": does `part` name this group? ("Week 1" never matches "Week 10".) */
+function namesGroup(part: string, group: string): boolean {
+  const p = plain(part)
+  const g = plain(group)
+  return !!p && (g === p || g.startsWith(p + ' '))
+}
+
+/**
+ * "Look back: Week 1, What other people see" points at a lesson in another group. Returns the
+ * lesson, or null when the text is not in that form (then it names a heading in this lesson).
+ * `unmatched` is true when the group was named but no lesson title in it matches.
+ */
+export function resolveLookBack(text: string, lessons: LessonRef[]): { lesson: LessonRef | null; unmatched: boolean } {
+  const comma = text.indexOf(',')
+  if (comma < 0) return { lesson: null, unmatched: false }
+  const part = text.slice(0, comma)
+  const title = text.slice(comma + 1)
+  const inGroup = lessons.filter((l) => namesGroup(part, l.group))
+  if (!inGroup.length) return { lesson: null, unmatched: false }
+  const lesson = inGroup.find((l) => plain(l.title) === plain(title)) ?? null
+  return { lesson, unmatched: !lesson }
+}
+
 // ---------------------------------------------------------------------------------------------
 // The lesson-file format (Part D of the brief):
 //

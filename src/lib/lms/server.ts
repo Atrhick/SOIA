@@ -85,6 +85,7 @@ export async function createCourseFromImport(
       audience: parsed.audience,
       dripDays: parsed.dripDays,
       cast: parsed.cast.length ? (parsed.cast as unknown as Prisma.InputJsonValue) : undefined,
+      sayAs: parsed.sayAs.length ? (parsed.sayAs as unknown as Prisma.InputJsonValue) : undefined,
       sortOrder: (max._max.sortOrder ?? 0) + 1,
       createdBy,
       modules: {
@@ -191,6 +192,7 @@ export async function syncCourseFromImport(
       audience: parsed.audience,
       dripDays: parsed.dripDays,
       cast: parsed.cast.length ? (parsed.cast as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+      sayAs: parsed.sayAs.length ? (parsed.sayAs as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
     },
   })
   // Removals first (lessons and blocks cascade their learner rows).

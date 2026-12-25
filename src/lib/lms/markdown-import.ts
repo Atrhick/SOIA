@@ -11,8 +11,10 @@
  */
 import { markdownWords, pageOnlyOpenAfter, parseMarkdown, readingMinutes } from './markdown'
 import type { ExerciseContent, ExercisePrompt } from './exercise'
-import { parseQuizMarkdown, QUIZ_HEADING, type LessonQuizContent } from './lesson-quiz'
+import { headingSlug, parseQuizMarkdown, QUIZ_HEADING, resolveLookBack, type LessonQuizContent, type LessonRef } from './lesson-quiz'
+import { stripInlineMarkdown } from '../lessons/lesson-paragraphs'
 import { parseCastLines, type CastMember } from '../lessons/device-voices'
+import { parseSayLines, type SayAs } from '../lessons/spoken-text'
 
 export interface ImportFile {
   name: string
@@ -52,6 +54,8 @@ export interface ImportedCourse {
   modules: ImportedModule[]
   /** People in the stories ("## Voices" in course.md). */
   cast: CastMember[]
+  /** "## Say it like this" in course.md: how the voice says a word (page text unchanged). */
+  sayAs: SayAs[]
   /** Every image the lessons use (src), so the caller can check the files exist. */
   images: string[]
   warnings: string[]
@@ -215,6 +219,9 @@ export function lessonBlocks(markdown: string, warnings: string[] = [], where = 
       const hasLiveMarker = lines.slice(i + 1, j).some((l, k) => live[i + 1 + k] && isMarker(l))
       const converted = hasLiveMarker ? convertExercise(body, warnings, where) : null
       if (converted) {
+        if (/<!--\s*\/?\s*page-only\s*-->/i.test(body)) {
+          warnings.push(`${where}: a page-only mark is inside the exercise "${exerciseTitle(h[2]) ?? h[2]}". Marks only work in lesson text, so it would show as text. Move it outside the exercise.`)
+        }
         pushText()
         blocks.push({ type: 'EXERCISE', title: exerciseTitle(h[2]), content: converted.exercise })
         if (converted.after) text.push(converted.after)
@@ -238,7 +245,7 @@ export function lessonMinutes(blocks: ImportedBlock[]): number {
     else if (b.type === 'LESSON_QUIZ') extra += Math.ceil(b.content.questions.length / 2)
     else {
       words += markdownWords(b.content.intro ?? '')
-      for (const p of b.content.prompts) extra += p.kind === 'text' ? 3 : 1
+      for (const p of b.content.prompts) extra += 1 // about a minute per answer, written or chosen
     }
   }
   return Math.max(1, readingMinutes(words) + extra)
@@ -343,10 +350,17 @@ export function parseCourseFile(content: string) {
     dripDays: null as number | null,
     cast: [] as CastMember[],
     castProblems: [] as string[],
+    sayAs: [] as SayAs[],
+    sayProblems: [] as string[],
   }
   for (const s of sections) {
     const body = s.lines.join('\n').trim()
     if (!s.heading) meta.description = body || null
+    else if (/^say it like this$|^pronunciations?$/i.test(s.heading.trim())) {
+      const r = parseSayLines(s.lines)
+      meta.sayAs = r.sayAs
+      meta.sayProblems = r.problems
+    }
     else if (/^voices?$|^cast$/i.test(s.heading.trim())) {
       const r = parseCastLines(s.lines)
       meta.cast = r.cast
@@ -386,6 +400,7 @@ export function parseCourseFolder(files: ImportFile[]): ImportedCourse {
   const meta = courseFile ? parseCourseFile(courseFile.content) : null
   if (!courseFile) warnings.push('No course.md found, so the course has no description or outcomes yet. You can add them in Settings.')
   for (const p of meta?.castProblems ?? []) warnings.push(`course.md, Voices: ${p}`)
+  for (const p of meta?.sayProblems ?? []) warnings.push(`course.md, Say it like this: ${p}`)
   const modules = moduleFiles.map((f) => parseModuleFile(f, warnings)).filter((m) => m.lessons.length > 0)
   const cast = meta?.cast ?? []
   const castNames = new Set(cast.map((c) => c.name.toLowerCase()))
@@ -406,6 +421,7 @@ export function parseCourseFolder(files: ImportFile[]): ImportedCourse {
           }
         }
       }
+  checkLookBacks(modules, warnings)
   unknown.forEach((where, key) => {
     warnings.push(`${where}: "${key}" speaks but is not under ## Voices in course.md, so it shows as a plain box and uses the narrator's voice.`)
   })
@@ -424,7 +440,38 @@ export function parseCourseFolder(files: ImportFile[]): ImportedCourse {
     estimatedDuration,
     modules,
     cast,
+    sayAs: meta?.sayAs ?? [],
     images: Array.from(images),
     warnings,
   }
+}
+
+/**
+ * Every quiz "Look back" must lead somewhere: "Week 1, Lesson title" to a lesson in that group, or
+ * otherwise a heading or exercise title in the same lesson. Anything else shows as plain text.
+ */
+function checkLookBacks(modules: ImportedModule[], warnings: string[]): void {
+  const refs: LessonRef[] = modules.flatMap((m, mi) => m.lessons.map((l, li) => ({ id: `${mi}:${li}`, title: l.title, group: m.title })))
+  modules.forEach((m) =>
+    m.lessons.forEach((l) => {
+      const anchors = new Set<string>()
+      anchors.add(headingSlug(l.title)) // the lesson's own title (top of the page)
+      for (const b of l.blocks) {
+        if (b.type === 'TEXT') for (const md of parseMarkdown(b.content.content)) if (md.type === 'heading') anchors.add(headingSlug(stripInlineMarkdown(md.text)))
+        if (b.type === 'EXERCISE' && b.title) anchors.add(headingSlug(b.title))
+      }
+      for (const b of l.blocks) {
+        if (b.type !== 'LESSON_QUIZ') continue
+        b.content.questions.forEach((q, qi) => {
+          if (!q.lookBack) return
+          const where = `${m.sourceFile} > ${l.title}: quiz question ${qi + 1}`
+          const r = resolveLookBack(q.lookBack, refs)
+          if (r.lesson) return
+          if (r.unmatched) warnings.push(`${where}: Look back "${q.lookBack}" names a group but no lesson in it has that title, so it shows as plain text.`)
+          else if (!anchors.has(headingSlug(q.lookBack)))
+            warnings.push(`${where}: Look back "${q.lookBack}" doesn't match a heading or exercise in this lesson (or "Week N, Lesson title"), so it shows as plain text.`)
+        })
+      }
+    })
+  )
 }

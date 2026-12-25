@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { convertExercise, lessonBlocks, parseCourseFolder, parseModuleFile, titleFromFileName } from './markdown-import'
+import { convertExercise, lessonBlocks, lessonMinutes, parseCourseFolder, parseModuleFile, titleFromFileName } from './markdown-import'
 
 const WEEK1 = `# Week 1: Self-awareness and growth mindset
 
@@ -94,7 +94,7 @@ describe('parseModuleFile', () => {
     expect(m.description).toBe('Who am I, and how can I grow?')
     expect(m.lessons.map((l) => l.title)).toEqual(['What shapes your thinking', 'Growth mindset in practice'])
     expect(m.lessons[0].blocks.map((b) => b.type)).toEqual(['TEXT', 'EXERCISE', 'TEXT'])
-    expect(m.lessons[0].estimatedDuration).toBeGreaterThanOrEqual(5)
+    expect(m.lessons[0].estimatedDuration).toBeGreaterThanOrEqual(2)
     expect(m.lessons[1].blocks.map((b) => b.type)).toEqual(['TEXT'])
   })
 
@@ -216,5 +216,49 @@ Look back: The story you tell yourself
     ])
     expect(p.warnings.some((w) => w.includes('Lead Sideways'))).toBe(true)
     expect(p.warnings.some((w) => w.includes('robot'))).toBe(true)
+  })
+})
+
+describe('Say it like this', () => {
+  it('reads the course.md list and warns about bad lines', () => {
+    const c = parseCourseFolder([
+      { name: 'course.md', content: '# C\n\n## Say it like this\n\n- Wanjiru: wan jeeroo\n- Tendai: ten dye\nnot a line\n' },
+      { name: '01.md', content: '# W\n\n## L\n\nText.\n' },
+    ])
+    expect(c.sayAs).toEqual([
+      { word: 'Wanjiru', say: 'wan jeeroo' },
+      { word: 'Tendai', say: 'ten dye' },
+    ])
+    expect(c.warnings.some((w) => w.startsWith('course.md, Say it like this'))).toBe(true)
+  })
+})
+
+describe('lesson minutes', () => {
+  it('counts about one minute per answer, written or chosen', () => {
+    const two = lessonBlocks('Short.\n\n### Exercise: E\n\nOne?\n[Write here]\n\nTwo?\n[Write here]\n')
+    const none = lessonBlocks('Short.\n')
+    expect(lessonMinutes(two) - lessonMinutes(none)).toBe(2)
+  })
+})
+
+describe('Look back and page-only checks', () => {
+  const week = (lookBack: string, extra = '') => `# Week 2: Values\n\n## What you stand for\n\n### Example heading\n\nText.\n\n### Proof I'm becoming: week 2\n\nWhat?\n[Write here]\n${extra}\n### Quiz\n\n1. Q?\n- [x] A :: yes\n- [ ] B :: no\nWhy: w\nLook back: ${lookBack}\n`
+  const run = (lb: string, extra = '') =>
+    parseCourseFolder([
+      { name: '01-week-1.md', content: '# Week 1: Self\n\n## What other people see\n\nText.\n' },
+      { name: '02-week-2.md', content: week(lb, extra) },
+    ]).warnings.filter((w) => /Look back|page-only/.test(w))
+  it('accepts a lesson in another week, a heading, and an exercise title', () => {
+    expect(run('Week 1, What other people see')).toEqual([])
+    expect(run('Example heading')).toEqual([])
+    expect(run("Proof I'm becoming: week 2")).toEqual([])
+  })
+  it('warns when it leads nowhere', () => {
+    expect(run('Week 1, Not a lesson')[0]).toMatch(/names a group but no lesson/)
+    expect(run('Nothing like this')[0]).toMatch(/doesn't match a heading/)
+  })
+  it('warns about a page-only mark inside an exercise', () => {
+    const c = parseCourseFolder([{ name: '01.md', content: '# W\n\n## L\n\n### Exercise: E\n\n<!-- page-only -->\nOne?\n[Write here]\n<!-- /page-only -->\n' }])
+    expect(c.warnings.some((w) => /page-only mark is inside the exercise/.test(w))).toBe(true)
   })
 })

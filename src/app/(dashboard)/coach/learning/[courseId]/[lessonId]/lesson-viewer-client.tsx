@@ -1,5 +1,7 @@
 'use client'
 
+import { headingSlug } from '@/lib/lms/lesson-quiz'
+import type { SayAs } from '@/lib/lessons/spoken-text'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -68,6 +70,7 @@ interface Lesson {
   courseTitle: string
   /** People in the course's stories (read-aloud voices, dialogue). */
   cast?: CastMember[]
+  sayAs?: SayAs[]
   contentBlocks: ContentBlock[]
 }
 
@@ -116,6 +119,11 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const lessonHref = (id: string) => `${basePath}/${lesson.courseId}/${id}`
+  // Lessons a quiz "Look back: Week 1, Title" can link to (only open ones).
+  const lessonRefs = useMemo(
+    () => (curriculum?.modules ?? []).filter((m) => m.isOpen).flatMap((m) => m.lessons.map((l) => ({ id: l.id, title: l.title, group: m.title }))),
+    [curriculum]
+  )
   const readMinutes = readingMinutes(
     lesson.contentBlocks.reduce(
       (n, b) => n + (b.type === 'TEXT' ? markdownWords(b.content.content ?? '') : b.type === 'EXERCISE' ? markdownWords((b.content as ExerciseContent).intro ?? '') : 0),
@@ -287,7 +295,7 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
                   ))}
                 </div>
               )}
-              <h1 className="text-2xl font-bold text-gray-900 mb-2">{lesson.title}</h1>
+              <h1 id={headingSlug(lesson.title)} className="scroll-mt-24 text-2xl font-bold text-gray-900 mb-2 focus:outline-none">{lesson.title}</h1>
               {lesson.description && (
                 <p className="text-gray-700">{lesson.description}</p>
               )}
@@ -323,6 +331,7 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
                 lessonTitle={lesson.title}
                 blocks={speechBlocks}
                 cast={lesson.cast}
+                sayAs={lesson.sayAs}
                 listenerId={listenerId}
                 startAt={listen?.positionSec ?? 0}
                 alreadyCompleted={listen?.completed ?? false}
@@ -359,6 +368,9 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
                   initial={quizzes[block.id]}
                   mode={isPreview ? 'preview' : readOnly ? 'viewing-as' : 'live'}
                   listenerId={listenerId}
+                  sayAs={lesson.sayAs}
+                  lessons={lessonRefs}
+                  lessonHref={lessonHref}
                   onFinished={(lessonDone) => {
                     setQuizzesDone((prev) => new Set(prev).add(block.id))
                     setLocalProgress((prev) => ({ ...prev, [block.id]: { status: 'COMPLETED', progressValue: 100 } }))

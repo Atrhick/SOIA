@@ -444,6 +444,8 @@ model LMSCourse {
   dripDays Int?
   // People in the course's stories, for the read-aloud voices: [{ name, kind: young woman|young man|woman|man }]
   cast     Json?
+  // "Say it like this" from course.md: [{ word, say }], for the read-aloud voice only.
+  sayAs    Json?
 
   // Sorting
   sortOrder Int @default(0)

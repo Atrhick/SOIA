@@ -6,6 +6,7 @@ import {
   emptyQuizState,
   firstTryCorrect,
   headingSlug,
+  resolveLookBack,
   isMulti,
   isRightPick,
   optionOrder,
@@ -197,5 +198,23 @@ describe('question on screen', () => {
     const [a] = c.questions
     const s = applyAnswer(c, emptyQuizState(c), a.id, [a.options[1].id]).state
     expect(displayedQuestionIndex(c, s, { feedbackId: a.id })).toBe(0)
+  })
+})
+
+describe('resolveLookBack', () => {
+  const lessons = [
+    { id: 'a', title: 'What other people see', group: 'Week 1: Self-Awareness' },
+    { id: 'b', title: 'What other people see', group: 'Week 10: Project' },
+    { id: 'c', title: 'Welcome', group: 'Getting started' },
+  ]
+  it('finds the lesson in the named group ("Week 1" never means week 10)', () => {
+    expect(resolveLookBack('Week 1, What other people see', lessons).lesson?.id).toBe('a')
+    expect(resolveLookBack('Week 10, what other people see', lessons).lesson?.id).toBe('b')
+    expect(resolveLookBack('Getting started, Welcome', lessons).lesson?.id).toBe('c')
+  })
+  it('a group with no such lesson is unmatched; plain text is a heading on the page', () => {
+    expect(resolveLookBack('Week 1, Nope', lessons)).toEqual({ lesson: null, unmatched: true })
+    expect(resolveLookBack('The no you said first', lessons)).toEqual({ lesson: null, unmatched: false })
+    expect(resolveLookBack('Yes, and no', lessons)).toEqual({ lesson: null, unmatched: false })
   })
 })

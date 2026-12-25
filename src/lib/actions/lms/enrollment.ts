@@ -7,6 +7,7 @@ import { isModuleOpen, moduleOpensAt, nextLessonId, progressPercent } from '@/li
 import { learnerNames, markClassSelectionDone } from '@/lib/lms/server'
 import { readExerciseContent, type ExerciseAnswers } from '@/lib/lms/exercise'
 import { readCast } from '@/lib/lessons/device-voices'
+import { readSayAs } from '@/lib/lessons/spoken-text'
 import { isProofTitle } from '@/lib/lms/proof'
 import { readQuizContent, readQuizState, type QuizState } from '@/lib/lms/lesson-quiz'
 
@@ -384,6 +385,7 @@ export async function getLessonContent(lessonId: string, opts: { preview?: boole
                 allowedRoles: true,
                 dripDays: true,
                 cast: true,
+                sayAs: true,
                 modules: {
                   orderBy: { sortOrder: 'asc' },
                   select: {
@@ -556,6 +558,7 @@ export async function getLessonContent(lessonId: string, opts: { preview?: boole
         courseId: course.id,
         courseTitle: course.title,
         cast: readCast(course.cast),
+        sayAs: readSayAs(course.sayAs),
         contentBlocks: lesson.contentBlocks.map((block) => ({
           id: block.id,
           title: block.title,

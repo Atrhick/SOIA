@@ -10,6 +10,7 @@
  * - Waits at each exercise question and at the quiz, with a Continue button.
  * - Leaving the page, or another reader starting, stops the voice.
  */
+import { toSpoken, type SayAs } from '@/lib/lessons/spoken-text'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   ChevronDown,
@@ -51,6 +52,8 @@ interface Props {
   cast?: CastMember[]
   /** Whose choices to remember on this device. */
   listenerId?: string
+  /** "Say it like this" fixes for the voice (page text unchanged). */
+  sayAs?: SayAs[]
   /** Rough saved place (estimated seconds at speed 1) from the server. */
   startAt?: number
   alreadyCompleted?: boolean
@@ -104,7 +107,7 @@ const btn =
   'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-700 hover:bg-gray-100 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2'
 const NARRATOR: VoiceProfile = { voiceURI: null, pitch: 1, rate: 1 }
 
-export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], listenerId, startAt = 0, alreadyCompleted = false, saveProgress = true, onCompleted }: Props) {
+export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], sayAs, listenerId, startAt = 0, alreadyCompleted = false, saveProgress = true, onCompleted }: Props) {
   const uid = useId()
   const device = useDeviceVoices()
   const [prefs, setPrefs] = useState<VoicePrefs>({ narratorURI: null, multi: true, speed: 1 })
@@ -277,7 +280,9 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], li
       highlight(p)
       const prof = profileFor(it)
       const voice = (prof.voiceURI ? device.byURI.get(prof.voiceURI) : null) ?? (narrator ? device.byURI.get(narrator.voiceURI) : null) ?? null
-      const u = new SpeechSynthesisUtterance(sentence)
+      // The voice hears the spoken form (brand, ranges, names...); highlighting maps back to the page.
+      const spoken = toSpoken(sentence, sayAs)
+      const u = new SpeechSynthesisUtterance(spoken.text)
       if (voice) {
         u.voice = voice
         u.lang = voice.lang
@@ -285,7 +290,7 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], li
       u.rate = Math.min(2.5, Math.max(0.5, prefs.speed * prof.rate))
       u.pitch = prof.pitch
       u.onboundary = (e) => {
-        if (token.current === my && e.name !== 'sentence') follow.current.word(e.charIndex)
+        if (token.current === my && e.name !== 'sentence') follow.current.word(spoken.toPage(e.charIndex))
       }
       u.onend = () => {
         if (token.current === my) advanceRef.current()
@@ -322,7 +327,7 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], li
       if (wasBusy) setTimeout(go, 60)
       else go()
     },
-    [items, stopSpeech, remember, highlight, profileFor, device.byURI, narrator, prefs.speed]
+    [items, stopSpeech, remember, highlight, profileFor, device.byURI, narrator, prefs.speed, sayAs]
   )
   speakAtRef.current = speakAt
 

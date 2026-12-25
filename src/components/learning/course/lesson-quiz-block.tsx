@@ -5,6 +5,8 @@
  * it's there to help the lesson stick. After each answer: right or not yet (icon + words, never
  * colour alone), the reason for the answer chosen, and a line to remember.
  */
+import Link from 'next/link'
+import { toSpoken, type SayAs } from '@/lib/lessons/spoken-text'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowRight, BookOpen, Check, CheckCircle2, Eye, Lightbulb, Loader2, Lock, RotateCcw, Sparkles, Square, CheckSquare, Circle, CircleDot, Volume2, Square as Stop } from 'lucide-react'
 import { answerQuizQuestion, retakeQuiz, revealQuizAnswer } from '@/lib/actions/lms/lesson-quiz'
@@ -13,6 +15,8 @@ import {
   displayedQuestionIndex,
   emptyQuizState,
   headingSlug,
+  resolveLookBack,
+  type LessonRef,
   isMulti,
   optionOrder,
   revealAnswer,
@@ -37,6 +41,10 @@ interface Props {
   /** Preview: answers work but are not saved. Viewing as someone: shown, never changed. */
   mode?: 'live' | 'preview' | 'viewing-as'
   listenerId?: string
+  sayAs?: SayAs[]
+  /** Lessons a "Look back: Week 1, Title" can link to, and how to link to one. */
+  lessons?: LessonRef[]
+  lessonHref?: (lessonId: string) => string
   onFinished?: (lessonComplete: boolean) => void
 }
 
@@ -45,7 +53,7 @@ type Feedback = { questionId: string; right: boolean; picked: string[] } | null
 /** Under a "Right." heading, a reason that also starts "Right." would read twice. */
 const withoutLeadingRight = (s: string) => s.replace(/^\s*(right|correct|yes)[.!:]\s*/i, '').replace(/^./, (c) => c.toUpperCase()) || s
 
-export function LessonQuizBlock({ blockId, content, initial, mode = 'live', listenerId, onFinished }: Props) {
+export function LessonQuizBlock({ blockId, content, initial, mode = 'live', listenerId, sayAs, lessons = [], lessonHref, onFinished }: Props) {
   const uid = useId()
   const [state, setState] = useState<QuizState>(initial ?? emptyQuizState(content))
   const [picked, setPicked] = useState<string[]>([])
@@ -98,7 +106,7 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
       : `${stripInlineMarkdown(question.text)} ${multi ? 'Choose all that apply.' : 'Choose one.'} ${options.map((o, i) => `${i + 1}. ${stripInlineMarkdown(o.text)}.`).join(' ')}`
     announce()
     setSpeaking(true)
-    speakOnce(say, voice, { rate: prefs.speed, onEnd: () => setSpeaking(false) })
+    speakOnce(toSpoken(say, sayAs).text, voice, { rate: prefs.speed, onEnd: () => setSpeaking(false) })
   }
   const speakingRef = useRef(false)
   speakingRef.current = speaking
@@ -215,6 +223,15 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
     el.focus({ preventScroll: true })
   }
 
+  // Which "Look back" headings exist on this page (checked once the summary shows).
+  const [anchors, setAnchors] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    if (!showSummary) return
+    const ids = new Set<string>()
+    for (const q of content.questions) if (q.lookBack && document.getElementById(headingSlug(q.lookBack))) ids.add(headingSlug(q.lookBack))
+    setAnchors(ids)
+  }, [showSummary, content.questions])
+
   if (!total) return null
 
   // ---- Screen ----------------------------------------------------------------------------------
@@ -283,18 +300,7 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
                         </span>
                       </p>
                     )}
-                    {q.lookBack && (
-                      <a
-                        href={`#${headingSlug(q.lookBack)}`}
-                        onClick={(e) => {
-                          e.preventDefault()
-                          lookBack(q.lookBack!)
-                        }}
-                        className="mt-1 inline-flex min-h-11 items-center gap-1.5 font-medium text-primary-800 underline"
-                      >
-                        <BookOpen className="h-4 w-4" aria-hidden="true" /> Look back at &ldquo;{q.lookBack}&rdquo;
-                      </a>
-                    )}
+                    {q.lookBack && <LookBack text={q.lookBack} lessons={lessons} lessonHref={lessonHref} onPage={anchors.has(headingSlug(q.lookBack))} onJump={lookBack} />}
                   </li>
                 ))}
               </ul>
@@ -529,5 +535,50 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
         </p>
       )}
     </section>
+  )
+}
+
+/**
+ * "Look back at ...": another lesson ("Week 1, Title": a link there; quiz answers are saved, so they
+ * are still here on return), a heading on this page (scrolls to it), or plain text if neither exists.
+ */
+function LookBack({
+  text,
+  lessons,
+  lessonHref,
+  onPage,
+  onJump,
+}: {
+  text: string
+  lessons: LessonRef[]
+  lessonHref?: (id: string) => string
+  onPage: boolean
+  onJump: (heading: string) => void
+}) {
+  const cls = 'mt-1 inline-flex min-h-11 items-center gap-1.5 font-medium text-primary-800 underline'
+  const target = resolveLookBack(text, lessons).lesson
+  if (target && lessonHref)
+    return (
+      <Link href={lessonHref(target.id)} className={cls}>
+        <BookOpen className="h-4 w-4" aria-hidden="true" /> Look back at &ldquo;{target.title}&rdquo;
+      </Link>
+    )
+  if (onPage)
+    return (
+      <a
+        href={`#${headingSlug(text)}`}
+        onClick={(e) => {
+          e.preventDefault()
+          onJump(text)
+        }}
+        className={cls}
+      >
+        <BookOpen className="h-4 w-4" aria-hidden="true" /> Look back at &ldquo;{text}&rdquo;
+      </a>
+    )
+  return (
+    <p className="mt-1 flex items-center gap-1.5 text-gray-700">
+      <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" /> Look back at &ldquo;{text}&rdquo;
+    </p>
   )
 }
