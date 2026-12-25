@@ -21,6 +21,10 @@ export const SCHEMA_PROBES: Probe[] = [
   () => prisma.lMSQuizProgress.findFirst({ select: { id: true } }),
   () => prisma.lMSContentBlock.findFirst({ where: { type: 'LESSON_QUIZ' }, select: { id: true } }),
   () => prisma.adminNotification.findFirst({ where: { type: 'LEARNING' }, select: { id: true } }),
+  // Parent consent (bfaf21e): ambassador_parent_consents, read by every ambassador sign-in, and
+  // NotificationType.PARENT_CONSENT.
+  () => prisma.ambassadorParentConsent.findFirst({ select: { id: true, tokenHash: true, requestedAt: true, givenAt: true, declinedAt: true } }),
+  () => prisma.adminNotification.findFirst({ where: { type: 'PARENT_CONSENT' }, select: { id: true } }),
 ]
 
 export const CACHE_MS = 60_000
