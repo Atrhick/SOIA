@@ -98,7 +98,7 @@ export function ExerciseBlock({ blockId, title, content, initial, readOnly, read
   }
 
   return (
-    <section id={title ? headingSlug(title) : undefined} aria-labelledby={`${uid}-title`} className="scroll-mt-24 my-6 rounded-xl border-2 border-indigo-100 bg-indigo-50/40 p-4 sm:p-5">
+    <section id={title ? headingSlug(title) : undefined} aria-labelledby={`${uid}-title`} className="scroll-mt-40 my-6 rounded-xl border-2 border-indigo-100 bg-indigo-50/40 p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <h3 id={`${uid}-title`} data-audio-key={`${blockId}:title`} className={`${AUDIO_PARAGRAPH} flex min-w-0 items-center gap-2 text-lg font-semibold text-gray-900`}>
           <PenLine className="h-5 w-5 shrink-0 text-indigo-700" aria-hidden="true" />

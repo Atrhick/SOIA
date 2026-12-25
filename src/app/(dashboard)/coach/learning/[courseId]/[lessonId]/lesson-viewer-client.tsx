@@ -313,7 +313,7 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
                   ))}
                 </div>
               )}
-              <h1 id={headingSlug(lesson.title)} className="scroll-mt-24 text-2xl font-bold text-gray-900 mb-2 focus:outline-none">{lesson.title}</h1>
+              <h1 id={headingSlug(lesson.title)} className="scroll-mt-40 text-2xl font-bold text-gray-900 mb-2 focus:outline-none">{lesson.title}</h1>
               {lesson.description && (
                 <p className="text-gray-700">{lesson.description}</p>
               )}

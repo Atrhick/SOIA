@@ -60,7 +60,7 @@ function Block({ b, audioKey }: { b: MdBlock; audioKey: string }) {
       const Tag = `h${Math.min(6, Math.max(2, b.level + 1))}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
       // The id lets a quiz's "Look back" link jump here.
       return (
-        <Tag {...attrs} id={headingSlug(stripInlineMarkdown(b.text))} className={`${AUDIO_PARAGRAPH} ${size} mb-2 font-bold text-gray-900 focus:outline-none`}>
+        <Tag {...attrs} id={headingSlug(stripInlineMarkdown(b.text))} className={`${AUDIO_PARAGRAPH} !scroll-mt-40 ${size} mb-2 font-bold text-gray-900 focus:outline-none`}>
           {inline(b.text)}
         </Tag>
       )
