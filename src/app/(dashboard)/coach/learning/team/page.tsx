@@ -63,7 +63,7 @@ export default async function CoachTeamLearningPage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-gray-900">{a.name}</p>
                   <p className="flex items-center gap-1 text-sm text-gray-600">
-                    <PenLine className="h-3 w-3" aria-hidden="true" /> {a.exercisesAnswered} exercises answered
+                    <PenLine className="h-3 w-3" aria-hidden="true" /> {a.exercisesAnswered} {a.exercisesAnswered === 1 ? 'exercise' : 'exercises'} answered
                   </p>
                 </div>
               </div>

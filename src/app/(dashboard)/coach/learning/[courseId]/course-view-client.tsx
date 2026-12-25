@@ -182,12 +182,12 @@ export function CourseViewClient({ course, basePath = '/coach/learning' }: Cours
               </li>
               <li className="flex items-center gap-1">
                 <BookOpen className="h-4 w-4" aria-hidden="true" />
-                {totalLessons} lessons
+                {totalLessons} {totalLessons === 1 ? 'lesson' : 'lessons'}
               </li>
               {exerciseCount > 0 && (
                 <li className="flex items-center gap-1">
                   <PenLine className="h-4 w-4" aria-hidden="true" />
-                  {exerciseCount} exercises
+                  {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'}
                 </li>
               )}
               {formatMinutes(course.estimatedDuration) && (
@@ -219,7 +219,7 @@ export function CourseViewClient({ course, basePath = '/coach/learning' }: Cours
                   <div className="mb-1 flex justify-between text-sm">
                     <span className="text-gray-700">Your progress</span>
                     <span className="font-semibold text-gray-900">
-                      {completedLessons} of {totalLessons} lessons
+                      {completedLessons} of {totalLessons} {totalLessons === 1 ? 'lesson' : 'lessons'}
                     </span>
                   </div>
                   <div
@@ -324,14 +324,14 @@ export function CourseViewClient({ course, basePath = '/coach/learning' }: Cours
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                         <DimensionTag name={d.name} />
                         <span className="text-sm text-gray-700">
-                          {enrollment ? `${d.done} of ${d.total} lessons` : `${d.total} lessons`}
+                          {enrollment ? `${d.done} of ${d.total} ${d.total === 1 ? 'lesson' : 'lessons'}` : `${d.total} ${d.total === 1 ? 'lesson' : 'lessons'}`}
                         </span>
                       </div>
                       {enrollment && (
                         <div
                           className="h-2 w-full rounded-full bg-gray-100"
                           role="progressbar"
-                          aria-label={`${d.name}: ${d.done} of ${d.total} lessons done`}
+                          aria-label={`${d.name}: ${d.done} of ${d.total} ${d.total === 1 ? 'lesson' : 'lessons'} done`}
                           aria-valuenow={pct}
                           aria-valuemin={0}
                           aria-valuemax={100}

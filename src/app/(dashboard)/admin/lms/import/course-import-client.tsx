@@ -183,7 +183,7 @@ export function CourseImportClient() {
                       <span className="text-gray-600">{l.estimatedDuration} min</span>
                       {l.exercises > 0 && (
                         <span className="flex items-center gap-1 text-indigo-800">
-                          <PenLine className="h-3 w-3" /> {l.exercises} exercise{l.exercises > 1 ? 's' : ''}, {l.prompts} questions
+                          <PenLine className="h-3 w-3" /> {l.exercises} exercise{l.exercises > 1 ? 's' : ''}, {l.prompts} {l.prompts === 1 ? 'question' : 'questions'}
                         </span>
                       )}
                     </li>

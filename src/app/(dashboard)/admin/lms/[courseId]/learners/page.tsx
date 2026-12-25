@@ -46,7 +46,7 @@ export default async function AdminCourseLearnersPage({ params }: PageProps) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-gray-900">{l.name}</span>
                   <span className="block text-sm text-gray-700">
-                    {l.status === 'COMPLETED' ? 'Completed' : `${l.progressPercentage}%`} · {l.exercisesAnswered} exercises answered
+                    {l.status === 'COMPLETED' ? 'Completed' : `${l.progressPercentage}%`} · {l.exercisesAnswered} {l.exercisesAnswered === 1 ? 'exercise' : 'exercises'} answered
                     {l.lastAccessedAt ? ` · last opened ${new Date(l.lastAccessedAt).toLocaleDateString()}` : ''}
                   </span>
                 </span>

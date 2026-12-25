@@ -44,7 +44,7 @@ export function CourseProgressBar({ curriculum, compact }: { curriculum: Curricu
         <p className="flex justify-between text-sm text-gray-700">
           <span>Course progress</span>
           <span className="font-semibold text-gray-900">
-            {curriculum.completedLessons}/{curriculum.totalLessons} lessons
+            {curriculum.completedLessons}/{curriculum.totalLessons} {curriculum.totalLessons === 1 ? 'lesson' : 'lessons'}
           </span>
         </p>
       )}

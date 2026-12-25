@@ -43,6 +43,8 @@ interface Enrollment {
   completedLessons: number
   nextLessonId: string | null
   nextLessonTitle: string | null
+  /** False when the course was unpublished after they joined: listed, but it can't be opened. */
+  available: boolean
   status: string
   progressPercentage: number
   completedAt: string | null
@@ -66,7 +68,7 @@ export function LearningCatalogClient({ courses, enrollments, basePath = '/coach
   const inProgress = enrollments.filter((e) => e.status !== 'COMPLETED')
   const completed = enrollments.filter((e) => e.status === 'COMPLETED')
   // Most recently opened first (the server already sorts by last opened).
-  const resume = inProgress.filter((e) => e.nextLessonId).slice(0, 3)
+  const resume = inProgress.filter((e) => e.available && e.nextLessonId).slice(0, 3)
 
   const categories = useMemo(
     () => Array.from(new Set(courses.map((c) => c.category).filter((c): c is string => !!c))).sort(),
@@ -132,7 +134,7 @@ export function LearningCatalogClient({ courses, enrollments, basePath = '/coach
                     <div className="mt-3">
                       <ProgressBar value={e.progressPercentage} label={`${e.courseTitle} progress`} />
                       <p className="mt-1 text-xs text-gray-600">
-                        {e.completedLessons} of {e.lessonCount} lessons done
+                        {e.completedLessons} of {e.lessonCount} {e.lessonCount === 1 ? 'lesson' : 'lessons'} done
                       </p>
                     </div>
                     <span className="mt-3 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 font-semibold text-white group-hover:bg-blue-800">
@@ -275,22 +277,34 @@ function EnrollmentGroup({ title, items, basePath }: { title: string; items: Enr
           const done = e.status === 'COMPLETED'
           return (
             <div key={e.id} className="flex flex-col rounded-xl border bg-white">
-              <Link href={`${basePath}/${e.courseId}`} className="block rounded-t-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
-                <Thumb src={e.courseThumbnail} alt="" />
-              </Link>
+              {e.available ? (
+                <Link href={`${basePath}/${e.courseId}`} className="block rounded-t-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+                  <Thumb src={e.courseThumbnail} alt="" />
+                </Link>
+              ) : (
+                <div className="rounded-t-xl opacity-60">
+                  <Thumb src={e.courseThumbnail} alt="" />
+                </div>
+              )}
               <div className="flex flex-1 flex-col p-4">
                 {e.category && <p className="text-xs font-semibold uppercase tracking-wide text-blue-800">{e.category}</p>}
-                <Link href={`${basePath}/${e.courseId}`} className="mt-1 line-clamp-2 font-semibold text-gray-900 hover:underline">
-                  {e.courseTitle}
-                </Link>
+                {e.available ? (
+                  <Link href={`${basePath}/${e.courseId}`} className="mt-1 line-clamp-2 font-semibold text-gray-900 hover:underline">
+                    {e.courseTitle}
+                  </Link>
+                ) : (
+                  <p className="mt-1 line-clamp-2 font-semibold text-gray-900">{e.courseTitle}</p>
+                )}
                 <div className="mt-3">
                   <ProgressBar value={e.progressPercentage} label={`${e.courseTitle} progress`} done={done} />
                   <p className="mt-1 text-xs text-gray-600">
-                    {e.completedLessons} of {e.lessonCount} lessons{done && e.completedAt ? ` · finished ${new Date(e.completedAt).toLocaleDateString()}` : ''}
+                    {e.completedLessons} of {e.lessonCount} {e.lessonCount === 1 ? 'lesson' : 'lessons'}{done && e.completedAt ? ` · finished ${new Date(e.completedAt).toLocaleDateString()}` : ''}
                   </p>
                 </div>
                 <div className="mt-auto pt-3">
-                  {done ? (
+                  {!e.available ? (
+                    <p className="inline-flex min-h-[44px] items-center text-sm font-medium text-gray-700">Not available right now</p>
+                  ) : done ? (
                     <Link
                       href={`${basePath}/${e.courseId}/certificate`}
                       className="inline-flex min-h-[44px] items-center gap-2 font-semibold text-green-800 hover:underline"
@@ -335,7 +349,7 @@ function CourseCard({ course, basePath }: { course: Course; basePath: string }) 
         <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-gray-700">
           <li className="flex items-center gap-1">
             <Layers className="h-4 w-4" aria-hidden="true" />
-            {course.lessonCount} lessons
+            {course.lessonCount} {course.lessonCount === 1 ? 'lesson' : 'lessons'}
           </li>
           {formatMinutes(course.estimatedDuration) && (
             <li className="flex items-center gap-1">

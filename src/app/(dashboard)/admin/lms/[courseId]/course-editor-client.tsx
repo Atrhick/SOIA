@@ -631,7 +631,7 @@ export function CourseEditorClient({ course, availableSurveys, otherCourses = []
             {getStatusBadge()}
           </div>
           <p className="text-gray-600 mt-1">
-            {course.modules.length} modules · {totalLessons} lessons · {totalContent} content blocks
+            {course.modules.length} {course.modules.length === 1 ? 'module' : 'modules'} · {totalLessons} {totalLessons === 1 ? 'lesson' : 'lessons'} · {totalContent} {totalContent === 1 ? 'content block' : 'content blocks'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -920,6 +920,7 @@ export async function getMyEnrollments() {
             estimatedDuration: true,
             category: true,
             dripDays: true,
+            status: true,
             modules: {
               orderBy: { sortOrder: 'asc' },
               select: {
@@ -947,6 +948,8 @@ export async function getMyEnrollments() {
         completedLessons: done.size,
         nextLessonId: next?.id ?? null,
         nextLessonTitle: next?.title ?? null,
+        // An unpublished (draft or archived) course stays listed, since it holds their work, but can't be opened.
+        available: e.course.status === 'PUBLISHED',
         status: e.status,
         progressPercentage: e.progressPercentage,
         completedAt: e.completedAt?.toISOString() || null,

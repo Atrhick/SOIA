@@ -385,7 +385,7 @@ export function LMSAnalyticsClient({
                       {course.title}
                     </Link>
                     <p className="text-xs text-gray-500">
-                      {course.moduleCount} modules · {course.lessonCount} lessons
+                      {course.moduleCount} {course.moduleCount === 1 ? 'module' : 'modules'} · {course.lessonCount} {course.lessonCount === 1 ? 'lesson' : 'lessons'}
                     </p>
                   </td>
                   <td className="px-4 py-3 text-center">
