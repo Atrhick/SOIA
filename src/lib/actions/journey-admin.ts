@@ -16,6 +16,8 @@ import { prospectRoleConfig } from '@/lib/get-involved/roles'
 import { sendAssessmentInvite } from '@/lib/get-involved/journey-steps'
 import { sendGiveLinkAfterCall } from '@/lib/get-involved/call-outcome'
 import { completeJourney } from '@/lib/get-involved/login'
+import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
+import { COACH_NOT_READY } from '@/lib/coach-path/core'
 import { afterLoginExtras } from '@/lib/get-involved/after-login'
 import { isStatusConflict } from '@/lib/get-involved/server'
 import { emailBookingLink } from '@/lib/get-involved/nudges'
@@ -205,6 +207,7 @@ export async function assignCoachAndCreateLogin(prospectId: string, input: z.inp
   if (!id.success || !parsed.success) return { error: 'Choose a coach.' }
   const coach = await prisma.coachProfile.findUnique({ where: { id: parsed.data.coachProfileId }, select: { id: true, firstName: true, lastName: true, user: { select: { status: true } } } })
   if (!coach || coach.user.status !== 'ACTIVE') return { error: 'That coach was not found or is not active.' }
+  if (!(await coachMayTakeYoungPeople(coach.id))) return { error: COACH_NOT_READY }
   const p = await prisma.prospect.findUnique({ where: { id: id.data }, select: { id: true, journeyRole: true, userId: true, roleTermsAcceptedAt: true } })
   if (!p || (p.journeyRole !== 'AMBASSADOR' && p.journeyRole !== 'YOUTH_AMBASSADOR')) return { error: 'Only ambassadors need a coach to finish.' }
   if (p.userId) return { error: 'Their login already exists.' }

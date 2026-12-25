@@ -1,0 +1,186 @@
+/**
+ * Coach path: data for the admin screens (the coach's card and /admin/coach-path). Server only.
+ * Admin pages only; counts are computed here so the page shows counts, never raw rows it doesn't need.
+ */
+import prisma from '@/lib/prisma'
+import { isMinor } from '@/lib/messaging/guardians'
+import { BG_LABEL, EMPTY_PATH, PRACTICE_LABEL, STATE_LABEL, coachState, readyNow, sortForAdmin, stillToDo, type BgStatus, type CoachPathFacts, type CoachState, type PracticeStatus } from './core'
+import { UNDER18_HOST_USER_WHERE } from './server'
+
+const AGE = { dateOfBirth: true, parentUserId: true, parentFirstName: true, parentLastName: true, parentEmail: true, parentPhone: true } as const
+const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null)
+
+export interface CoachPathCardData {
+  coachId: string
+  firstName: string
+  state: CoachState
+  stateLabel: string
+  ready: boolean
+  readyAt: string | null
+  callKeptAt: string | null
+  suggestedCallDate: string | null
+  ref1Name: string | null
+  ref1At: string | null
+  ref2Name: string | null
+  ref2At: string | null
+  bgStatus: BgStatus
+  bgLabel: string
+  bgDate: string | null
+  coachReadyPassedAt: string | null
+  practiceStatus: PracticeStatus
+  practiceLabel: string
+  override: { at: string; reason: string } | null
+  stillToDo: string[]
+  ambassadors: number
+  under18: number
+  activeGroups: number
+  upcomingUnder18Calls: number
+}
+
+export async function loadCoachPathCard(coachId: string, now = new Date()): Promise<CoachPathCardData | null> {
+  const c = await prisma.coachProfile.findUnique({
+    where: { id: coachId },
+    select: {
+      id: true, firstName: true, coachStatus: true, userId: true,
+      coachPath: true,
+      ambassadors: { select: AGE },
+      _count: { select: { ambassadorGroups: { where: { isActive: true } } } },
+    },
+  })
+  if (!c) return null
+  const p = c.coachPath
+  const facts: CoachPathFacts = p ? { ...p } : EMPTY_PATH
+  const ready = !!p?.readyAt && readyNow(facts)
+  const under18 = c.ambassadors.filter((a) => isMinor({ ...a, userId: '' }, now)).length
+  // A kept discovery call on this coach's own Get Involved journey, offered as the date to record.
+  const kept = await prisma.discoveryCall.findFirst({ where: { status: 'KEPT', prospect: { userId: c.userId } }, orderBy: { startsAt: 'desc' }, select: { startsAt: true } })
+  const upcomingUnder18Calls = await prisma.discoveryCall.count({ where: { hostId: c.userId, status: 'BOOKED', startsAt: { gte: now }, prospect: { ageRange: 'UNDER_18' } } })
+  const state = coachState({ ready, legacyActive: c.coachStatus === 'ACTIVE_COACH', ambassadors: c.ambassadors.length, activeGroups: c._count.ambassadorGroups })
+  return {
+    coachId: c.id,
+    firstName: c.firstName,
+    state,
+    stateLabel: STATE_LABEL[state],
+    ready,
+    readyAt: p?.readyAt?.toISOString() ?? null,
+    callKeptAt: day(p?.callKeptAt),
+    suggestedCallDate: day(kept?.startsAt),
+    ref1Name: p?.ref1Name ?? null,
+    ref1At: day(p?.ref1At),
+    ref2Name: p?.ref2Name ?? null,
+    ref2At: day(p?.ref2At),
+    bgStatus: facts.bgStatus,
+    bgLabel: BG_LABEL[facts.bgStatus],
+    bgDate: day(p?.bgDate),
+    coachReadyPassedAt: day(p?.coachReadyPassedAt),
+    practiceStatus: facts.practiceStatus,
+    practiceLabel: PRACTICE_LABEL[facts.practiceStatus],
+    override: p?.readyOverrideAt ? { at: day(p.readyOverrideAt)!, reason: p.readyOverrideReason ?? '' } : null,
+    stillToDo: stillToDo(facts),
+    ambassadors: c.ambassadors.length,
+    under18,
+    activeGroups: c._count.ambassadorGroups,
+    upcomingUnder18Calls,
+  }
+}
+
+export interface CoachPathRow {
+  coachId: string
+  name: string
+  state: CoachState
+  stateLabel: string
+  ambassadors: number
+  under18: number
+  activeGroups: number
+  bgLabel: string
+  stillToDo: string[]
+}
+
+export interface CoachPathOverview {
+  counts: {
+    coaches: number
+    ready: number
+    catchingUp: number
+    catchingUpWithUnder18: number
+    new: number
+    ambassadorsWithNotReadyCoach: number
+    under18WithNotReadyCoach: number
+    activeGroupsNotReady: number
+    bgNotRecorded: number
+    bgPending: number
+    bgNotClear: number
+    waitingForCoach: number
+  }
+  under18HostsBookable: number
+  callsWithNotReadyHost: { id: string; when: string; hostName: string; prospectFirst: string }[]
+  rows: CoachPathRow[]
+}
+
+/** Everything /admin/coach-path shows. Active coach logins only. */
+export async function loadCoachPathOverview(now = new Date()): Promise<CoachPathOverview> {
+  const coaches = await prisma.coachProfile.findMany({
+    where: { user: { status: 'ACTIVE' } },
+    select: {
+      id: true, firstName: true, lastName: true, coachStatus: true, userId: true,
+      coachPath: true,
+      ambassadors: { select: AGE },
+      _count: { select: { ambassadorGroups: { where: { isActive: true } } } },
+    },
+  })
+  const rows: CoachPathRow[] = coaches.map((c) => {
+    const facts: CoachPathFacts = c.coachPath ? { ...c.coachPath } : EMPTY_PATH
+    const ready = !!c.coachPath?.readyAt && readyNow(facts)
+    const state = coachState({ ready, legacyActive: c.coachStatus === 'ACTIVE_COACH', ambassadors: c.ambassadors.length, activeGroups: c._count.ambassadorGroups })
+    return {
+      coachId: c.id,
+      name: `${c.firstName} ${c.lastName}`.trim(),
+      state,
+      stateLabel: STATE_LABEL[state],
+      ambassadors: c.ambassadors.length,
+      under18: c.ambassadors.filter((a) => isMinor({ ...a, userId: '' }, now)).length,
+      activeGroups: c._count.ambassadorGroups,
+      bgLabel: facts.bgStatus === 'NOT_RECORDED' ? 'Background check: not recorded' : `Background check: ${BG_LABEL[facts.bgStatus].toLowerCase()}`,
+      stillToDo: stillToDo(facts),
+    }
+  })
+  const notReady = rows.filter((r) => r.state !== 'READY')
+  const bg = (s: BgStatus) => coaches.filter((c) => (c.coachPath?.bgStatus ?? 'NOT_RECORDED') === s).length
+
+  // Prospects who finished the journey and wait for a Ready coach (ambassador roles, terms accepted, no login).
+  const waitingForCoach = await prisma.prospect.count({
+    where: { journeyRole: { in: ['AMBASSADOR', 'YOUTH_AMBASSADOR'] }, userId: null, roleTermsAcceptedAt: { not: null }, status: 'ORIENTATION_COMPLETED' },
+  })
+  const under18HostsBookable = await prisma.discoveryHost.count({
+    where: { active: true, ageRanges: { has: 'UNDER_18' }, availability: { some: {} }, user: { status: 'ACTIVE', ...UNDER18_HOST_USER_WHERE } },
+  })
+  const calls = await prisma.discoveryCall.findMany({
+    where: { status: 'BOOKED', startsAt: { gte: now }, prospect: { ageRange: 'UNDER_18' }, host: { NOT: UNDER18_HOST_USER_WHERE } },
+    orderBy: { startsAt: 'asc' },
+    take: 100,
+    select: { id: true, startsAt: true, prospect: { select: { firstName: true } }, host: { select: { email: true, coachProfile: { select: { firstName: true, lastName: true } } } } },
+  })
+  return {
+    counts: {
+      coaches: rows.length,
+      ready: rows.filter((r) => r.state === 'READY').length,
+      catchingUp: rows.filter((r) => r.state === 'CATCHING_UP').length,
+      catchingUpWithUnder18: rows.filter((r) => r.state === 'CATCHING_UP' && r.under18 > 0).length,
+      new: rows.filter((r) => r.state === 'NEW').length,
+      ambassadorsWithNotReadyCoach: notReady.reduce((n, r) => n + r.ambassadors, 0),
+      under18WithNotReadyCoach: notReady.reduce((n, r) => n + r.under18, 0),
+      activeGroupsNotReady: notReady.reduce((n, r) => n + r.activeGroups, 0),
+      bgNotRecorded: bg('NOT_RECORDED'),
+      bgPending: bg('PENDING'),
+      bgNotClear: bg('NOT_CLEAR'),
+      waitingForCoach,
+    },
+    under18HostsBookable,
+    callsWithNotReadyHost: calls.map((c) => ({
+      id: c.id,
+      when: c.startsAt.toISOString(),
+      hostName: c.host?.coachProfile ? `${c.host.coachProfile.firstName} ${c.host.coachProfile.lastName}`.trim() : c.host?.email ?? 'Unknown',
+      prospectFirst: c.prospect?.firstName ?? '',
+    })),
+    rows: sortForAdmin(rows),
+  }
+}

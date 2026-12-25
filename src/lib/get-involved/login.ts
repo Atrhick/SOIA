@@ -16,6 +16,7 @@ import { sendInviterJoined } from './emails/team'
 import { emailEquals, notifyAdmins, transitionStatus } from './server'
 import { prospectRoleConfig } from './roles'
 import { NEEDS_PARENT_ERROR, roleApprovalGate } from './role-approval'
+import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
 
 /** Where an inviter's My Team page is. */
 export function teamPathFor(role: string): string {
@@ -41,7 +42,8 @@ export function sponsorCoachId(invitedBy: InviterCoach, chosen?: string | null):
 
 /**
  * True when this prospect's login can't be made until an admin picks a coach (an ambassador role
- * whose inviter has no coach). The Join page uses it to say "we're matching you with a coach".
+ * whose inviter has no coach, or whose coach isn't Ready yet: coach path). The Join page uses it to say
+ * "we're matching you with a coach".
  */
 export async function needsCoachMatch(prospectId: string): Promise<boolean> {
   const p = await prisma.prospect.findUnique({
@@ -51,7 +53,7 @@ export async function needsCoachMatch(prospectId: string): Promise<boolean> {
   if (!p || p.userId) return false
   const cfg = await prospectRoleConfig(p)
   if (!cfg || userRoleFor(cfg.role) !== 'AMBASSADOR') return false
-  return !sponsorCoachId(p.invitedBy)
+  return !(await coachMayTakeYoungPeople(sponsorCoachId(p.invitedBy)))
 }
 
 /**
@@ -84,7 +86,8 @@ export async function createJourneyLogin(prospectId: string, opts: { passwordHas
 
   // An admin-chosen coach (assignCoachAndCreateLogin) wins; otherwise the inviter's coach.
   const coachId = sponsorCoachId(p.invitedBy, opts.coachProfileId)
-  if (userRole === 'AMBASSADOR' && !coachId) return { ok: false, error: NEEDS_COACH_ERROR, code: 'NEEDS_COACH' }
+  // Coach path: only a Ready coach takes a new ambassador. Otherwise the login waits for an admin to place them.
+  if (userRole === 'AMBASSADOR' && !(await coachMayTakeYoungPeople(coachId))) return { ok: false, error: NEEDS_COACH_ERROR, code: 'NEEDS_COACH' }
 
   // Release B: no login for a 17-and-under until their parent has approved this role and the live terms.
   const gate = await roleApprovalGate(p.id)
@@ -149,7 +152,7 @@ export async function completeJourney(prospectId: string, opts: { passwordHash?:
       // Once per prospect while the notice is unread, not on every retry.
       try {
         const open = await prisma.adminNotification.findFirst({ where: { entityType: 'Prospect', entityId: prospectId, title: NEEDS_COACH_TITLE, isRead: false }, select: { id: true } })
-        if (!open) await notifyAdmins(NEEDS_COACH_TITLE, 'A prospect finished the journey but their inviter has no coach to place them with. Open the record and choose "Place with this coach and create login".', prospectId)
+        if (!open) await notifyAdmins(NEEDS_COACH_TITLE, 'A prospect finished the journey but there is no Ready coach to place them with (their inviter has no coach, or that coach is not Ready yet). Open the record and choose "Place with this coach and create login".', prospectId)
       } catch (e) {
         console.error('[GET-INVOLVED] needs-coach notice failed', e)
       }

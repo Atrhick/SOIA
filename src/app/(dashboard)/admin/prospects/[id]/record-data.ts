@@ -11,6 +11,7 @@ import { journeyFactsFor, journeyLinkUsable } from '@/lib/get-involved/journey'
 import { listRoleConfigs, prospectRoleConfig } from '@/lib/get-involved/roles'
 import { userDisplayName } from '@/lib/get-involved/server'
 import { approvalSummary } from '@/lib/get-involved/role-approval'
+import { READY_COACH_WHERE } from '@/lib/coach-path/server'
 import { approvalStatusLine } from '@/lib/get-involved/role-approval-core'
 import { ADMIN_TZ, adminCallWhen, adminClock } from './admin-time'
 import { appUrl } from '@/lib/get-involved/emails'
@@ -106,7 +107,7 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
   // A free ambassador role stops after the terms when the inviter has no coach (see login.ts).
   const needsCoach = (p.journeyRole === 'AMBASSADOR' || p.journeyRole === 'YOUTH_AMBASSADOR') && !p.userId && !!p.roleTermsAcceptedAt && p.status === 'ORIENTATION_COMPLETED'
   const coachOptions = needsCoach
-    ? (await prisma.coachProfile.findMany({ where: { user: { status: 'ACTIVE' } }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } }))
+    ? (await prisma.coachProfile.findMany({ where: { user: { status: 'ACTIVE' }, ...READY_COACH_WHERE }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } }))
         .map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}`.trim() }))
     : []
 

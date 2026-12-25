@@ -8,6 +8,8 @@ import { z } from 'zod'
 import bcrypt from 'bcryptjs'
 import { upcomingHostCallsError, upcomingHostedCallsWhere } from '@/lib/prospect-pipeline'
 import { ROLE_VIEW_NAMES, SWITCHABLE_ROLES, rolesOf, splitRoles } from '@/lib/roles'
+import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
+import { COACH_NOT_READY } from '@/lib/coach-path/core'
 
 const createUserSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -492,6 +494,10 @@ export async function setUserRoles(input: z.infer<typeof setRolesSchema>) {
     const coach = await prisma.coachProfile.findUnique({ where: { id: ambassadorCoachId }, select: { id: true } })
     if (!coach && ambassadorCoachId !== 'SELF') return { error: 'That coach was not found' }
     if (ambassadorCoachId === 'SELF' && !roles.includes('COACH')) return { error: 'Choose the coach who leads them as an ambassador' }
+    // Coach path: the coach who leads them must be Ready. 'SELF' = their own coach profile, which must be Ready too
+    // (a coach profile made in this same step never is).
+    const leadCoachId = ambassadorCoachId === 'SELF' ? user.coachProfile?.id ?? null : ambassadorCoachId
+    if (!(await coachMayTakeYoungPeople(leadCoachId))) return { error: COACH_NOT_READY }
   }
 
   try {

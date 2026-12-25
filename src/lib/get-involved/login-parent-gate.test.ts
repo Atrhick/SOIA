@@ -33,10 +33,26 @@ vi.mock('./emails/team', () => ({ sendInviterJoined: vi.fn() }))
 vi.mock('./server', () => ({ emailEquals: (e: string) => e, notifyAdmins: vi.fn(), transitionStatus: vi.fn(async () => true) }))
 vi.mock('./roles', () => ({ prospectRoleConfig: async () => ({ role: 'YOUTH_AMBASSADOR', label: 'Youth ambassador', billing: 'FREE', priceCents: 0 }) }))
 vi.mock('./role-approval', () => ({ NEEDS_PARENT_ERROR: 'waiting for parent', roleApprovalGate: vi.fn(async () => gate.value) }))
+const coachReady = vi.hoisted(() => ({ value: true }))
+vi.mock('@/lib/coach-path/server', () => ({ coachMayTakeYoungPeople: vi.fn(async (id: string | null) => !!id && coachReady.value) }))
 
 import { completeJourney, createJourneyLogin } from './login'
 
-beforeEach(() => { created.length = 0; mails.length = 0 })
+beforeEach(() => { created.length = 0; mails.length = 0; coachReady.value = true })
+
+describe('coach path: only a Ready coach takes a new ambassador', () => {
+  it("the inviter's coach isn't Ready: no login, waits for a coach (NEEDS_COACH)", async () => {
+    gate.value = { needed: true, allowed: true, publicInvitePage: false }
+    coachReady.value = false
+    expect(await createJourneyLogin('p1')).toMatchObject({ ok: false, code: 'NEEDS_COACH' })
+    expect(created).toHaveLength(0)
+  })
+  it('an admin-chosen coach who isn\'t Ready is refused too', async () => {
+    gate.value = { needed: false }
+    coachReady.value = false
+    expect(await createJourneyLogin('p1', { coachProfileId: 'c2' })).toMatchObject({ ok: false, code: 'NEEDS_COACH' })
+  })
+})
 
 describe('no login before the parent approves', () => {
   it('refused while waiting, checked on the server', async () => {

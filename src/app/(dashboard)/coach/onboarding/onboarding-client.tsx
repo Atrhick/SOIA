@@ -44,7 +44,6 @@ const taskRoutes: Record<string, string> = {
   'complete-coach-bio': '/coach/onboarding/profile',
   'watch-anti-human-trafficking-course': `/coach/learning/${LMS_ANTI_TRAFFICKING_COURSE_ID}`,
   'pass-anti-human-trafficking-quiz': `/coach/surveys/${LMS_ANTI_TRAFFICKING_QUIZ_ID}`,
-  'recruit-two-ambassadors': '/coach/ambassadors',
 }
 
 interface Task {
@@ -94,10 +93,6 @@ export function CoachOnboardingClient({
     }
     // Override status for quiz if passed
     if (task.id === 'pass-anti-human-trafficking-quiz' && quizPassed) {
-      status = 'APPROVED'
-    }
-    // Override status for ambassadors if requirement met
-    if (task.id === 'recruit-two-ambassadors' && ambassadorsCount >= 2) {
       status = 'APPROVED'
     }
     return status

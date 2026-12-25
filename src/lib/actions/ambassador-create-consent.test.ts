@@ -28,6 +28,8 @@ vi.mock('bcryptjs', () => ({ default: { hash: async () => 'hash' } }))
 const sendResult = { sent: true }
 vi.mock('@/lib/email', () => ({ sendEmail: vi.fn(async (m: { to: string }) => { mails.push(m); return sendResult }) }))
 
+const coachReady = vi.hoisted(() => ({ value: true }))
+vi.mock('@/lib/coach-path/server', () => ({ coachMayTakeYoungPeople: vi.fn(async () => coachReady.value) }))
 import { createAmbassadorAccount } from './ambassador-auth'
 
 const yearsAgo = (n: number) => { const d = new Date(); d.setFullYear(d.getFullYear() - n); d.setDate(d.getDate() - 2); return d.toISOString().slice(0, 10) }
@@ -39,7 +41,7 @@ const form = (age: number) => {
   return f
 }
 
-beforeEach(() => { created.ambassador = null; created.consent = null; created.users = []; mails.length = 0; sendResult.sent = true })
+beforeEach(() => { coachReady.value = true; created.ambassador = null; created.consent = null; created.users = []; mails.length = 0; sendResult.sent = true })
 
 describe('creating an ambassador with the admin form', () => {
   it('under 18: consent NOT recorded, no date; a consent request is opened and the parent emailed', async () => {
@@ -76,6 +78,11 @@ describe('creating an ambassador with the admin form', () => {
     ;(db.user as { findFirst: { mockResolvedValueOnce: (v: unknown) => void } }).findFirst.mockResolvedValueOnce({ id: 'old' })
     const f = form(19); f.set('email', 'SAM@example.com')
     expect(await createAmbassadorAccount(f)).toEqual({ error: 'An account with this email already exists' })
+  })
+  it("coach path: refused when the chosen coach isn't Ready; nothing is created", async () => {
+    coachReady.value = false
+    expect(await createAmbassadorAccount(form(19))).toEqual({ error: expect.stringMatching(/isn't Ready/) })
+    expect(created.ambassador).toBeNull()
   })
   it('18 or over: unchanged (no consent request, no parent email)', async () => {
     const r = await createAmbassadorAccount(form(19))

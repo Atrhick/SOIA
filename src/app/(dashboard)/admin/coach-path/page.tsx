@@ -1,0 +1,108 @@
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { auth } from '@/lib/auth'
+import { loadCoachPathOverview } from '@/lib/coach-path/admin-data'
+
+export const dynamic = 'force-dynamic'
+
+const card = 'rounded-xl border border-gray-200 bg-white p-5 min-w-0'
+const when = (iso: string) =>
+  new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso))
+
+function Stat({ label, value, warn }: { label: string; value: number; warn?: boolean }) {
+  return (
+    <div className={`rounded-xl border p-4 ${warn && value > 0 ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-white'}`}>
+      <p className="text-2xl font-bold text-gray-900">{value}</p>
+      <p className="text-sm text-gray-700">{label}</p>
+    </div>
+  )
+}
+
+/** Coach path overview: counts, safety warnings and the list of coaches. Admins only. */
+export default async function CoachPathPage() {
+  const session = await auth()
+  if (!session || session.user.role !== 'ADMIN') redirect('/login')
+  const o = await loadCoachPathOverview()
+  const c = o.counts
+  return (
+    <div className="space-y-6">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold text-gray-900">Coach path</h1>
+        <p className="text-gray-600">Only Ready coaches take new young people or host calls with under-18s. Everyone else keeps the young people they already have.</p>
+      </div>
+
+      <section aria-labelledby="hosts-h" className={card}>
+        <div className="flex items-start gap-3">
+          {o.under18HostsBookable > 0 ? <CheckCircle2 className="h-6 w-6 flex-none text-green-700" aria-hidden /> : <AlertTriangle className="h-6 w-6 flex-none text-amber-600" aria-hidden />}
+          <div className="min-w-0">
+            <h2 id="hosts-h" className="font-bold text-gray-900">
+              {o.under18HostsBookable > 0 ? `${o.under18HostsBookable} host${o.under18HostsBookable === 1 ? '' : 's'} can take under-18 calls` : 'No one can take an under-18 call right now'}
+            </h2>
+            <p className="text-sm text-gray-700">
+              {o.under18HostsBookable > 0
+                ? 'Admins and Ready coaches with weekly times who take 17 and under.'
+                : 'Families with someone 17 or under see no times. Add an admin as a host for 17 and under, with weekly times.'}
+              {' '}<Link href="/admin/discovery-calls/hosts" className="font-semibold text-primary-700 underline">Hosts</Link>
+            </p>
+          </div>
+        </div>
+        {o.callsWithNotReadyHost.length > 0 && (
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <h3 className="text-sm font-semibold text-amber-900">Booked under-18 calls with a host who isn&apos;t Ready ({o.callsWithNotReadyHost.length})</h3>
+            <p className="text-sm text-amber-900">Nothing was cancelled or moved. Move each one to an admin or a Ready coach if you want to.</p>
+            <ul className="mt-2 space-y-1 text-sm">
+              {o.callsWithNotReadyHost.map((x) => (
+                <li key={x.id} className="flex flex-wrap gap-x-2">
+                  <Link href={`/admin/discovery-calls/${x.id}`} className="font-semibold text-primary-700 underline">{when(x.when)}</Link>
+                  <span className="text-gray-800">{x.prospectFirst} with {x.hostName}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="counts-h" className="space-y-3">
+        <h2 id="counts-h" className="text-lg font-semibold text-gray-900">Counts</h2>
+        <div className="stat-grid grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Stat label="Ready coaches" value={c.ready} />
+          <Stat label="Existing coaches, catching up" value={c.catchingUp} />
+          <Stat label="Catching up with under-18s" value={c.catchingUpWithUnder18} warn />
+          <Stat label="New coaches" value={c.new} />
+          <Stat label="Ambassadors with a coach who isn't Ready" value={c.ambassadorsWithNotReadyCoach} />
+          <Stat label="Of them, under 18" value={c.under18WithNotReadyCoach} warn />
+          <Stat label="Active groups led by a coach who isn't Ready" value={c.activeGroupsNotReady} />
+          <Stat label="New ambassadors waiting for a Ready coach" value={c.waitingForCoach} warn />
+          <Stat label="Background check not recorded" value={c.bgNotRecorded} />
+          <Stat label="Background check pending" value={c.bgPending} />
+          <Stat label="Background check not clear" value={c.bgNotClear} warn />
+          <Stat label="Coaches (active logins)" value={c.coaches} />
+        </div>
+      </section>
+
+      <section aria-labelledby="list-h" className={card}>
+        <h2 id="list-h" className="text-lg font-semibold text-gray-900">Coaches</h2>
+        <p className="text-sm text-gray-600">Catching-up coaches with under-18s first. Open a coach to record their steps.</p>
+        {o.rows.length === 0 ? <p className="mt-3 text-sm text-gray-700">No coaches yet.</p> : (
+          <ul className="mt-3 divide-y divide-gray-100">
+            {o.rows.map((r) => (
+              <li key={r.coachId} className="py-3 flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Link href={`/admin/coaches/${r.coachId}`} className="font-semibold text-primary-700 underline">{r.name || 'Unnamed coach'}</Link>
+                  <p className="text-sm text-gray-700">{r.stateLabel} · {r.bgLabel}</p>
+                  {r.state !== 'READY' && <p className="text-xs text-gray-600">Still to do: {r.stillToDo.join(' · ')}</p>}
+                </div>
+                <p className="text-sm text-gray-700">
+                  {r.ambassadors} ambassador{r.ambassadors === 1 ? '' : 's'}
+                  {r.under18 > 0 && <span className="font-semibold text-orange-800"> · {r.under18} under 18</span>}
+                  {' · '}{r.activeGroups} group{r.activeGroups === 1 ? '' : 's'}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  )
+}

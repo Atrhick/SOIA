@@ -1,50 +1,7 @@
-'use client'
-
-import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { confirmWorkbookReceived, updateOnboardingTask } from '@/lib/actions/onboarding'
-import { Check } from 'lucide-react'
-
-interface OnboardingTaskButtonProps {
-  taskId: string
-  taskLabel: string
-}
-
-export function OnboardingTaskButton({ taskId, taskLabel }: OnboardingTaskButtonProps) {
-  const [isLoading, setIsLoading] = useState(false)
-  const [confirmed, setConfirmed] = useState(false)
-
-  const handleConfirm = async () => {
-    setIsLoading(true)
-
-    let result
-
-    // Handle specific tasks
-    if (taskId === 'confirm-receipt-of-coach-workbook') {
-      result = await confirmWorkbookReceived()
-    } else {
-      result = await updateOnboardingTask(taskId, 'APPROVED')
-    }
-
-    if (result.success) {
-      setConfirmed(true)
-    }
-
-    setIsLoading(false)
-  }
-
-  if (confirmed) {
-    return (
-      <Button size="sm" variant="outline" disabled className="text-green-700">
-        <Check className="mr-2 h-4 w-4" />
-        Confirmed
-      </Button>
-    )
-  }
-
-  return (
-    <Button size="sm" onClick={handleConfirm} isLoading={isLoading}>
-      Confirm
-    </Button>
-  )
+/**
+ * Coach path (2026-12-25): coaches no longer tick their own steps, so this used to be a "Confirm" button
+ * and is now a short note. Staff record the steps that count (Admin > Coach path).
+ */
+export function OnboardingTaskButton(_props: { taskId: string; taskLabel: string }) {
+  return <span className="text-sm text-gray-600">Our team ticks this one</span>
 }

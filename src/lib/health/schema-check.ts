@@ -31,6 +31,10 @@ export const SCHEMA_PROBES: Probe[] = [
   // 17 and under, and User.invitePageOffAt, read by every /join/<slug>.
   () => prisma.prospectRoleApproval.findFirst({ select: { id: true, tokenHash: true, linkNonce: true, termsVersion: true, approvedAt: true, publicInvitePage: true, reminder2SentAt: true } }),
   () => prisma.user.findFirst({ select: { id: true, invitePageOffAt: true } }),
+  // Coach path release 1: coach_paths (read by every new ambassador login, group change and under-18 booking),
+  // its two enums (filtered on) and NotificationType.COACH_PATH.
+  () => prisma.coachPath.findFirst({ where: { bgStatus: 'CLEAR', practiceStatus: 'DONE' }, select: { id: true, readyAt: true, readyOverrideAt: true, coachReadyPassedAt: true, ref2At: true, bgDate: true } }),
+  () => prisma.adminNotification.findFirst({ where: { type: 'COACH_PATH' }, select: { id: true } }),
 ]
 
 export const CACHE_MS = 60_000

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Users, UserPlus, ChevronRight, CheckCircle2, Search } from 'lucide-react'
 import { DeleteCoachButton } from './delete-coach-button'
+import { LIVE_COACH_TASK_WHERE } from '@/lib/coach-path/core'
 
 const PAGE_SIZE = 25
 
@@ -53,7 +54,7 @@ async function getCoaches(filter: CoachFilter, q: string, page: number) {
     prisma.coachProfile.count({ where: coachWhere('active', q) }),
     prisma.coachProfile.count({ where: coachWhere('onboarding', q) }),
     prisma.coachProfile.count({ where: coachWhere('suspended', q) }),
-    prisma.onboardingTask.count({ where: { isActive: true, isRequired: true } }),
+    prisma.onboardingTask.count({ where: { ...LIVE_COACH_TASK_WHERE, isRequired: true } }),
   ])
   const coaches = rows.map((coach) => {
     const completed = Math.min(coach.onboardingProgress.length, requiredTasksCount)

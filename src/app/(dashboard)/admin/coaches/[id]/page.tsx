@@ -2,6 +2,9 @@ import { redirect, notFound } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { CoachDetail } from './coach-detail'
+import { LIVE_COACH_TASK_WHERE } from '@/lib/coach-path/core'
+import { loadCoachPathCard } from '@/lib/coach-path/admin-data'
+import { CoachPathCard } from '@/components/coach-path/coach-path-card'
 
 async function getCoach(coachId: string) {
   return prisma.coachProfile.findUnique({
@@ -26,7 +29,7 @@ async function getCoach(coachId: string) {
 
 async function getOnboardingTasks() {
   return prisma.onboardingTask.findMany({
-    where: { isActive: true },
+    where: LIVE_COACH_TASK_WHERE,
     orderBy: { sortOrder: 'asc' },
   })
 }
@@ -42,14 +45,22 @@ export default async function CoachPage({
     redirect('/login')
   }
 
-  const [coach, tasks] = await Promise.all([
+  const [coach, tasks, path] = await Promise.all([
     getCoach(params.id),
     getOnboardingTasks(),
+    loadCoachPathCard(params.id),
   ])
 
   if (!coach) {
     notFound()
   }
 
-  return <CoachDetail coach={coach} onboardingTasks={tasks} />
+  return (
+    <CoachDetail
+      coach={coach}
+      onboardingTasks={tasks}
+      pathLabel={path?.stateLabel ?? null}
+      pathCard={path ? <CoachPathCard d={path} readOnly={!!session.user.isImpersonating} /> : null}
+    />
+  )
 }

@@ -69,9 +69,13 @@ const taskStatusVariants = {
 interface CoachDetailProps {
   coach: CoachWithRelations
   onboardingTasks: OnboardingTask[]
+  /** Coach path state label (Ready / Existing coach, catching up / New coach). */
+  pathLabel?: string | null
+  /** The staff recording card, shown above the tabs. */
+  pathCard?: React.ReactNode
 }
 
-export function CoachDetail({ coach, onboardingTasks }: CoachDetailProps) {
+export function CoachDetail({ coach, onboardingTasks, pathLabel, pathCard }: CoachDetailProps) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<'info' | 'onboarding' | 'security'>('info')
   const [isEditing, setIsEditing] = useState(false)
@@ -195,9 +199,13 @@ export function CoachDetail({ coach, onboardingTasks }: CoachDetailProps) {
           <Badge variant={userStatusVariants[coach.user.status]}>
             {coach.user.status}
           </Badge>
-          <Badge variant={coachStatusVariants[coach.coachStatus]}>
-            {coach.coachStatus === 'ACTIVE_COACH' ? 'Active Coach' : 'Onboarding'}
-          </Badge>
+          {pathLabel ? (
+            <Badge variant={pathLabel === 'Ready' ? 'success' : 'warning'}>{pathLabel}</Badge>
+          ) : (
+            <Badge variant={coachStatusVariants[coach.coachStatus]}>
+              {coach.coachStatus === 'ACTIVE_COACH' ? 'Active Coach' : 'Onboarding'}
+            </Badge>
+          )}
         </div>
       </div>
 
@@ -208,6 +216,8 @@ export function CoachDetail({ coach, onboardingTasks }: CoachDetailProps) {
       {success && (
         <div className="p-4 bg-green-50 text-green-700 rounded-lg">{success}</div>
       )}
+
+      {pathCard}
 
       {/* Tabs */}
       <div className="flex gap-2 border-b">

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { CoachOnboardingClient } from './onboarding-client'
+import { LIVE_COACH_TASK_WHERE } from '@/lib/coach-path/core'
 
 // LMS Course and Survey IDs (migrated from old courses)
 const LMS_ANTI_TRAFFICKING_COURSE_ID = 'cmkk6bhdw0000yub4q0jj1tn2'
@@ -21,7 +22,7 @@ async function getOnboardingData(userId: string) {
       },
     }),
     prisma.onboardingTask.findMany({
-      where: { isActive: true },
+      where: LIVE_COACH_TASK_WHERE,
       orderBy: { sortOrder: 'asc' },
     }),
     // Check LMS course completion

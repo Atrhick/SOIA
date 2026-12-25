@@ -26,6 +26,7 @@ import {
   TrendingUp,
   HandCoins,
 } from 'lucide-react'
+import { LIVE_COACH_TASK_WHERE } from '@/lib/coach-path/core'
 
 async function getCoachData(userId: string) {
   const coachProfile = await prisma.coachProfile.findUnique({
@@ -107,7 +108,7 @@ async function getAmbassadorCounts(coachId: string) {
 
 async function getOnboardingTasks() {
   return prisma.onboardingTask.findMany({
-    where: { isActive: true },
+    where: LIVE_COACH_TASK_WHERE,
     orderBy: { sortOrder: 'asc' },
   })
 }

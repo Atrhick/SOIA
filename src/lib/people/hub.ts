@@ -18,6 +18,7 @@ import {
   activityLines, ageOn, ago, firstNameOf, personPath, hoursFrom, monthStartIn, percent, plural, roleLabel, sentenceCase, weekLine,
   type ActivityLine, type Area, type AreaItem,
 } from './hub-core'
+import { LIVE_COACH_TASK_WHERE } from '@/lib/coach-path/core'
 
 export { personPath }
 
@@ -167,7 +168,7 @@ export async function loadPersonHub(userId: string, now = new Date()): Promise<P
     prisma.supportMessage.groupBy({ by: ['status'], where: { senderId: user.id }, _count: { _all: true } }),
     prisma.supportMessage.findFirst({ where: { senderId: user.id }, orderBy: { lastActivityAt: 'desc' }, select: { id: true, subject: true, status: true, lastActivityAt: true } }),
     coach ? prisma.coachOnboardingProgress.count({ where: { coachId: coach.id, status: 'APPROVED', task: { isActive: true, isRequired: true } } }) : 0,
-    coach ? prisma.onboardingTask.count({ where: { isActive: true, isRequired: true } }) : 0,
+    coach ? prisma.onboardingTask.count({ where: { ...LIVE_COACH_TASK_WHERE, isRequired: true } }) : 0,
     amb ? prisma.ambassadorOnboardingProgress.count({ where: { ambassadorId: amb.id, status: 'APPROVED', task: { isActive: true, isRequired: true } } }) : 0,
     amb ? prisma.ambassadorOnboardingTask.count({ where: { isActive: true, isRequired: true } }) : 0,
     isInviter

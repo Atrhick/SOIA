@@ -348,6 +348,12 @@ export async function updateCoachOnboardingStatus(
   if (!session || session.user.role !== 'ADMIN') {
     return { error: 'Unauthorized - Admin only' }
   }
+  // Coach path: this old label never makes anyone Ready, and can't be set to Active without a clear
+  // background check on file (QA: no manual route round the check).
+  if (coachStatus === 'ACTIVE_COACH') {
+    const path = await prisma.coachPath.findUnique({ where: { coachId }, select: { bgStatus: true } })
+    if (path?.bgStatus !== 'CLEAR') return { error: 'Record a clear background check first (Coach path card below).' }
+  }
 
   try {
     await prisma.coachProfile.update({

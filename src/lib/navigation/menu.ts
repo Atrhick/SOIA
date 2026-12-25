@@ -3,6 +3,7 @@
 // Tested in menu.test.ts. Routes never change here; only labels and grouping.
 
 import {
+  ShieldCheck,
   BarChart3,
   BellRing,
   BookOpen,
@@ -98,6 +99,7 @@ const ADMIN_MENU: RoleMenu = {
       items: [
         { href: '/admin/users', label: 'Users', icon: UserCog },
         { href: '/admin/coaches', label: 'Coaches', icon: Users },
+        { href: '/admin/coach-path', label: 'Coach path', icon: ShieldCheck },
         { href: '/admin/ambassadors', label: 'Ambassadors', icon: Users },
         { href: '/admin/associates', label: 'Associates', icon: Handshake },
         { href: '/admin/ambassador-onboarding', label: 'Ambassador onboarding', icon: ClipboardList },

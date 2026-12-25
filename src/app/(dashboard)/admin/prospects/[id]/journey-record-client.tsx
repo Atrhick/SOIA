@@ -206,9 +206,9 @@ function AssignCoach({ r, onDone }: { r: RecordData; onDone: (msg?: string) => v
   return (
     <section aria-labelledby={`${id}-t`} className={`${CARD} border-orange-300 bg-orange-50`}>
       <h2 id={`${id}-t`} className={CARD_TITLE}>Needs a coach</h2>
-      <p className="text-sm text-gray-800 mt-2">{r.name} accepted the terms, but whoever invited them has no coach to place them with. Pick a coach to create their login.</p>
+      <p className="text-sm text-gray-800 mt-2">{r.name} accepted the terms, but there is no Ready coach to place them with yet (their inviter has no coach, or that coach hasn&apos;t finished the three coach steps). Pick a Ready coach to create their login.</p>
       {r.coachOptions.length === 0 ? (
-        <p className="text-sm text-gray-700 mt-3">There are no active coaches yet. Add a coach first.</p>
+        <p className="text-sm text-gray-700 mt-3">No coach is Ready yet, so nobody can be placed. They wait on &quot;We&apos;re matching you with a coach&quot; until a coach is Ready. <a href="/admin/coach-path" className="font-semibold text-primary-700 underline">See the coach path</a></p>
       ) : (
         <form onSubmit={go} className="mt-3 space-y-2" noValidate>
           <label htmlFor={`${id}-c`} className="block text-sm font-semibold text-gray-800">Coach</label>

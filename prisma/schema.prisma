@@ -105,6 +105,9 @@ model CoachProfile {
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  /// Three-step coach path (2026-12-25): Ready decides who may take young people. See CoachPath.
+  coachPath CoachPath?
+
   // Profile Info
   firstName String
   lastName  String
@@ -2255,6 +2258,7 @@ enum NotificationType {
   TASK // a task was assigned, re-assigned or commented on (src/lib/actions/tasks.ts)
   LEARNING // a coach or admin commented on a learner's exercise answer (src/lib/lms/comment-notice.ts)
   PARENT_CONSENT // a parent confirmed or declined an under-18 ambassador's account (src/lib/ambassador-consent)
+  COACH_PATH // a coach's background check came back not clear, or similar (src/lib/coach-path)
 }
 
 model Prospect {
@@ -4394,4 +4398,64 @@ model ProspectRoleApproval {
   updatedAt DateTime @updatedAt
 
   @@map("prospect_role_approvals")
+}
+
+// ============================================
+// COACH PATH (three steps: Meet us, Coach Ready, Practice night) - added 2026-12-25
+// ============================================
+
+enum CoachBgStatus {
+  NOT_RECORDED
+  PENDING
+  CLEAR
+  NOT_CLEAR
+}
+
+enum CoachPracticeStatus {
+  NOT_YET
+  DONE
+  SECOND_TRY
+}
+
+/// One row per coach, written only by staff (admin actions) and the server's Coach Ready check.
+/// Ready (readyAt) is the ONLY thing that lets a coach take young people (coachMayTakeYoungPeople).
+/// Rules in src/lib/coach-path/core.ts. The background check is status + date only, never the report.
+model CoachPath {
+  id      String       @id @default(cuid())
+  coachId String       @unique
+  coach   CoachProfile @relation(fields: [coachId], references: [id], onDelete: Cascade)
+
+  // Step 1: Meet us
+  callKeptAt   DateTime?
+  callKeptById String?
+  ref1Name     String?
+  ref1At       DateTime?
+  ref1ById     String?
+  ref2Name     String?
+  ref2At       DateTime?
+  ref2ById     String?
+  bgStatus     CoachBgStatus @default(NOT_RECORDED)
+  bgDate       DateTime? // date of the result, as the provider gave it
+  bgById       String?
+  bgRecordedAt DateTime?
+
+  // Step 2: Coach Ready (set by the server once the course is passed; release 2)
+  coachReadyPassedAt DateTime?
+
+  // Step 3: Practice night
+  practiceStatus CoachPracticeStatus @default(NOT_YET)
+  practiceAt     DateTime?
+  practiceById   String?
+
+  // Ready, and the admin override (only with a CLEAR check, with a reason)
+  readyAt             DateTime?
+  readyOverrideAt     DateTime?
+  readyOverrideById   String?
+  readyOverrideReason String?   @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([readyAt])
+  @@map("coach_paths")
 }

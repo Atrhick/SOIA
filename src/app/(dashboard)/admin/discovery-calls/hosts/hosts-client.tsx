@@ -12,7 +12,7 @@ import { HOST_STATUS_LABEL, hostStatus, meetingLinkWarning, type HostStatus } fr
 import { TimeZoneSelect } from '@/components/get-involved/time-zone-select'
 
 interface HostInfo { displayName: string; active: boolean; ageRanges: string[]; meetingUrl: string; timezone: string; blocks: number; upcoming: number }
-interface Person { userId: string; email: string; role: string; name: string; host: HostInfo | null }
+interface Person { userId: string; email: string; role: string; name: string; host: HostInfo | null; /** Coach path: admins and Ready coaches only. */ under18Ok?: boolean }
 
 const ROLE_TAG: Record<string, string> = { ADMIN: 'Admin', COACH: 'Coach' }
 const input = 'w-full h-11 rounded-lg border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600'
@@ -42,7 +42,8 @@ export function HostsClient({ people, initialOpen = null }: { people: Person[]; 
   const bookable = hosts.filter((h) => hostStatus(h.host!) === 'BOOKABLE')
   const coverage = AGE_RANGES.map((a) => ({
     ...a,
-    bookable: bookable.filter((h) => h.host!.ageRanges.includes(a.value)).length,
+    // Coach path: a coach who isn't Ready doesn't count for under-18 calls.
+    bookable: bookable.filter((h) => h.host!.ageRanges.includes(a.value) && (a.value !== 'UNDER_18' || h.under18Ok !== false)).length,
     waiting: hosts.filter((h) => h.host!.active && h.host!.ageRanges.includes(a.value) && h.host!.blocks === 0).length,
   }))
   const gaps = coverage.filter((c) => c.bookable === 0)
