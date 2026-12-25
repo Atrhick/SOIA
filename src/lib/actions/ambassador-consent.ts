@@ -88,7 +88,8 @@ export async function declineParentConsentForAmbassador(token: string): Promise<
   }
   const a = await prisma.ambassador.findUnique({ where: { id: row.ambassadorId }, select: { firstName: true, lastName: true, userId: true } })
   await prisma.auditLog.create({ data: { userId: a?.userId ?? null, action: 'PARENT_CONSENT_DECLINED', entityType: 'Ambassador', entityId: row.ambassadorId, details: JSON.stringify({ at: now.toISOString() }) } }).catch(() => {})
-  const name = a ? `${a.firstName} ${a.lastName}`.trim() : 'An ambassador'
+  // No parent yes: first name only in the notice.
+  const name = a?.firstName?.trim() || 'An ambassador'
   await noticeToTeam(row.ambassadorId, `${name}'s parent said no`, `${a?.firstName ?? 'They'} can't sign in. Nothing has been deleted.`).catch((e) => console.error('consent notice failed', e))
   return { success: true }
 }

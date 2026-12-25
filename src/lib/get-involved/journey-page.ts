@@ -19,7 +19,7 @@ export async function loadJourneyPage(token: string): Promise<JourneyPageData> {
   const pos = journeyPosition(journeyFactsFor(p, cfg))
   if (pos.stage === 'CLOSED') return { kind: 'closed' }
   const inviter = p.invitedById ? await userDisplayName(p.invitedById) : null
-  return { kind: 'ready', p, cfg, pos, currentPath: stagePath(pos.stage, token), invitedBy: inviter?.full ?? null }
+  return { kind: 'ready', p, cfg, pos, currentPath: stagePath(pos.stage, token), invitedBy: inviter?.public ?? null }
 }
 
 export const CLOSED_TITLE = 'Please get in touch'

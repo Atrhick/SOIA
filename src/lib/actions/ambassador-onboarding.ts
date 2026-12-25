@@ -4,109 +4,6 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 
-export async function getAmbassadorOnboardingTasks() {
-  const tasks = await prisma.ambassadorOnboardingTask.findMany({
-    where: { isActive: true },
-    orderBy: { sortOrder: 'asc' },
-  })
-  return tasks
-}
-
-export async function getAmbassadorOnboardingProgress(ambassadorId: string) {
-  const session = await auth()
-  if (!session) {
-    return { error: 'Unauthorized' }
-  }
-
-  // Verify access - either the ambassador themselves, their coach, or admin
-  if (session.user.role === 'AMBASSADOR') {
-    const ambassador = await prisma.ambassador.findUnique({
-      where: { userId: session.user.id },
-    })
-    if (!ambassador || ambassador.id !== ambassadorId) {
-      return { error: 'Unauthorized' }
-    }
-  } else if (session.user.role === 'COACH') {
-    const coachProfile = await prisma.coachProfile.findUnique({
-      where: { userId: session.user.id },
-    })
-    const ambassador = await prisma.ambassador.findUnique({
-      where: { id: ambassadorId },
-    })
-    if (!coachProfile || !ambassador || ambassador.coachId !== coachProfile.id) {
-      return { error: 'Unauthorized' }
-    }
-  } else if (session.user.role !== 'ADMIN') {
-    return { error: 'Unauthorized' }
-  }
-
-  const progress = await prisma.ambassadorOnboardingProgress.findMany({
-    where: { ambassadorId },
-    include: { task: true },
-    orderBy: { task: { sortOrder: 'asc' } },
-  })
-
-  return { progress }
-}
-
-export async function updateAmbassadorOnboardingProgress(
-  ambassadorId: string,
-  taskId: string,
-  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED' | 'REJECTED',
-  notes?: string
-) {
-  const session = await auth()
-  if (!session) {
-    return { error: 'Unauthorized' }
-  }
-
-  // Only admin can approve/reject
-  if ((status === 'APPROVED' || status === 'REJECTED') && session.user.role !== 'ADMIN') {
-    return { error: 'Only administrators can approve or reject tasks' }
-  }
-
-  try {
-    const progress = await prisma.ambassadorOnboardingProgress.upsert({
-      where: {
-        ambassadorId_taskId: { ambassadorId, taskId },
-      },
-      update: {
-        status,
-        notes,
-        completedAt: status === 'APPROVED' ? new Date() : null,
-        reviewedBy: (status === 'APPROVED' || status === 'REJECTED') ? session.user.id : undefined,
-      },
-      create: {
-        ambassadorId,
-        taskId,
-        status,
-        notes,
-        completedAt: status === 'APPROVED' ? new Date() : null,
-        reviewedBy: (status === 'APPROVED' || status === 'REJECTED') ? session.user.id : undefined,
-      },
-    })
-
-    await prisma.auditLog.create({
-      data: {
-        userId: session.user.id,
-        action: 'UPDATE_AMBASSADOR_ONBOARDING',
-        entityType: 'AmbassadorOnboardingProgress',
-        entityId: progress.id,
-        details: JSON.stringify({ ambassadorId, taskId, status }),
-      },
-    })
-
-    revalidatePath('/ambassador/onboarding')
-    revalidatePath(`/coach/ambassadors/${ambassadorId}`)
-    revalidatePath('/admin/ambassador-onboarding')
-
-    return { success: true }
-  } catch (error) {
-    console.error('Error updating onboarding progress:', error)
-    return { error: 'Failed to update onboarding progress' }
-  }
-}
-
 export async function approveInterview(ambassadorId: string, notes?: string) {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') {
@@ -131,7 +28,9 @@ export async function approveInterview(ambassadorId: string, notes?: string) {
         status: 'APPROVED',
         completedAt: new Date(),
         reviewedBy: session.user.id,
-        notes,
+        // Interview notes are for admins only: never in `notes`, which the ambassador's checklist shows.
+        adminNotes: notes,
+        notes: null,
       },
       create: {
         ambassadorId,
@@ -139,7 +38,7 @@ export async function approveInterview(ambassadorId: string, notes?: string) {
         status: 'APPROVED',
         completedAt: new Date(),
         reviewedBy: session.user.id,
-        notes,
+        adminNotes: notes,
       },
     })
 

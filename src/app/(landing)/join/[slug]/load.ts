@@ -31,7 +31,8 @@ export async function loadSignupPage(inviter: { id: string; role: string; extraR
   const [display, offer] = program
     ? await Promise.all([programDisplay(program.id).catch(() => null), getSignupOffer(program.id).catch(() => null)])
     : [null, null]
-  const full = name?.full ?? 'A NowTransformed member'
+  // Public page: an under-18 shows as first name + last initial.
+  const full = name?.public ?? 'A NowTransformed member'
   const initials = full.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => (w?.[0] || '?').toUpperCase()).join('') || '?'
   return {
     slug,

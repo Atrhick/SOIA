@@ -120,7 +120,7 @@ async function inviterFor(userId: string | null) {
   const [name, profile] = await Promise.all([userDisplayName(userId), getInviteProfile(userId).catch(() => null)])
   if (!name) return null
   const roleLabel = name.inviterRole === 'COACH' ? 'NowTransformed coach' : name.inviterRole === 'AMBASSADOR' ? 'NowTransformed ambassador' : 'NowTransformed'
-  return { name: name.full, roleLabel, photoUrl: profile?.photoUrl ? appUrl(profile.photoUrl) : null }
+  return { name: name.public, roleLabel, photoUrl: profile?.photoUrl ? appUrl(profile.photoUrl) : null }
 }
 
 async function programFor(programId: string | null) {

@@ -35,5 +35,5 @@ describe('schema health check', () => {
     t = 61_000
     expect(await check()).toBe('ok')
   })
-  it('checks what ae63c06 and the parent consent release added', () => expect(SCHEMA_PROBES.length).toBeGreaterThanOrEqual(7))
+  it('checks what ae63c06 and the parent consent release added', () => expect(SCHEMA_PROBES.length).toBeGreaterThanOrEqual(8))
 })

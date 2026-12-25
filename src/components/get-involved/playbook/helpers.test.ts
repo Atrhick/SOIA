@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formToGuide, generalKey, guideProblem, guideToForm, insertAt, isMinorOn, linkFor, parseGeneralKey, sourceLabel } from './helpers'
+import { formToGuide, generalKey, guideProblem, guideToForm, insertAt, linkFor, parseGeneralKey, sourceLabel } from './helpers'
 
 describe('general keys', () => {
   it('round-trips scenario:variant', () => {
@@ -11,20 +11,6 @@ describe('general keys', () => {
     expect(parseGeneralKey('KNOW:SMS')).toBeNull()
     expect(parseGeneralKey('NOPE:SHORT')).toBeNull()
   })
-})
-
-describe('isMinorOn', () => {
-  const now = new Date('2026-11-12T12:00:00Z')
-  it('is false without a date of birth', () => expect(isMinorOn(null, now)).toBe(false))
-  it('turns 18 on the birthday', () => {
-    expect(isMinorOn('2008-11-12T00:00:00Z', now)).toBe(false)
-    expect(isMinorOn('2008-11-13T00:00:00Z', now)).toBe(true)
-  })
-  it('handles teens and adults', () => {
-    expect(isMinorOn(new Date('2012-01-01'), now)).toBe(true)
-    expect(isMinorOn(new Date('1990-06-01'), now)).toBe(false)
-  })
-  it('ignores bad dates', () => expect(isMinorOn('not a date', now)).toBe(false))
 })
 
 describe('sourceLabel', () => {

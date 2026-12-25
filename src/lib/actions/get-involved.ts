@@ -22,7 +22,7 @@ import * as mail from '@/lib/get-involved/emails'
 import {
   afterCancelEmails, busyBlocks, callsPathFor, clientIp, consentUrl, emailEquals, emailInviter, emailInviterNewLead, eligibleHosts, inviterBySlug,
   isStatusConflict, journeyUrl, journeyUsable, mustTransition, newToken, notifyAdmins, prospectByJourneyToken, rateLimited,
-  transitionStatus, upcomingCounts, userDisplayName,
+  removeProspectNotices, transitionStatus, upcomingCounts, userDisplayName,
 } from '@/lib/get-involved/server'
 import { programForSignup } from '@/lib/get-involved/program-welcome-server'
 import { sendFreshJourneyLink } from '@/lib/get-involved/journey'
@@ -185,13 +185,15 @@ async function createIntake(data: z.infer<typeof intakeSchema>, inviterId: strin
   // stays null until then). Parents of 17 and under are asked for consent at once.
   if (minor) {
     await primeEmailFooter()
-    await sendEmail({ to: data.parentEmail, ...mail.parentConsentEmail({ parentName: data.parentName, childFirst: data.firstName, inviterName: inviter?.full ?? null, consentUrl: consentUrl(parentConsentToken!), program: programMail, prospectId }) })
+    await sendEmail({ to: data.parentEmail, ...mail.parentConsentEmail({ parentName: data.parentName, childFirst: data.firstName, inviterName: inviter?.public ?? null, consentUrl: consentUrl(parentConsentToken!), program: programMail, prospectId }) })
   }
-  if (inviterId && source === 'INVITE_LINK') await emailInviterNewLead(inviterId, { name: `${data.firstName} ${data.lastName}`, ageRange: data.ageRange, city: data.city || null })
-  await notifyAdmins('New Get Involved form', `${data.firstName} ${data.lastName} (${ageRangeLabel(data.ageRange)})${inviter ? ` was invited by ${inviter.full}` : ''}.`, prospectId).catch(() => {})
+  // Under 18: the inviter gets the first name only until the parent has said yes.
+  if (inviterId && source === 'INVITE_LINK') await emailInviterNewLead(inviterId, { name: minor ? data.firstName : `${data.firstName} ${data.lastName}`, ageRange: data.ageRange, city: minor ? null : data.city || null })
+  // Under 18: first name only until the parent says yes.
+  await notifyAdmins('New Get Involved form', `${minor ? data.firstName : `${data.firstName} ${data.lastName}`} (${ageRangeLabel(data.ageRange)})${inviter ? ` was invited by ${inviter.full}` : ''}.`, prospectId).catch(() => {})
   // "Join the waiting list" (sponsorships full): only when this program really has an offer.
   if (source === 'INVITE_LINK' && data.waitlist === 'on' && program) {
-    await addToSeatWaitlist(prospectId, `${data.firstName} ${data.lastName}`, program.id, program.name).catch((e) => console.error('[GET-INVOLVED] waitlist failed', e))
+    await addToSeatWaitlist(prospectId, minor ? data.firstName : `${data.firstName} ${data.lastName}`, program.id, program.name).catch((e) => console.error('[GET-INVOLVED] waitlist failed', e))
   }
   return { kind: 'created', prospectId, journeyToken }
 }
@@ -325,6 +327,7 @@ export async function declineParentConsent(token: string): Promise<Result> {
   if (p.parentConsentAt) return { error: 'Consent was already given. Reply to any of our emails to withdraw it.' }
   // As promised on the consent page: delete the young person's details.
   await prisma.prospect.delete({ where: { id: p.id } })
+  await removeProspectNotices([p.id]).catch((e) => console.error('[GET-INVOLVED] notice clean-up failed', e))
   await emailInviter(p.invitedById, p.firstName, "won't be continuing for now")
   return { success: true }
 }

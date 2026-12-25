@@ -11,6 +11,8 @@ import prisma from '@/lib/prisma'
 import { FIRST_KEYS } from '@/lib/get-involved/outreach-templates'
 import { FORM_DONE_KIND } from '@/lib/get-involved/follow-ups'
 import { userOwnsProgram } from '@/lib/get-involved/program-welcome-server'
+import { ambassadorIsMinor } from '@/lib/messaging/guardians-server'
+import { MINOR_NO_PUBLIC_POST } from '@/lib/get-involved/scripts'
 
 type Result = { ok: true } | { ok: false; error: string }
 const SHARES_PER_DAY = 50
@@ -44,6 +46,8 @@ export async function recordShare(input: unknown): Promise<Result> {
   const { kind, channel } = parsed.data
   const firstName = parsed.data.firstName?.trim() || null
   if (channel !== 'POST' && !firstName) return { ok: false, error: 'Add the first name of the person you invited.' }
+  // Under 18: no public posts (the Invite page doesn't offer one; this refuses a hand-made request too).
+  if (channel === 'POST' && (await ambassadorIsMinor(me.id))) return { ok: false, error: MINOR_NO_PUBLIC_POST }
   const programId = parsed.data.programId || null
   if (programId && !(await userOwnsProgram(me.id, programId))) return { ok: false, error: 'That program is not one you can share.' }
 

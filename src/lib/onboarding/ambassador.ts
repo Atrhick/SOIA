@@ -5,7 +5,8 @@ import { countOnboarding, mergeOnboarding } from './ambassador-core'
 export async function loadAmbassadorOnboarding(ambassadorId: string) {
   const [tasks, rows] = await Promise.all([
     prisma.ambassadorOnboardingTask.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } }),
-    prisma.ambassadorOnboardingProgress.findMany({ where: { ambassadorId } }),
+    // Never adminNotes: this feeds the ambassador's own checklist.
+    prisma.ambassadorOnboardingProgress.findMany({ where: { ambassadorId }, select: { id: true, taskId: true, status: true, notes: true, completedAt: true } }),
   ])
   return { steps: mergeOnboarding(tasks, rows), counts: countOnboarding(tasks, rows) }
 }

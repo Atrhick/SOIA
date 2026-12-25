@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { loadAmbassadorOnboarding } from '@/lib/onboarding/ambassador'
+import { learnerVisibleNote } from '@/lib/onboarding/ambassador-core'
 import { AmbassadorOnboardingClient } from './onboarding-client'
 
 export default async function AmbassadorOnboardingPage() {
@@ -27,7 +28,7 @@ export default async function AmbassadorOnboardingPage() {
   const serializedProgress = steps.map(({ task, row, status }) => ({
     id: row?.id ?? task.id,
     status,
-    notes: row?.notes ?? null,
+    notes: learnerVisibleNote(task.type, row?.notes),
     completedAt: row?.completedAt?.toISOString() || null,
     task: {
       id: task.id,

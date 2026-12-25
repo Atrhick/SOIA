@@ -41,7 +41,6 @@ import {
   approveInterview,
   markWhatsAppTeamCreated,
   inviteToPowerTeam,
-  updateAmbassadorOnboardingProgress
 } from '@/lib/actions/ambassador-onboarding'
 import { useRouter } from 'next/navigation'
 
@@ -358,8 +357,10 @@ export function AmbassadorOnboardingClient({ ambassadors, tasks }: AmbassadorOnb
           <div className="space-y-4 py-4">
             {actionDialog?.type === 'INTERVIEW' && (
               <div className="space-y-2">
-                <label className="text-sm font-medium">Interview Notes (optional)</label>
+                <label htmlFor="interview-notes" className="text-sm font-medium">Private notes (admins only)</label>
+                <p className="text-xs text-gray-600">The ambassador, their parent and their coach never see these.</p>
                 <Textarea
+                  id="interview-notes"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Add any notes from the interview..."

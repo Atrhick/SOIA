@@ -12,7 +12,7 @@ import { MAIN_LINK_PROGRAM } from '@/lib/get-involved/outreach-templates'
 import { defaultFor, resolveScript, visibleScenarios, type ScenarioKey, type ScriptVariant } from '@/lib/get-involved/scripts'
 import { OneADayNav } from '@/components/get-involved/share-kit/one-a-day-nav'
 import { TaskHeader } from '@/components/ui/kit/task-header'
-import { isMinorOn } from './helpers'
+import { ambassadorIsMinor } from '@/lib/messaging/guardians-server'
 import { PlaybookClient, type PlaybookData, type PlaybookMessage } from './playbook-client'
 
 /** "general" in the URL = the main link (any program). */
@@ -24,7 +24,7 @@ export async function PlaybookPage({ role, programParam }: { role: 'COACH' | 'AM
   const userId = session.user.id
   const now = new Date()
 
-  const [programs, slug, name, me, due, general, settings, amb] = await Promise.all([
+  const [programs, slug, name, me, due, general, settings, minor] = await Promise.all([
     invitePrograms(userId),
     ensureInviteSlug(userId),
     userDisplayName(userId),
@@ -32,9 +32,8 @@ export async function PlaybookPage({ role, programParam }: { role: 'COACH' | 'AM
     followUpsDueCount(userId, now),
     getGeneralScripts(),
     getOutreachSettings(),
-    role === 'AMBASSADOR' ? prisma.ambassador.findUnique({ where: { userId }, select: { dateOfBirth: true } }) : null,
+    ambassadorIsMinor(userId, now),
   ])
-  const minor = isMinorOn(amb?.dateOfBirth ?? null, now)
 
   // Which program to show: ?program=, else the main link's program, else the first one, else the general case.
   const chosen =

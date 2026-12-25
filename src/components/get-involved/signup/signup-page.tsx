@@ -340,14 +340,18 @@ export function SignupPage(props: SignupPageProps) {
             {(busy || loadingBook) && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             {minor ? 'Send to my parent' : seatChoice === 'waitlist' ? 'Join the waiting list' : 'Next: pick a call time'}
           </button>
-          {minor ? (
-            <p className="text-sm text-gray-600">Under 13? Please ask your parent to fill this in for you.</p>
-          ) : (
-            <div className="text-sm leading-relaxed text-gray-600">
+          <div className="text-sm leading-relaxed text-gray-600">
+            {minor ? (
+              <>
+                <p>Under 13? Please ask your parent to fill this in for you.</p>
+                {/* What really happens (get-involved.ts): the parent is emailed, a "no" or 14 days without an answer deletes the details. */}
+                <p className="mt-2">We use your details and your parent&apos;s only to ask your parent if it&apos;s okay, and then to set up your call. If your parent says no, or doesn&apos;t answer within 14 days, we delete them.</p>
+              </>
+            ) : (
               <p>We use your details only to set up your call and send reminders about it.</p>
-              <Link href="/privacy" className={`-mx-1 -mb-2 inline-flex min-h-[44px] items-center px-1 font-semibold text-primary-700 underline rounded ${focusRing}`}>Read our privacy policy</Link>
-            </div>
-          )}
+            )}
+            <Link href="/privacy" className={`-mx-1 -mb-2 inline-flex min-h-[44px] items-center px-1 font-semibold text-primary-700 underline rounded ${focusRing}`}>Read our privacy policy</Link>
+          </div>
         </form>
       )}
 

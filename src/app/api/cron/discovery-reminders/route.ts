@@ -22,7 +22,7 @@ import prisma from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import * as mail from '@/lib/get-involved/emails'
 import { LINK_VALID_DAYS } from '@/lib/get-involved/core'
-import { journeyUrl, userDisplayName } from '@/lib/get-involved/server'
+import { journeyUrl, removeProspectNotices, userDisplayName } from '@/lib/get-involved/server'
 import { runJourneyReminders } from '@/lib/get-involved/journey-steps'
 import { runOutreachEmails } from '@/lib/get-involved/nudges'
 import { runNoCallNotices } from '@/lib/get-involved/no-call-notices'
@@ -92,7 +92,13 @@ async function run() {
 /** As promised in the consent email: delete a minor's details if no parent answered within 14 days. */
 async function sweepUnansweredConsent() {
   const cutoff = new Date(Date.now() - LINK_VALID_DAYS * 86400_000)
-  const r = await prisma.prospect.deleteMany({ where: { status: 'AWAITING_PARENT_CONSENT', parentConsentAt: null, parentConsentRequestedAt: { lt: cutoff } } })
+  const where = { status: 'AWAITING_PARENT_CONSENT' as const, parentConsentAt: null, parentConsentRequestedAt: { lt: cutoff } }
+  const ids = (await prisma.prospect.findMany({ where, select: { id: true } })).map((p) => p.id)
+  if (ids.length === 0) return 0
+  // Same conditions again, so someone whose parent said yes meanwhile is kept.
+  const r = await prisma.prospect.deleteMany({ where: { ...where, id: { in: ids } } })
+  const gone = (await prisma.prospect.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((p) => p.id)
+  await removeProspectNotices(ids.filter((id) => !gone.includes(id))).catch((e) => console.error('[CRON] notice clean-up failed', e))
   return r.count
 }
 

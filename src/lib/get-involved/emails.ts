@@ -139,7 +139,7 @@ export function parentConsentEmail(p: { parentName: string; childFirst: string; 
     subject: `${p.childFirst} would like to join NowTransformed: your okay is needed`,
     html: layout(
       `<p style="${P}">Hi ${esc(p.parentName)},</p>
-       <p style="${P}">${esc(p.childFirst)} filled out our Get Involved form${p.inviterName ? ` after hearing about us from <strong>${esc(p.inviterName)}</strong>` : ''}. Our youth ambassador program helps young people grow as leaders and give back to their community. It's free.</p>
+       <p style="${P}">${esc(p.childFirst)} filled out our Get Involved form${p.inviterName ? ` after hearing about us from <strong>${esc(p.inviterName)}</strong>` : ''}${p.inviterName?.trim().endsWith('.') ? '' : '.'} Our youth ambassador program helps young people grow as leaders and give back to their community. It's free.</p>
        ${p.program ? `<p style="${P}">${segs(programParentLine(p.program.name, p.program.note, p.program.company))}</p>` : ''}
        <p style="${P}">Before we go any further, we need your consent. It takes about two minutes. <strong>A parent or guardian must also be on ${esc(p.childFirst)}'s discovery call</strong>, so please pick a time that works for you both.</p>`,
       { label: 'Review and give consent', url: p.consentUrl },
@@ -264,7 +264,9 @@ export function inviterNewLeadEmail(p: { inviterFirst: string; prospectName: str
     html: layout(
       `<p style="${P}">Nice work, ${esc(p.inviterFirst)}. Someone you invited has signed up.</p>
        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;margin:0 0 14px"><div style="font-weight:700;color:#111827">${esc(p.prospectName)}</div><div style="${SMALL};margin:4px 0 0">Age range ${esc(p.ageLabel)}${p.city ? ` · ${esc(p.city)}` : ''}</div></div>
-       <p style="${P}">${p.minor ? "They're 17 or under, so we've emailed their parent for consent first." : "We've sent them the welcome email and a link to book a discovery call."} A quick personal message from you helps a lot.</p>
+       <p style="${P}">${p.minor
+         ? "They're 17 or under, so we've emailed their parent for consent first. Please wait until their parent has said yes. We'll tell you when they do."
+         : "We've sent them the welcome email and a link to book a discovery call. A quick personal message from you helps a lot."}</p>
        <p style="${SMALL}">Your One-A-Day this week: ${p.week.count} of ${p.week.target} invitations${p.week.count >= p.week.target ? '. You reached your goal' : ''}.</p>`,
       { label: 'See them on my dashboard', url: p.dashUrl },
       '',

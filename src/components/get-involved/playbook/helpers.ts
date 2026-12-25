@@ -26,17 +26,6 @@ export interface GeneralScriptRow {
 
 // ---------- age ----------
 
-/** Under 18 today. No date of birth = treated as an adult (coaches, older profiles). */
-export function isMinorOn(dateOfBirth: Date | string | null | undefined, now = new Date()): boolean {
-  if (!dateOfBirth) return false
-  const d = new Date(dateOfBirth)
-  if (Number.isNaN(d.getTime())) return false
-  let age = now.getUTCFullYear() - d.getUTCFullYear()
-  const m = now.getUTCMonth() - d.getUTCMonth()
-  if (m < 0 || (m === 0 && now.getUTCDate() < d.getUTCDate())) age--
-  return age < 18
-}
-
 // ---------- where a message came from ----------
 
 export function sourceLabel(source: 'OWNER' | 'PROGRAM' | 'GENERAL', program: string | null): string {

@@ -40,3 +40,13 @@ export function onboardingSummary({ approved, required }: { approved: number; re
   if (required === 0 || approved >= required) return 'Onboarding finished'
   return `Onboarding ${approved} of ${required} ${required === 1 ? 'step' : 'steps'}`
 }
+
+/**
+ * The note an ambassador (or anyone but an admin) may see on a checklist step. Interview steps never
+ * show one: older rows kept interview notes in `notes`, and new ones keep them in `adminNotes`.
+ * The WhatsApp step keeps its "Group link: ..." note.
+ */
+export function learnerVisibleNote(taskType: string, notes: string | null | undefined): string | null {
+  if (taskType === 'INTERVIEW') return null
+  return notes?.trim() ? notes : null
+}

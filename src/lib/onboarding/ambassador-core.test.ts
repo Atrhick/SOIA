@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countOnboarding, mergeOnboarding, onboardingSummary } from './ambassador-core'
+import { countOnboarding, learnerVisibleNote, mergeOnboarding, onboardingSummary } from './ambassador-core'
 
 const tasks = [
   { id: 'interview', isRequired: true },
@@ -46,4 +46,14 @@ describe('ambassador onboarding steps', () => {
     expect(onboardingSummary({ approved: 5, required: 5 })).toBe('Onboarding finished')
     expect(onboardingSummary({ approved: 0, required: 0 })).toBe('Onboarding finished')
   })
+})
+
+describe('learnerVisibleNote (what the ambassador sees on a step)', () => {
+  it('never shows interview notes, including older ones saved in notes', () => {
+    expect(learnerVisibleNote('INTERVIEW', 'Seemed nervous, check with parent')).toBeNull()
+  })
+  it('keeps the WhatsApp group link', () => {
+    expect(learnerVisibleNote('WHATSAPP_TEAM', 'Group link: https://chat.whatsapp.com/x')).toBe('Group link: https://chat.whatsapp.com/x')
+  })
+  it('drops empty notes', () => expect(learnerVisibleNote('CLASS_SELECTION', '  ')).toBeNull())
 })

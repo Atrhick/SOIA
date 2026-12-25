@@ -12,9 +12,10 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/auth'
+import { ambassadorIsMinor } from '@/lib/messaging/guardians-server'
 import prisma from '@/lib/prisma'
 import { isProgramOwnedBy, type ProgramOwnerIdentity } from '@/lib/program-owner'
-import { SCENARIO_KEYS, scenarioOf, scriptChecks, type ScenarioKey, type ScriptVariant } from '@/lib/get-involved/scripts'
+import { ADULTS_ONLY_SCENARIOS, MINOR_NO_PUBLIC_POST, SCENARIO_KEYS, scenarioOf, scriptChecks, type ScenarioKey, type ScriptVariant } from '@/lib/get-involved/scripts'
 import { generalKey, guideProblem } from '@/components/get-involved/playbook/helpers'
 
 type Result = { ok: true } | { ok: false; error: string }
@@ -49,6 +50,12 @@ async function owner(programId: string): Promise<{ userId: string } | { error: s
   return { userId: session.user.id }
 }
 
+/** The signed-in person is an under-18 ambassador (isMinor on their Ambassador row). */
+async function sessionIsMinor(): Promise<boolean> {
+  const session = await auth()
+  return !!session?.user && (await ambassadorIsMinor(session.user.id))
+}
+
 async function admin(): Promise<{ userId: string } | { error: string }> {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') return { error: 'Unauthorized' }
@@ -79,6 +86,7 @@ export async function saveProgramScript(input: unknown): Promise<Result> {
   const parsed = ownerSave.safeParse(input)
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Please check the message.' }
   const { programId, scenario, variant } = parsed.data
+  if (ADULTS_ONLY_SCENARIOS.includes(scenario) && (await sessionIsMinor())) return { ok: false, error: MINOR_NO_PUBLIC_POST }
   const me = await owner(programId)
   if ('error' in me) return { ok: false, error: me.error }
   const body = parsed.data.body.replace(/\r\n/g, '\n').trim()
@@ -109,6 +117,7 @@ export async function resetProgramScript(input: unknown): Promise<Result> {
   const parsed = ownerReset.safeParse(input)
   if (!parsed.success) return { ok: false, error: 'Unknown message.' }
   const { programId, scenario, variant } = parsed.data
+  if (ADULTS_ONLY_SCENARIOS.includes(scenario) && (await sessionIsMinor())) return { ok: false, error: MINOR_NO_PUBLIC_POST }
   const me = await owner(programId)
   if ('error' in me) return { ok: false, error: me.error }
   try {

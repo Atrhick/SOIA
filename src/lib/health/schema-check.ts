@@ -25,6 +25,8 @@ export const SCHEMA_PROBES: Probe[] = [
   // NotificationType.PARENT_CONSENT.
   () => prisma.ambassadorParentConsent.findFirst({ select: { id: true, tokenHash: true, requestedAt: true, givenAt: true, declinedAt: true } }),
   () => prisma.adminNotification.findFirst({ where: { type: 'PARENT_CONSENT' }, select: { id: true } }),
+  // Release A (privacy fixes): admin-only interview notes.
+  () => prisma.ambassadorOnboardingProgress.findFirst({ select: { id: true, adminNotes: true } }),
 ]
 
 export const CACHE_MS = 60_000

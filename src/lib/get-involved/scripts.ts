@@ -51,7 +51,7 @@ export const SCENARIOS = [
   { key: 'NEW', group: 'FIRST', label: "Someone I haven't met", hint: "You haven't spoken before. Ask before you send anything.", variants: ['SHORT', 'EMAIL'], adultsOnly: true },
   { key: 'PARENT', group: 'FIRST', label: 'A parent of a teen', hint: 'For anyone under 18 we always talk to the parent first.', variants: ['SHORT', 'EMAIL'] },
   { key: 'ORG', group: 'FIRST', label: 'An organization', hint: 'A caseworker, agency, school or group that knows many people who could benefit.', variants: ['SHORT', 'EMAIL'], ownerOnly: true },
-  { key: 'POST', group: 'FIRST', label: 'A public post', hint: 'For your social media. Never name or tag anyone under 18.', variants: ['POST'] },
+  { key: 'POST', group: 'FIRST', label: 'A public post', hint: 'For your social media. Never name or tag anyone under 18.', variants: ['POST'], adultsOnly: true },
   { key: 'YES', group: 'REPLY', label: 'They said yes', hint: 'Send the link to book the free call.', variants: ['SHORT'] },
   { key: 'ASK_PRICE', group: 'REPLY', label: 'They asked how much it costs', hint: 'Keep it about the free call; the team talks about sponsorship there.', variants: ['SHORT'] },
   { key: 'ASK_TIME', group: 'REPLY', label: "They're worried about time", hint: 'Make the next step feel small.', variants: ['SHORT'] },
@@ -83,6 +83,11 @@ export const VARIANT_LABELS: Record<ScriptVariant, string> = {
 }
 
 /** The situations a member may see. Owners see organization messages; under-18s never see cold ones. */
+/** Scenarios an under-18 never gets: "Someone I haven't met" and "A public post" (also refused on the server). */
+export const ADULTS_ONLY_SCENARIOS: readonly string[] = SCENARIOS.filter((s) => (s as Scenario).adultsOnly).map((s) => s.key)
+
+export const MINOR_NO_PUBLIC_POST = "Public posts and messages to people you haven't met are for adults. Invite people you know instead."
+
 export function visibleScenarios(viewer: { owns: boolean; minor: boolean }): Scenario[] {
   return (SCENARIOS as readonly Scenario[]).filter((s) => (!s.ownerOnly || viewer.owns) && (!s.adultsOnly || !viewer.minor))
 }

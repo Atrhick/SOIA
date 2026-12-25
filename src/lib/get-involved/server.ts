@@ -17,6 +17,8 @@ import {
 import * as mail from './emails'
 import { primeEmailFooter } from './emails/footer-settings'
 import { createRateLimiter } from './rate-limit'
+import { isMinor } from '@/lib/messaging/guardians'
+import { publicMinorName } from './public-name'
 
 export const newToken = () => crypto.randomBytes(24).toString('base64url')
 
@@ -26,7 +28,12 @@ export const newToken = () => crypto.randomBytes(24).toString('base64url')
 /** Where a host manages their calls: coaches have their own page, admins use the admin one. */
 export const callsPathFor = (role?: string | null) => (role === 'COACH' ? '/coach/discovery-calls' : '/admin/discovery-calls')
 
-export async function userDisplayName(userId: string): Promise<{ first: string; full: string; email: string; role: string; inviterRole: 'COACH' | 'AMBASSADOR' | null; tz: string | null } | null> {
+/**
+ * A login's names. `full` is for the team (admins, hosts, the inviter's own screens). `public` is what
+ * people outside the team see (the /join page, emails and pages sent to the people they invite):
+ * the full name for adults, first name and last initial for an under-18 ambassador (isMinor).
+ */
+export async function userDisplayName(userId: string): Promise<{ first: string; full: string; public: string; minor: boolean; email: string; role: string; inviterRole: 'COACH' | 'AMBASSADOR' | null; tz: string | null } | null> {
   const u = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -34,21 +41,27 @@ export async function userDisplayName(userId: string): Promise<{ first: string; 
       role: true,
       extraRoles: true,
       coachProfile: { select: { firstName: true, lastName: true } },
-      ambassadorProfile: { select: { firstName: true, lastName: true } },
+      ambassadorProfile: { select: { firstName: true, lastName: true, dateOfBirth: true, parentUserId: true, parentFirstName: true, parentLastName: true, parentEmail: true, parentPhone: true } },
       associateProfile: { select: { firstName: true, lastName: true } },
       discoveryHost: { select: { displayName: true, timezone: true } },
     },
   })
   if (!u) return null
+  const amb = u.ambassadorProfile
+  const minor = !!amb && isMinor({ ...amb, userId })
   const tz = u.discoveryHost?.timezone ?? null
   // The role to show beside their name: coach or ambassador, held as the main role or an extra one
   // (an admin who is also a coach is shown as a coach).
   const inviterRole = inviterRoleOf(u)
   const p = u.coachProfile ?? u.ambassadorProfile ?? u.associateProfile
-  if (p) return { first: p.firstName, full: `${p.firstName} ${p.lastName}`.trim(), email: u.email, role: u.role, inviterRole, tz }
-  if (u.discoveryHost) return { first: u.discoveryHost.displayName.split(' ')[0], full: u.discoveryHost.displayName, email: u.email, role: u.role, inviterRole, tz }
+  if (minor && amb) {
+    // An under-18 is named by their ambassador profile only, even if they hold another profile.
+    return { first: amb.firstName, full: `${amb.firstName} ${amb.lastName}`.trim(), public: publicMinorName(amb.firstName, amb.lastName), minor, email: u.email, role: u.role, inviterRole, tz }
+  }
+  if (p) { const full = `${p.firstName} ${p.lastName}`.trim(); return { first: p.firstName, full, public: full, minor, email: u.email, role: u.role, inviterRole, tz } }
+  if (u.discoveryHost) return { first: u.discoveryHost.displayName.split(' ')[0], full: u.discoveryHost.displayName, public: u.discoveryHost.displayName, minor, email: u.email, role: u.role, inviterRole, tz }
   const local = u.email.split('@')[0]
-  return { first: local, full: local, email: u.email, role: u.role, inviterRole, tz }
+  return { first: local, full: local, public: local, minor, email: u.email, role: u.role, inviterRole, tz }
 }
 
 /** The user's invite slug, created on first use. */
@@ -56,7 +69,8 @@ export async function ensureInviteSlug(userId: string): Promise<string> {
   const existing = await prisma.user.findUnique({ where: { id: userId }, select: { inviteSlug: true } })
   if (existing?.inviteSlug) return existing.inviteSlug
   const name = await userDisplayName(userId)
-  const base = slugifyName(name?.full ?? 'member')
+  // Under 18: never the surname in a new link (existing links are kept as they are).
+  const base = slugifyName(name ? (name.minor ? name.first : name.full) : 'member')
   for (let i = 0; i < 20; i++) {
     const slug = i === 0 ? base : `${base}-${crypto.randomInt(10, 99)}${i}`
     try {
@@ -209,6 +223,13 @@ export async function notifyAdmins(title: string, message: string, prospectId: s
   await prisma.adminNotification.createMany({
     data: admins.map((a) => ({ userId: a.id, type: 'PROSPECT_STATUS_CHANGED' as const, title, message, entityType: 'Prospect', entityId: prospectId, actionUrl: `/admin/prospects/${prospectId}` })),
   })
+}
+
+/** Remove the admin notices about these prospects (their details were deleted: parent said no, 14-day clean-up, "Delete my details"). */
+export async function removeProspectNotices(prospectIds: string[]): Promise<number> {
+  if (prospectIds.length === 0) return 0
+  const r = await prisma.adminNotification.deleteMany({ where: { entityType: 'Prospect', entityId: { in: prospectIds } } })
+  return r.count
 }
 
 export function dashboardPathFor(role: string): string {

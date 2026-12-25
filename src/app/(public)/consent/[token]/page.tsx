@@ -30,7 +30,7 @@ export default async function ConsentPage({ params }: { params: { token: string 
     p.programId ? getSignupOffer(p.programId).catch(() => null) : null,
     p.invitedById && p.programId ? userOwnsProgram(p.invitedById, p.programId).catch(() => false) : false,
   ])
-  const inviterName = inviter?.full ?? null
+  const inviterName = inviter?.public ?? null
   const role = inviter?.inviterRole === 'COACH' ? 'coach' : inviter?.inviterRole === 'AMBASSADOR' ? 'ambassador' : 'member'
   return (
     <ConsentClient

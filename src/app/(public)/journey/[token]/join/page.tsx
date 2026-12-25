@@ -44,7 +44,7 @@ export default async function JoinPage({ params, searchParams }: { params: { tok
   if (!cfg) return <Message title="Not quite yet" body="We'll email you when it's time to join." />
   if (!journeyLinkUsable(p)) return <JourneyExpired />
 
-  const inviter = p.invitedById ? (await userDisplayName(p.invitedById))?.full ?? null : null
+  const inviter = p.invitedById ? (await userDisplayName(p.invitedById))?.public ?? null : null
   const paid = isPaidRole(cfg)
   const base = { firstName: p.firstName, inviterName: inviter, roleLabel: cfg.label, email: p.email }
   const online = paid && onlinePaymentAvailableFor(cfg.billing)

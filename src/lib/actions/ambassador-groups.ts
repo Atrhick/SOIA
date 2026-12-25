@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { buildWeeklySchedule, isValidTimeZone, parseHHMM } from '@/lib/groups/schedule'
+import { chatUserIds, type AmbLite } from '@/lib/groups/members'
 
 type Result<T = object> = ({ success: true } & T) | { error: string }
 
@@ -61,34 +62,15 @@ async function getManagedGroup(groupId: string) {
   return { session, group }
 }
 
-function ageOn(dob: Date | null, at: Date): number | null {
-  if (!dob) return null
-  let age = at.getUTCFullYear() - dob.getUTCFullYear()
-  const m = at.getUTCMonth() - dob.getUTCMonth()
-  if (m < 0 || (m === 0 && at.getUTCDate() < dob.getUTCDate())) age--
-  return age
-}
-
-type AmbLite = { id: string; userId: string | null; parentUserId: string | null; dateOfBirth: Date | null }
-
-/** User ids who belong in the group chat: coach + ambassadors + parents of under-18s. */
-function chatUserIds(coachUserId: string, ambassadors: AmbLite[]): string[] {
-  const ids = new Set<string>([coachUserId])
-  const now = new Date()
-  for (const a of ambassadors) {
-    if (a.userId) ids.add(a.userId)
-    const age = ageOn(a.dateOfBirth, now)
-    if (a.parentUserId && age !== null && age < 18) ids.add(a.parentUserId)
-  }
-  return Array.from(ids)
-}
-
 /** Ambassador user ids who get the calendar invites. */
 function calendarUserIds(ambassadors: AmbLite[]): string[] {
   return ambassadors.map((a) => a.userId).filter((x): x is string => !!x)
 }
 
-const ambSelect = { id: true, userId: true, parentUserId: true, dateOfBirth: true } as const
+const ambSelect = {
+  id: true, userId: true, parentUserId: true, dateOfBirth: true,
+  parentFirstName: true, parentLastName: true, parentEmail: true, parentPhone: true,
+} as const
 
 function revalidateGroups(groupId?: string) {
   revalidatePath('/coach/groups')

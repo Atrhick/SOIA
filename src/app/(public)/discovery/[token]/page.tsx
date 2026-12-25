@@ -40,7 +40,7 @@ export default async function DiscoveryPage({ params }: { params: { token: strin
   if (!p || !stage) return client
   const inviter = p.invitedById ? await userDisplayName(p.invitedById) : null
   return (
-    <JourneyStepFrame stage={stage} role={null} ageRange={p.ageRange} invitedBy={inviter?.full ?? null}>
+    <JourneyStepFrame stage={stage} role={null} ageRange={p.ageRange} invitedBy={inviter?.public ?? null}>
       {client}
     </JourneyStepFrame>
   )

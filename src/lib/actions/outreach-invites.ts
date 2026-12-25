@@ -150,7 +150,7 @@ export async function sendInvites(input: unknown): Promise<Response> {
         const script = scriptFor(c.parent)
         let delivered = false
         if (script) {
-          const text = buildInviteText({ script, values: { ...baseValues, firstName: d.firstName }, disclosure, senderFullName: me?.full ?? me?.first ?? '' })
+          const text = buildInviteText({ script, values: { ...baseValues, firstName: d.firstName }, disclosure, senderFullName: me?.public ?? me?.first ?? '' })
           const joinUrl = `${joinBase}?via=${c.parent ? 'parent' : 'email'}&inv=${encodeURIComponent(c.token)}`
           const mail = inviteEmail({ text, joinUrl, inviteId: c.id, senderFirst: me?.first ?? '', photoUrl: profile?.photoUrl ? appUrl(profile.photoUrl) : null })
           if (sentCount > 0) await pause(350)

@@ -19,8 +19,9 @@ import { MAIN_LINK_PROGRAM, descriptionFromHeadline, type TemplateKey, type Temp
 import { followUpsDueCount } from '@/lib/get-involved/follow-ups'
 import { getGeneralScripts, loadProgramPitches } from '@/lib/get-involved/scripts-server'
 import type { GeneralScripts, LineIdeas } from '@/lib/get-involved/scripts'
-import { SCENARIOS, resolveScript, type ScenarioKey, type ScriptText, type ScriptVariant } from '@/lib/get-involved/scripts'
+import { ADULTS_ONLY_SCENARIOS, SCENARIOS, resolveScript, type ScenarioKey, type ScriptText, type ScriptVariant } from '@/lib/get-involved/scripts'
 import { INVITES_PER_DAY } from '@/lib/get-involved/outreach-invites'
+import { ambassadorIsMinor } from '@/lib/messaging/guardians-server'
 
 // ---------- v2 Invite page ----------
 
@@ -78,9 +79,11 @@ export async function invitesUsedToday(userId: string, now = new Date()): Promis
   return sent + added
 }
 
-function resolveAllScripts(rows: Parameters<typeof resolveScript>[0], general: GeneralScripts): ScriptMap {
+function resolveAllScripts(rows: Parameters<typeof resolveScript>[0], general: GeneralScripts, minor: boolean): ScriptMap {
   const out: ScriptMap = {}
   for (const s of SCENARIOS) {
+    // Under 18: the adults-only messages never reach the browser at all.
+    if (minor && ADULTS_ONLY_SCENARIOS.includes(s.key)) continue
     for (const v of s.variants as readonly ScriptVariant[]) {
       const r = resolveScript(rows, general, s.key, v)
       if (r) out[`${s.key}:${v}`] = { subject: r.subject, body: r.body }
@@ -89,15 +92,8 @@ function resolveAllScripts(rows: Parameters<typeof resolveScript>[0], general: G
   return out
 }
 
-function ageOn(dob: Date, now: Date): number {
-  let age = now.getUTCFullYear() - dob.getUTCFullYear()
-  const m = now.getUTCMonth() - dob.getUTCMonth()
-  if (m < 0 || (m === 0 && now.getUTCDate() < dob.getUTCDate())) age--
-  return age
-}
-
 export async function loadInvitePage(userId: string, role: 'COACH' | 'AMBASSADOR', now = new Date()): Promise<InvitePageData> {
-  const [slug, name, programs, me, week, dueCount, settings, profile, used, amb] = await Promise.all([
+  const [slug, name, programs, me, week, dueCount, settings, profile, used, minor] = await Promise.all([
     ensureInviteSlug(userId),
     userDisplayName(userId),
     invitePrograms(userId),
@@ -107,7 +103,7 @@ export async function loadInvitePage(userId: string, role: 'COACH' | 'AMBASSADOR
     getOutreachSettings(),
     getInviteProfile(userId),
     invitesUsedToday(userId, now),
-    role === 'AMBASSADOR' ? prisma.ambassador.findUnique({ where: { userId }, select: { dateOfBirth: true } }) : Promise.resolve(null),
+    ambassadorIsMinor(userId, now),
   ])
   // General messages include the admin's edits from Message templates.
   const [pitches, general] = await Promise.all([loadProgramPitches(programs.map((p) => p.id)), getGeneralScripts()])
@@ -125,7 +121,7 @@ export async function loadInvitePage(userId: string, role: 'COACH' | 'AMBASSADOR
       programLine: pitch?.programLine ?? 'a NowTransformed program',
       sponsorship: !!offer && offer.seatsLeft > 0,
       regularPrice: prices.get(p.id) ?? '',
-      scripts: resolveAllScripts(pitch?.rows ?? [], general),
+      scripts: resolveAllScripts(pitch?.rows ?? [], general, minor),
       lineIdeas: pitch?.lineIdeas ?? null,
     }
   }))
@@ -138,7 +134,7 @@ export async function loadInvitePage(userId: string, role: 'COACH' | 'AMBASSADOR
     program: MAIN_LINK_PROGRAM.program,
     programLine: MAIN_LINK_PROGRAM.description,
     sponsorship: false,
-    scripts: resolveAllScripts([], general),
+    scripts: resolveAllScripts([], general, minor),
     lineIdeas: null,
   })
   const chosen = list.findIndex((p) => p.id && p.id === me?.inviteProgramId)
@@ -150,7 +146,7 @@ export async function loadInvitePage(userId: string, role: 'COACH' | 'AMBASSADOR
     // Two or more programs of their own and no default chosen: -1 = they must pick one first, so nobody
     // sends the wrong program without noticing.
     defaultProgram: chosen >= 0 ? chosen : list.filter((p) => p.id).length >= 2 ? -1 : 0,
-    minor: amb?.dateOfBirth ? ageOn(amb.dateOfBirth, now) < 18 : false,
+    minor,
     mailingAddress: settings.mailingAddress,
     photoUrl: profile?.photoUrl ?? null,
     followUpsDue: dueCount,

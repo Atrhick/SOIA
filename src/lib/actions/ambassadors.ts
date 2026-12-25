@@ -233,37 +233,6 @@ export async function updateAmbassadorStatus(
   }
 }
 
-export async function updateAssessmentStatus(
-  ambassadorId: string,
-  assessmentStatus: 'NOT_SUBMITTED' | 'SUBMITTED' | 'REVIEWED'
-) {
-  const session = await auth()
-  if (!session) {
-    return { error: 'Unauthorized' }
-  }
-
-  // Coaches can submit, admins can review
-  if (session.user.role === 'COACH') {
-    if (assessmentStatus === 'REVIEWED') {
-      return { error: 'Only admins can mark as reviewed' }
-    }
-  }
-
-  try {
-    await prisma.ambassador.update({
-      where: { id: ambassadorId },
-      data: { assessmentStatus },
-    })
-
-    revalidatePath('/admin/ambassadors')
-    revalidatePath('/coach/ambassadors')
-    return { success: true }
-  } catch (error) {
-    console.error('Error updating assessment status:', error)
-    return { error: 'Failed to update assessment status' }
-  }
-}
-
 // Admin edit of an ambassador's details. Unlike the coach-side
 // `updateAmbassador`, this can reach any ambassador, reassign the coach, and
 // keeps the login email (User.email) in step with the profile email.

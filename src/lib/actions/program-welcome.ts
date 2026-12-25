@@ -72,7 +72,7 @@ export async function getWelcomePanel(programId: string): Promise<WelcomePanelDa
     programId: p.id,
     programName: p.name,
     companyName: p.organization,
-    ownerName: owner?.full ?? null,
+    ownerName: owner?.public ?? null,
     note: p.welcomeNote ?? '',
     source: p.welcomeNoteSource === 'AI' || p.welcomeNoteSource === 'MANUAL' ? p.welcomeNoteSource : null,
     draftedAt: p.welcomeNoteDraftedAt?.toISOString() ?? null,

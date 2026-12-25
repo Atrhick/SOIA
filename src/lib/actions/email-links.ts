@@ -11,7 +11,7 @@ import { ageRangeLabel } from '@/lib/get-involved/core'
 import * as mail from '@/lib/get-involved/emails'
 import { verifyEmailToken } from '@/lib/get-involved/email-links'
 import { checkInDate } from '@/lib/get-involved/nudges'
-import { callsPathFor, clientIp, emailInviter, notifyAdmins, rateLimited, userDisplayName } from '@/lib/get-involved/server'
+import { callsPathFor, clientIp, emailInviter, notifyAdmins, rateLimited, removeProspectNotices, userDisplayName } from '@/lib/get-involved/server'
 
 type Result = { ok: true; message: string } | { error: string }
 
@@ -46,6 +46,7 @@ export async function runEmailLink(token: string): Promise<Result> {
         }
         const r = await prisma.prospect.deleteMany({ where: { id: p.id, userId: null, payment: { is: null } } })
         if (r.count === 0) return { error: 'Something changed. Please reload the page and try again.' }
+        await removeProspectNotices([p.id]).catch((e) => console.error('[EMAIL-LINKS] notice clean-up failed', e))
         // Their booked call went with them: tell the host it is off the calendar.
         for (const c of p.discoveryCalls) {
           const host = c.hostId ? await userDisplayName(c.hostId) : null

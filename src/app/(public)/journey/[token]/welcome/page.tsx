@@ -54,7 +54,7 @@ export default async function WelcomePage({ params }: { params: { token: string 
     )
   }
 
-  const inviter = p.invitedById ? (await userDisplayName(p.invitedById))?.full ?? null : null
+  const inviter = p.invitedById ? (await userDisplayName(p.invitedById))?.public ?? null : null
   let inviteUrl: string | null = null
   // Only coaches and ambassadors have a One-A-Day page and leaderboard for their invites.
   if (inviterRoleOf(user)) {
