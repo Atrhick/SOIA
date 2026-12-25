@@ -16,10 +16,17 @@ export default async function RoleApprovalPage({ params }: { params: { token: st
       : page.kind === 'EXPIRED'
         ? { title: 'This link has expired', body: `${page.childFirst} or the person who ran the call can send you a new one.` }
         : { title: 'This link is no longer valid', body: 'It may have been replaced by a newer link, or the role has changed. Please use the latest email we sent you.' }
+  const host = page.host ?? null
   return (
     <div className="max-w-lg mx-auto bg-white border border-gray-200 rounded-2xl p-8 text-center" role="status">
       <h1 className="text-2xl font-bold text-gray-900">{msg.title}</h1>
       <p className="mt-3 text-gray-600">{msg.body}</p>
+      {host && (
+        <p className="mt-3 text-gray-600 break-words">
+          {page.kind === 'APPROVED' ? 'Changed your mind, or have a question? ' : 'Questions? '}Contact {host.name} at{' '}
+          <a href={`mailto:${host.email}`} className="font-semibold text-primary-700 underline break-all">{host.email}</a>.
+        </p>
+      )}
     </div>
   )
 }

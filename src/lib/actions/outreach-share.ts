@@ -13,6 +13,8 @@ import { FORM_DONE_KIND } from '@/lib/get-involved/follow-ups'
 import { userOwnsProgram } from '@/lib/get-involved/program-welcome-server'
 import { ambassadorIsMinor } from '@/lib/messaging/guardians-server'
 import { MINOR_NO_PUBLIC_POST } from '@/lib/get-involved/scripts'
+import { INVITE_PAGE_OFF } from '@/lib/get-involved/role-approval-core'
+import { invitePageOff } from '@/lib/get-involved/server'
 
 type Result = { ok: true } | { ok: false; error: string }
 const SHARES_PER_DAY = 50
@@ -21,6 +23,8 @@ async function sharer(): Promise<{ id: string; role: 'COACH' | 'AMBASSADOR' } | 
   const session = await auth()
   if (!session || (session.user.role !== 'COACH' && session.user.role !== 'AMBASSADOR')) return { error: 'Unauthorized' }
   if (session.user.isImpersonating) return { error: 'Switch back to your own account to do this.' }
+  // Release B: invite page off = no outreach writes at all (the pages are gated too).
+  if (await invitePageOff(session.user.id)) return { error: INVITE_PAGE_OFF }
   return { id: session.user.id, role: session.user.role }
 }
 

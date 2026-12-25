@@ -10,7 +10,9 @@ import {
 import { journeyFactsFor, journeyLinkUsable } from '@/lib/get-involved/journey'
 import { listRoleConfigs, prospectRoleConfig } from '@/lib/get-involved/roles'
 import { userDisplayName } from '@/lib/get-involved/server'
-import { adminCallWhen } from './admin-time'
+import { approvalSummary } from '@/lib/get-involved/role-approval'
+import { approvalStatusLine } from '@/lib/get-involved/role-approval-core'
+import { ADMIN_TZ, adminCallWhen, adminClock } from './admin-time'
 import { appUrl } from '@/lib/get-involved/emails'
 import { listStageFor, stageBadgeClass, stageBadgeLabel } from '../journey-list'
 
@@ -31,6 +33,8 @@ export interface RecordData {
   ageLabel: string
   minor: boolean
   parent: { name: string | null; email: string | null; phone: string | null; relationship: string | null; consentAt: string | null } | null
+  /** Release B: where the parent's okay for the role stands (17 and under only), as one line. */
+  roleApproval: { text: string; tone: 'ok' | 'wait' | 'no' } | null
   role: string | null
   roleLabel: string | null
   rolePrice: string | null
@@ -219,6 +223,10 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
     city: p.city,
     ageLabel: ageRangeLabel(p.ageRange),
     minor,
+    roleApproval: await (async () => {
+      const s = minor ? await approvalSummary(p.id) : null
+      return s ? approvalStatusLine(s, (d) => `${new Intl.DateTimeFormat('en-US', { timeZone: ADMIN_TZ, month: 'short', day: 'numeric' }).format(new Date(d))} ${adminClock(new Date(d))}`) : null
+    })(),
     parent: minor || p.parentName ? { name: p.parentName, email: p.parentEmail, phone: p.parentPhone, relationship: p.parentRelationship, consentAt: iso(p.parentConsentAt) } : null,
     role: p.journeyRole,
     roleLabel: cfg?.label ?? (p.journeyRole ? roleLabel(p.journeyRole) : null),

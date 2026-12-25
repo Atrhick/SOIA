@@ -39,6 +39,8 @@ const { state, db, mailbox, notices } = vi.hoisted(() => {
       findMany: async () => (state.row ? [{ ...state.row }] : []),
     },
     discoveryCall: { findFirst: async () => ({ id: 'call1', hostId: 'u-host' }) },
+    // parentCanJoinChats: the parent email has no account yet unless a test sets one.
+    user: { findFirst: vi.fn(async (): Promise<unknown> => null) },
     auditLog: { create: vi.fn(async () => ({})) },
     adminNotification: { create: vi.fn(async () => ({})) },
   }
@@ -138,8 +140,15 @@ describe("the parent's page and buttons", () => {
       expect(page.free).toBe(true)
       expect(page.activities.join(' ')).toMatch(/coach/)
       expect(page.host).toEqual({ name: 'Hana Host', email: 'host@example.com' })
+      expect(page.activities.join(' ')).toMatch(/you are added to their group chats/)
     }
     expect(state.writes).toBe(before)
+  })
+  it('no group-chat promise when the parent email already has another account (QA round 1)', async () => {
+    await sendRoleApproval('p1', { byUserId: 'u-host', source: 'HOST' })
+    ;(db.user.findFirst as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ role: 'COACH', parentOfAmbassador: null })
+    const page = await loadApprovalPage(linkFromMail())
+    expect(page.kind === 'OPEN' && page.activities.join(' ')).toMatch(/can't add this email address/)
   })
   it('yes records the name, relationship, date, terms version and the invite-page tick; the teen is emailed; a second click is fine', async () => {
     await sendRoleApproval('p1', { byUserId: 'u-host', source: 'HOST' })

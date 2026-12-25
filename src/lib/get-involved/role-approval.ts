@@ -142,7 +142,7 @@ export async function sendRoleApproval(prospectId: string, opts: { byUserId: str
   if (!p || !needsRoleApproval(p) || !p.journeyRole || !isGetInvolvedRole(p.journeyRole) || !roleHasLogin(p.journeyRole) || CLOSED.has(p.status) || !p.journeyRoleChosenAt) {
     return { ok: false, code: 'NOT_NEEDED', error: 'This person does not need a parent approval link right now.' }
   }
-  if (!p.parentEmail) return { ok: false, code: 'NO_EMAIL', error: 'There is no parent email on file. Add it on the prospect record first.' }
+  if (!p.parentEmail) return { ok: false, code: 'NO_EMAIL', error: 'There is no parent email on file, so the link can\'t be sent.' }
   const now = new Date()
   const f = await factsFor(p, now)
   if (f.blockers.length || !f.terms?.id || !f.live) return { ok: false, code: 'BLOCKED', error: 'The approval link can\'t be sent yet.', blockers: f.blockers }
@@ -185,10 +185,13 @@ export async function sendRoleApproval(prospectId: string, opts: { byUserId: str
 
 // ---------- the parent's page ----------
 
+/** Who the parent can contact (emails come from noreply@, so "reply to our emails" is never promised). */
+export type ApprovalContact = { name: string; email: string } | null
+
 export type ApprovalPage =
-  | { kind: 'INVALID' }
-  | { kind: 'EXPIRED' | 'DECLINED'; childFirst: string }
-  | { kind: 'APPROVED'; childFirst: string; signature: string | null }
+  | { kind: 'INVALID'; host?: ApprovalContact }
+  | { kind: 'EXPIRED' | 'DECLINED'; childFirst: string; host: ApprovalContact }
+  | { kind: 'APPROVED'; childFirst: string; signature: string | null; host: ApprovalContact }
   | {
       kind: 'OPEN'
       childFirst: string
@@ -206,6 +209,17 @@ export type ApprovalPage =
 
 const rowByToken = (token: string) => prisma.prospectRoleApproval.findUnique({ where: { tokenHash: hashApprovalToken(token) }, select: { ...rowSelect, prospectId: true } })
 
+/**
+ * Same rule as afterLoginExtras: the parent is added to group chats only through a PARENT login linked to
+ * this child. An existing account of another kind, or a parent login already linked to another child, isn't.
+ */
+async function parentCanJoinChats(email: string | null): Promise<boolean> {
+  const e = email?.trim().toLowerCase()
+  if (!e) return false
+  const u = await prisma.user.findFirst({ where: { email: { equals: e, mode: 'insensitive' } }, select: { role: true, parentOfAmbassador: { select: { id: true } } } })
+  return !u || (u.role === 'PARENT' && !u.parentOfAmbassador)
+}
+
 /** Read-only: opening the link (or an email scanner fetching it) changes nothing. */
 export async function loadApprovalPage(token: string, now = new Date()): Promise<ApprovalPage> {
   if (!looksLikeApprovalToken(token)) return { kind: 'INVALID' }
@@ -214,16 +228,17 @@ export async function loadApprovalPage(token: string, now = new Date()): Promise
   const p = await loadProspect(row.prospectId)
   if (!p) return { kind: 'INVALID' }
   const outcome = answerOutcome(row, p, now)
-  if (outcome === 'ALREADY_APPROVED') return { kind: 'APPROVED', childFirst: p.firstName, signature: row.signature }
-  if (outcome === 'ALREADY_DECLINED') return { kind: 'DECLINED', childFirst: p.firstName }
-  if (outcome === 'EXPIRED') return { kind: 'EXPIRED', childFirst: p.firstName }
-  if (outcome !== 'OK' || CLOSED.has(p.status)) return { kind: 'INVALID' }
+  const host = await hostFor(p)
+  const contact: ApprovalContact = host ? { name: host.full, email: host.email } : null
+  if (outcome === 'ALREADY_APPROVED') return { kind: 'APPROVED', childFirst: p.firstName, signature: row.signature, host: contact }
+  if (outcome === 'ALREADY_DECLINED') return { kind: 'DECLINED', childFirst: p.firstName, host: contact }
+  if (outcome === 'EXPIRED') return { kind: 'EXPIRED', childFirst: p.firstName, host: contact }
+  if (outcome !== 'OK' || CLOSED.has(p.status)) return { kind: 'INVALID', host: contact }
   const f = await factsFor(p, now)
   // Terms changed since this link was sent, or settings went back to placeholders: never show or accept them.
-  if (!f.live || !f.terms || f.terms.version !== row.termsVersion || f.blockers.length) return { kind: 'INVALID' }
+  if (!f.live || !f.terms || f.terms.version !== row.termsVersion || f.blockers.length) return { kind: 'INVALID', host: contact }
   const terms = await termsById(row.termsId)
-  if (!terms) return { kind: 'INVALID' }
-  const host = await hostFor(p)
+  if (!terms) return { kind: 'INVALID', host: contact }
   const snap = f.snapshot ?? f.live
   return {
     kind: 'OPEN',
@@ -233,11 +248,11 @@ export async function loadApprovalPage(token: string, now = new Date()): Promise
     roleLabel: f.live.label,
     whoFor: f.live.whoFor,
     points: f.live.orientationPoints.filter(Boolean),
-    activities: roleActivities(userRoleFor(f.live.role), p.firstName),
+    activities: roleActivities(userRoleFor(f.live.role), p.firstName, { parentInChats: await parentCanJoinChats(p.parentEmail) }),
     price: priceLabel(snap),
     free: !isPaidRole(snap),
     terms: { version: terms.version, body: terms.body },
-    host: host ? { name: host.full, email: host.email } : null,
+    host: contact,
   }
 }
 
@@ -289,7 +304,10 @@ export async function recordDecline(token: string): Promise<{ ok: true } | { ok:
   const now = new Date()
   const outcome = answerOutcome(row, p, now)
   if (outcome === 'ALREADY_DECLINED') return { ok: true }
-  if (outcome === 'ALREADY_APPROVED') return { ok: false, error: 'You have already said yes. Reply to any of our emails if you have changed your mind.' }
+  if (outcome === 'ALREADY_APPROVED') {
+    const host = p ? await hostFor(p) : null
+    return { ok: false, error: host ? `You have already said yes. If you have changed your mind, please contact ${host.full} at ${host.email}.` : 'You have already said yes. If you have changed your mind, please contact the person who ran the call.' }
+  }
   if (outcome === 'EXPIRED') return { ok: false, error: 'This link has expired.' }
   if (outcome !== 'OK' || !row || !p) return { ok: false, error: INVALID }
   const r = await prisma.prospectRoleApproval.updateMany({ where: { id: row.id, tokenHash: row.tokenHash, approvedAt: null, declinedAt: null }, data: { declinedAt: now } })

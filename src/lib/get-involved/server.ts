@@ -100,9 +100,13 @@ export async function invitePageOff(userId: string): Promise<boolean> {
   return !!u?.invitePageOffAt
 }
 
-/** Users who can invite: Coach or Ambassador as their main role or an extra one. */
+/**
+ * Users who can invite: Coach or Ambassador as their main role or an extra one, whose invite page is on
+ * (Release B: a 17-and-under without the parent's tick is left out of monthly groups, leaderboards and check-ins).
+ */
 export const INVITER_WHERE: Prisma.UserWhereInput = {
   OR: [{ role: { in: ['COACH', 'AMBASSADOR'] } }, { extraRoles: { hasSome: ['COACH', 'AMBASSADOR'] } }],
+  invitePageOffAt: null,
 }
 
 // ---------- rate limiting (in-memory, per instance, same approach as login) ----------

@@ -33,9 +33,10 @@ type CheckInOutcome = 'sent' | 'recent' | 'unreachable' | 'failed'
 
 /** Sends one check-in (no auth check: callers do it). Skips people checked in on in the last few days. */
 async function checkInOne(adminId: string, userId: string): Promise<CheckInOutcome> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, extraRoles: true, status: true } })
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, extraRoles: true, status: true, invitePageOffAt: true } })
   const inviterRole = inviterRoleOf(user)
-  if (!user || user.status !== 'ACTIVE' || !inviterRole) return 'unreachable'
+  // Release B: never nudge someone whose invite page is off to invite.
+  if (!user || user.status !== 'ACTIVE' || !inviterRole || user.invitePageOffAt) return 'unreachable'
   const since = new Date(Date.now() - CHECK_IN_EVERY_DAYS * 86400_000)
   const recent = await prisma.auditLog.findFirst({ where: { action: CHECK_IN_ACTION, entityId: user.id, createdAt: { gte: since } }, select: { createdAt: true } })
   if (recent) return 'recent'

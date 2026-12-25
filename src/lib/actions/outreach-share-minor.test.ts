@@ -14,6 +14,8 @@ vi.mock('@/lib/auth', () => ({ auth: vi.fn(async () => ({ user: { id: 'u1', role
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/messaging/guardians-server', () => ({ ambassadorIsMinor: vi.fn(async () => minor.value) }))
 vi.mock('@/lib/get-involved/program-welcome-server', () => ({ userOwnsProgram: vi.fn(async () => true) }))
+const pageOff = vi.hoisted(() => ({ value: false }))
+vi.mock('@/lib/get-involved/server', () => ({ invitePageOff: vi.fn(async () => pageOff.value) }))
 
 import { recordShare } from './outreach-share'
 const create = (db.outreachShare as { create: ReturnType<typeof vi.fn> }).create
@@ -28,6 +30,13 @@ describe('recordShare and under-18s', () => {
   it('an under-18 can still log a message to someone they know', async () => {
     minor.value = true
     expect(await recordShare({ kind: 'FIRST', channel: 'TEXT', firstName: 'Sam' })).toEqual({ ok: true })
+  })
+  it('invite page off: every share write is refused (Release B, QA round 1)', async () => {
+    pageOff.value = true
+    minor.value = true
+    expect(await recordShare({ kind: 'FIRST', channel: 'TEXT', firstName: 'Sam' })).toEqual({ ok: false, error: expect.stringMatching(/invite page is turned off/) })
+    expect(create).not.toHaveBeenCalled()
+    pageOff.value = false
   })
   it('an adult can log a public post', async () => {
     minor.value = false

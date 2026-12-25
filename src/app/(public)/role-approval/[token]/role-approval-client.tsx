@@ -42,6 +42,10 @@ export function RoleApprovalClient({ token, page }: { token: string; page: Open 
         <CheckCircle2 className="h-10 w-10 text-green-600" aria-hidden />
         <h1 className="text-2xl font-bold text-gray-900">Thank you. You said yes.</h1>
         <p className="text-gray-700">We&apos;ve emailed {c}. They can carry on now, and they&apos;ll agree to the terms themselves at the last step.</p>
+        {page.host && (
+          <p className="text-gray-700 break-words">If you change your mind or have a question, contact {page.host.name} at{' '}
+            <a href={`mailto:${page.host.email}`} className="font-semibold text-primary-700 underline break-all">{page.host.email}</a>.</p>
+        )}
       </div>
     )
   }

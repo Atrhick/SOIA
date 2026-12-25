@@ -66,6 +66,12 @@ export function JourneyRecordClient({ record: r, readOnly }: { record: RecordDat
                 {' · '}{r.parent.consentAt ? `consent given ${fmt(r.parent.consentAt, false).toLowerCase()}` : 'no consent yet'}
               </p>
             )}
+            {(() => {
+              const line = r.roleApproval
+              if (!line) return null
+              const tone = line.tone === 'ok' ? 'text-green-800' : line.tone === 'no' ? 'text-red-700' : 'text-amber-800'
+              return <p className={`text-sm font-semibold mt-1 break-words ${tone}`}>{line.text}</p>
+            })()}
           </div>
         </div>
         {!readOnly && (

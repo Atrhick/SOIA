@@ -264,3 +264,14 @@ describe('remembered groups', () => {
     expect(openActiveGroup(['people'], null)).toEqual(['people'])
   })
 })
+
+describe('invite page off (Release B)', () => {
+  it('drops the Invites group and nothing else', () => {
+    const on = visibleMenu(menuFor('AMBASSADOR'), { showOnboarding: true })
+    const off = visibleMenu(menuFor('AMBASSADOR'), { showOnboarding: true, hideInvites: true })
+    expect(on.groups.some((g) => g.id === 'invites')).toBe(true)
+    expect(off.groups.some((g) => g.id === 'invites')).toBe(false)
+    expect(off.groups.length).toBe(on.groups.length - 1)
+    expect(allLinks(off).some((l) => l.href.includes('one-a-day') || l.href.includes('my-team') || l.href.includes('invite-profile'))).toBe(false)
+  })
+})

@@ -58,7 +58,8 @@ export default async function WelcomePage({ params }: { params: { token: string 
   let inviteUrl: string | null = null
   // Only coaches and ambassadors have a One-A-Day page and leaderboard for their invites.
   // Release B: no link for a 17-and-under whose parent didn't turn the public invite page on.
-  if (inviterRoleOf(user) && !(await invitePageOff(p.userId))) {
+  const inviteOff = await invitePageOff(p.userId)
+  if (inviterRoleOf(user) && !inviteOff) {
     try { inviteUrl = appUrl(`/join/${await ensureInviteSlug(p.userId)}`) } catch { inviteUrl = null }
   }
   const paid = p.payment?.status === 'COMPLETED'
@@ -72,6 +73,7 @@ export default async function WelcomePage({ params }: { params: { token: string 
       businessRole={BUSINESS_ROLES.includes(p.journeyRole ?? '')}
       signInPath={signInPath}
       inviter={!!inviterRoleOf(user)}
+      inviteOff={inviteOff}
     />
   )
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   answerOutcome, approvalAllowsLogin, approvalBlockers, approvalState, hasPlaceholder, hashApprovalToken, looksLikeApprovalToken,
-  needsRoleApproval, newLinkNonce, reminderDue, roleActivities, rowIsCurrent, sendPlan, tokenFromNonce,
+  approvalStatusLine, needsRoleApproval, newLinkNonce, reminderDue, roleActivities, rowIsCurrent, sendPlan, tokenFromNonce,
 } from './role-approval-core'
 
 const DAY = 86400_000
@@ -35,6 +35,11 @@ describe('state', () => {
     expect(approvalState(row({ approvedAt: now }), p, 3, now)).toBe('TERMS_CHANGED')
     expect(approvalAllowsLogin('APPROVED')).toBe(true)
     for (const s of ['NONE', 'WAITING', 'EXPIRED', 'DECLINED', 'TERMS_CHANGED'] as const) expect(approvalAllowsLogin(s)).toBe(false)
+  })
+  it('unanswered link for older terms = TERMS_CHANGED, and the next send makes a fresh link (QA round 1)', () => {
+    expect(approvalState(row(), p, 3, now)).toBe('TERMS_CHANGED')
+    expect(sendPlan(row({ lastSentAt: new Date(now.getTime() - 120_000) }), p, 3, now)).toEqual({ ok: true, fresh: true })
+    expect(approvalState(row({ declinedAt: now }), p, 3, now)).toBe('DECLINED')
   })
   it('declined', () => expect(approvalState(row({ declinedAt: now }), p, 2, now)).toBe('DECLINED'))
 })
@@ -107,6 +112,23 @@ describe('never send or accept [placeholder] text', () => {
   })
 })
 
+describe('admin prospect record line (QA round 1)', () => {
+  const base = { needed: true, state: 'NONE' as const, parentFirst: 'Pat', hasParentEmail: true, sentAt: null, approvedAt: null, signature: null, relationship: null, publicInvitePage: false, declinedAt: null, blockers: [] as string[] }
+  const f = (d: string) => d.slice(0, 10)
+  it('each state reads plainly', () => {
+    expect(approvalStatusLine(base, f)?.text).toMatch(/hasn't been asked/)
+    expect(approvalStatusLine({ ...base, state: 'WAITING', sentAt: '2026-12-25T10:00:00Z' }, f)?.text).toBe('Waiting for Pat to approve the role (link sent 2026-12-25).')
+    expect(approvalStatusLine({ ...base, state: 'APPROVED', approvedAt: '2026-12-25T10:00:00Z', signature: 'Pat Lee', relationship: 'Parent' }, f)).toEqual({ tone: 'ok', text: 'Role approved by Pat Lee (Parent) on 2026-12-25 · public invite page off' })
+    expect(approvalStatusLine({ ...base, state: 'DECLINED', declinedAt: '2026-12-25T10:00:00Z' }, f)?.tone).toBe('no')
+    expect(approvalStatusLine({ ...base, state: 'TERMS_CHANGED' }, f)?.text).toMatch(/terms changed/)
+    expect(approvalStatusLine({ ...base, hasParentEmail: false }, f)?.text).toMatch(/no parent email/)
+  })
+  it('kept after the login exists; nothing when never needed', () => {
+    expect(approvalStatusLine({ ...base, needed: false, state: 'APPROVED', approvedAt: '2026-12-25T10:00:00Z' }, f)?.tone).toBe('ok')
+    expect(approvalStatusLine({ ...base, needed: false }, f)).toBeNull()
+  })
+})
+
 describe('what the parent reads', () => {
   it('ambassador roles list what the app really does, including that public posts are adults only', () => {
     const a = roleActivities('AMBASSADOR', 'Robin')
@@ -115,6 +137,12 @@ describe('what the parent reads', () => {
     expect(a.join(' ')).toMatch(/business idea/)
     expect(a.join(' ')).toMatch(/only if you turn on their invite page/)
     expect(a.join(' ')).toMatch(/adults only/)
+  })
+  it('never promises the group chat when the parent email can\'t get a linked parent login (QA round 1)', () => {
+    expect(roleActivities('AMBASSADOR', 'Robin').join(' ')).toMatch(/you are added to their group chats/)
+    const off = roleActivities('AMBASSADOR', 'Robin', { parentInChats: false }).join(' ')
+    expect(off).not.toMatch(/you are added/)
+    expect(off).toMatch(/can't add this email address/)
   })
   it('other roles show only their Role Settings text', () => expect(roleActivities('VOLUNTEER', 'Robin')).toEqual([]))
 })

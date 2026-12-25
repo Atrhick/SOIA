@@ -159,14 +159,15 @@ export async function offerLinkForProgram(programSlug: string): Promise<string |
     where: { AND: [{ slug: programSlug }, LIVE, { NOT: { offerPage: { equals: Prisma.DbNull } } }] },
     select: {
       slug: true,
-      coach: { select: { user: { select: { inviteSlug: true, status: true } } } },
-      ambassador: { select: { user: { select: { inviteSlug: true, status: true } } } },
+      coach: { select: { user: { select: { inviteSlug: true, status: true, invitePageOffAt: true } } } },
+      ambassador: { select: { user: { select: { inviteSlug: true, status: true, invitePageOffAt: true } } } },
     },
   })
   // Group pages carry a copy of the root's owner (createGroupPage / assignProgramOwner), and the
   // /join page checks ownership on this row, so the link must use this row's owner too.
   const owner = p?.coach?.user ?? p?.ambassador?.user ?? null
-  if (!p || !owner?.inviteSlug || owner.status !== 'ACTIVE') return null
+  // Release B: an owner whose invite page is off has no /join links, so the old /p page keeps showing.
+  if (!p || !owner?.inviteSlug || owner.status !== 'ACTIVE' || owner.invitePageOffAt) return null
   return `/join/${encodeURIComponent(owner.inviteSlug)}/${encodeURIComponent(p.slug)}`
 }
 
@@ -180,11 +181,12 @@ export async function offlineFallbackForProgram(programSlug: string): Promise<st
   const p = await prisma.coachProgram.findFirst({
     where: { slug: programSlug, offlineAt: { not: null }, status: { not: 'PUBLISHED' } },
     select: {
-      coach: { select: { user: { select: { inviteSlug: true, status: true } } } },
-      ambassador: { select: { user: { select: { inviteSlug: true, status: true } } } },
+      coach: { select: { user: { select: { inviteSlug: true, status: true, invitePageOffAt: true } } } },
+      ambassador: { select: { user: { select: { inviteSlug: true, status: true, invitePageOffAt: true } } } },
     },
   })
   const owner = p?.coach?.user ?? p?.ambassador?.user ?? null
-  if (!p || !owner?.inviteSlug || owner.status !== 'ACTIVE') return null
+  // Release B: an owner whose invite page is off has no /join links, so the old /p page keeps showing.
+  if (!p || !owner?.inviteSlug || owner.status !== 'ACTIVE' || owner.invitePageOffAt) return null
   return `/join/${encodeURIComponent(owner.inviteSlug)}`
 }

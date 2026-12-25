@@ -285,10 +285,11 @@ export function listWords(words: string[]): string {
 }
 
 /** Weekly checklist line for an ambassador, from a WeekStatus-like object. */
-export function weekLine(w: { weekNo: number; doneCount: number }, weeks: number, when: 'live' | 'before' | 'after'): string {
+export function weekLine(w: { weekNo: number; doneCount: number; total?: number }, weeks: number, when: 'live' | 'before' | 'after'): string {
+  const total = w.total ?? 5
   if (when === 'before') return `The group starts soon · week 1 of ${weeks}`
-  if (when === 'after') return `The group has finished · last week: ${w.doneCount} of 5 done`
-  return `Week ${w.weekNo} of ${weeks} · ${w.doneCount} of 5 done`
+  if (when === 'after') return `The group has finished · last week: ${w.doneCount} of ${total} done`
+  return `Week ${w.weekNo} of ${weeks} · ${w.doneCount} of ${total} done`
 }
 
 export function percent(n: number): string {

@@ -9,14 +9,18 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { invitePrograms } from '@/lib/get-involved/program-welcome-server'
+import { INVITE_PAGE_OFF } from '@/lib/get-involved/role-approval-core'
+import { invitePageOff } from '@/lib/get-involved/server'
 import { WHY_MAX, cleanWhy, isValidJpegDataUrl } from '@/components/get-involved/invite-profile/photo-rules'
 
 export type InviteProfileResult = { ok: true } | { ok: false; error: string }
 
-async function inviter(): Promise<{ userId: string } | { error: string }> {
+/** allowWhenOff: removing the photo is still allowed while the invite page is off (it only takes data away). */
+async function inviter(allowWhenOff = false): Promise<{ userId: string } | { error: string }> {
   const session = await auth()
   if (!session || (session.user.role !== 'COACH' && session.user.role !== 'AMBASSADOR')) return { error: 'Unauthorized' }
   if (session.user.isImpersonating) return { error: 'Switch back to your admin account first. People edit their own invite profile.' }
+  if (!allowWhenOff && (await invitePageOff(session.user.id))) return { error: INVITE_PAGE_OFF }
   return { userId: session.user.id }
 }
 
@@ -66,7 +70,7 @@ export async function saveInvitePhoto(dataUrl: unknown): Promise<InviteProfileRe
 }
 
 export async function removeInvitePhoto(): Promise<InviteProfileResult> {
-  const me = await inviter()
+  const me = await inviter(true)
   if ('error' in me) return { ok: false, error: me.error }
   try {
     await prisma.user.update({ where: { id: me.userId }, data: { invitePhoto: null } })

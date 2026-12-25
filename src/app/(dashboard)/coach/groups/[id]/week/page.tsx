@@ -117,7 +117,7 @@ export default async function GroupWeekPage({
                   <Mark label="Learn" done={r.status.learn} />
                   <Mark label="Meet" done={r.status.meet.done} pending={!r.status.meet.done && !r.status.meet.missing} />
                   <Mark label="Show" done={r.status.show.done} />
-                  <Mark label="Invite" done={r.status.invite} />
+                  {r.status.inviteCounted && <Mark label="Invite" done={r.status.invite} />}
                 </div>
                 {r.status.show.state === 'REDO' && <p className="mt-2 text-sm text-gray-600">Asked to redo their portfolio piece.</p>}
               </li>

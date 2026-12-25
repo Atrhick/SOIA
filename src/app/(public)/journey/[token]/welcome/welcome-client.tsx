@@ -17,6 +17,8 @@ export function WelcomeClient(p: {
   signInPath: string
   /** Coaches and ambassadors invite people; other roles see a plain "sign in" welcome. */
   inviter: boolean
+  /** Release B: a 17-and-under whose parent left the invite page off. No invite talk at all. */
+  inviteOff?: boolean
 }) {
   const [copied, setCopied] = useState(false)
   const [note, setNote] = useState<string | null>(null)
@@ -42,11 +44,28 @@ export function WelcomeClient(p: {
         <h1 className="mt-1 text-3xl md:text-4xl font-bold text-gray-900">Welcome to the team, {p.firstName}</h1>
         <p className="mt-1 text-gray-700">
           {p.inviterName ? `You're on ${p.inviterName}'s team as ${asA(p.roleLabel)}. ` : `You're officially a NowTransformed ${p.roleLabel}. `}
-          Now you build yours, one person a day.
+          {p.inviter && !p.inviteOff ? 'Now you build yours, one person a day.' : null}
         </p>
       </div>
 
-      {!p.inviter ? (
+      {p.inviter && p.inviteOff ? (
+        <section aria-labelledby="first-title" className={`${panel} max-w-2xl`}>
+          <h2 id="first-title" className="text-[13px] font-bold uppercase tracking-wide text-primary-800">Your first steps</h2>
+          <ol className="space-y-3">
+            {[
+              'Sign in to your dashboard with the email and password you just chose.',
+              'Say hello to your coach in Messages. They will help you get started.',
+              'Your coach adds you to a group that meets once a week. The day and time will be on your dashboard.',
+            ].map((t, i) => (
+              <li key={t} className="flex gap-3 text-gray-700">
+                <span aria-hidden className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-sky-100 text-sm font-bold text-primary-800">{i + 1}</span>
+                <span className="pt-0.5">{t}</span>
+              </li>
+            ))}
+          </ol>
+          <a href={p.signInPath} className={journeyBtn}>Sign in to my dashboard</a>
+        </section>
+      ) : !p.inviter ? (
         <section aria-labelledby="next-title" className={`${panel} max-w-2xl`}>
           <h2 id="next-title" className="text-[13px] font-bold uppercase tracking-wide text-primary-800">What&apos;s next</h2>
           <p className="text-gray-700">Sign in to your dashboard to get started. Our team will be in touch about your first steps.</p>

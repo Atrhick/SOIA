@@ -79,7 +79,7 @@ export default async function AmbassadorThisWeekPage() {
     REDO: 'Your coach asked you to have another go.',
   }
 
-  const rows: Row[] = [
+  const allRows: Row[] = [
     {
       key: 'learn', title: 'Learn', icon: BookOpen, done: s.learn,
       note: s.learn ? 'You finished a lesson this week.' : 'Finish one lesson this week.',
@@ -107,7 +107,8 @@ export default async function AmbassadorThisWeekPage() {
       action: s.invite ? null : { label: 'Invite someone', href: '/ambassador/one-a-day' },
     },
   ]
-  const pct = Math.round((s.doneCount / 5) * 100)
+  const rows = s.inviteCounted ? allRows : allRows.filter((r) => r.key !== 'invite')
+  const pct = Math.round((s.doneCount / s.total) * 100)
 
   return (
     <div className="space-y-6">
@@ -142,9 +143,9 @@ export default async function AmbassadorThisWeekPage() {
       <section className="rounded-xl border bg-white p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-gray-900">Your week</h2>
-          <span className="font-medium text-gray-700">{s.doneCount} of 5 done</span>
+          <span className="font-medium text-gray-700">{s.doneCount} of {s.total} done</span>
         </div>
-        <div className="h-3 w-full overflow-hidden rounded-full bg-gray-200" role="progressbar" aria-valuenow={s.doneCount} aria-valuemin={0} aria-valuemax={5}>
+        <div className="h-3 w-full overflow-hidden rounded-full bg-gray-200" role="progressbar" aria-valuenow={s.doneCount} aria-valuemin={0} aria-valuemax={s.total}>
           <div className="h-full rounded-full bg-green-500" style={{ width: `${pct}%` }} />
         </div>
 

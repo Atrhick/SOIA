@@ -445,7 +445,7 @@ function RoleApprovalPanel({ callId, initial, tz, admin }: { callId: string; ini
 
   return (
     <section className={`${card} space-y-3 min-w-0 lg:col-span-2 border-2 ${a.state === 'APPROVED' ? 'border-green-300' : a.state === 'DECLINED' ? 'border-red-300' : 'border-orange-300'}`} aria-labelledby="approval-h">
-      <h2 id="approval-h" className={h2}>{a.state === 'APPROVED' ? `${first} approved the role` : `Next: ${first}'s okay for the ${a.roleLabel ?? 'role'}`}</h2>
+      <h2 id="approval-h" className={h2}>{a.state === 'APPROVED' ? `${first} approved the role` : `Next: ${first}'s okay for the ${a.roleLabel ? `${a.roleLabel} role` : 'role'}`}</h2>
       {a.state === 'APPROVED' && a.approvedAt && (
         <p role="status" className="flex items-start gap-2 text-sm text-green-800">
           <Check className="h-4 w-4 mt-0.5 flex-none" aria-hidden />
@@ -462,7 +462,7 @@ function RoleApprovalPanel({ callId, initial, tz, admin }: { callId: string; ini
       )}
       {a.state !== 'APPROVED' && a.state !== 'DECLINED' && (
         <>
-          {!a.hasParentEmail && <p className="text-sm text-red-700">There is no parent email on file. {admin ? 'Add it on the prospect record first.' : 'Ask an admin to add it.'}</p>}
+          {!a.hasParentEmail && <p className="text-sm text-red-700">There is no parent email on file, so the link can&apos;t be sent and no login can be made. {admin ? 'There is nowhere to add it in the app yet; please tell the tech team.' : 'Please tell an admin.'}</p>}
           {blocked && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
               <p className="font-semibold">The link can&apos;t be sent until Role Settings are finished:</p>
@@ -478,7 +478,7 @@ function RoleApprovalPanel({ callId, initial, tz, admin }: { callId: string; ini
           ) : (
             <>
               {a.state === 'EXPIRED' && <p className="text-sm text-gray-700">The last link expired.</p>}
-              {a.state === 'TERMS_CHANGED' && <p className="text-sm text-gray-700">{first} said yes to an older version of the terms. They need to approve the new version.</p>}
+              {a.state === 'TERMS_CHANGED' && <p className="text-sm text-gray-700">The {a.roleLabel ?? 'role'} terms have changed since we asked {first}, so the link they have no longer works. Send them a new link for the new version.</p>}
               {sendBtn(`Send approval link to ${first} now`)}
               <p className="text-sm text-gray-600 text-center">Ask them to open it while you&apos;re on the call.</p>
             </>

@@ -384,6 +384,8 @@ export interface MenuOptions {
   extraGroups?: MenuGroup[]
   /** True shows links marked onlyWithEventPlans ("Event plans"). Left out = hidden. */
   showEventPlans?: boolean
+  /** Release B: true drops the Invites group (a 17-and-under whose invite page is off). */
+  hideInvites?: boolean
 }
 
 /**
@@ -399,6 +401,7 @@ export function visibleMenu(menu: RoleMenu, opts: MenuOptions): RoleMenu {
   return {
     top: menu.top.filter(keep),
     groups: [...menu.groups, ...(opts.extraGroups ?? [])]
+      .filter((g) => !(opts.hideInvites && g.id === 'invites'))
       .map((g) => ({ ...g, items: g.items.filter(keep) }))
       .filter((g) => g.items.length > 0),
     footer: menu.footer.filter(keep),

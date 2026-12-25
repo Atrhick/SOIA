@@ -38,7 +38,7 @@ import { groupName, pageName, publicPagePath, type OwnerRole } from './paths'
 
 // ---------- loading ----------
 
-const PERSON = { select: { userId: true, firstName: true, lastName: true, user: { select: { inviteSlug: true, status: true, email: true } } } } as const
+const PERSON = { select: { userId: true, firstName: true, lastName: true, user: { select: { inviteSlug: true, status: true, email: true, invitePageOffAt: true } } } } as const
 
 /** One page row with what every screen needs. */
 export const PAGE_INCLUDE = {
@@ -79,7 +79,8 @@ export function ownerOfRow(root: Pick<PageRow, 'coachId' | 'ambassadorId' | 'coa
     firstName: person.firstName,
     fullName: `${person.firstName} ${person.lastName}`.trim(),
     email: person.user.email,
-    inviteSlug: person.user.status === 'ACTIVE' ? person.user.inviteSlug : null,
+    // Release B: invite page off = no /join link; publicPagePath then falls back to /p/<slug>.
+    inviteSlug: person.user.status === 'ACTIVE' && !person.user.invitePageOffAt ? person.user.inviteSlug : null,
     active: person.user.status === 'ACTIVE',
   }
 }

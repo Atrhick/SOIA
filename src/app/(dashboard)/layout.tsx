@@ -16,6 +16,7 @@ import { canViewRunningCosts } from '@/lib/running-costs/server'
 import { getEnabledFeaturesForRole } from '@/lib/actions/feature-config'
 import { ambassadorOnboardingDone } from '@/lib/onboarding/ambassador'
 import { eventPlanningOn, plansForMenu } from '@/lib/event-plans/server'
+import { invitePageOff } from '@/lib/get-involved/server'
 
 export default async function DashboardLayout({
   children,
@@ -144,16 +145,17 @@ export default async function DashboardLayout({
   // Admins have Running costs under System; anyone else sees it only when granted the feature.
   const showRunningCosts = role !== 'ADMIN' && (await canViewRunningCosts({ id: session.user.id, role }))
 
-  const [enabledFeatures, showOnboarding, showEventPlans] = await Promise.all([
+  const [enabledFeatures, showOnboarding, showEventPlans, hideInvites] = await Promise.all([
     featuresPromise.catch(() => undefined),
     onboardingOpenPromise,
     eventPlansPromise,
+    role === 'AMBASSADOR' ? invitePageOff(session.user.id).catch(() => false) : Promise.resolve(false),
   ])
 
   return (
     <MobileNavProvider>
     <div className="min-h-screen bg-gray-50">
-      <Sidebar role={role} showRunningCosts={showRunningCosts} enabledFeatures={enabledFeatures} showOnboarding={showOnboarding} showEventPlans={showEventPlans} badges={Object.keys(badges).length ? badges : undefined} />
+      <Sidebar role={role} showRunningCosts={showRunningCosts} enabledFeatures={enabledFeatures} showOnboarding={showOnboarding} showEventPlans={showEventPlans} hideInvites={hideInvites} badges={Object.keys(badges).length ? badges : undefined} />
       <Header user={{
         email: viewingEmail ?? session.user.email,
         role: session.user.role,

@@ -15,7 +15,7 @@ export async function loadWeekStatuses(
   const userIds = ambassadors.map((a) => a.userId).filter((u): u is string => !!u)
   const inWeek = { gte: window.start, lt: window.end }
 
-  const [session, lms, listens, pieces, invites, shares] = await Promise.all([
+  const [session, lms, listens, pieces, invites, shares, pageOff] = await Promise.all([
     prisma.groupSession.findFirst({
       where: { groupId: group.id, weekNo },
       orderBy: { startsAt: 'asc' },
@@ -41,7 +41,12 @@ export async function loadWeekStatuses(
     userIds.length
       ? prisma.outreachShare.findMany({ where: { userId: { in: userIds }, sentAt: inWeek, firstName: { not: null } }, select: { userId: true, sentAt: true } })
       : Promise.resolve([]),
+    // Release B: invite page off = Invite isn't one of their steps.
+    userIds.length
+      ? prisma.user.findMany({ where: { id: { in: userIds }, invitePageOffAt: { not: null } }, select: { id: true } })
+      : Promise.resolve([]),
   ])
+  const offIds = new Set(pageOff.map((u) => u.id))
 
   const out = new Map<string, WeekStatus>()
   for (const a of ambassadors) {
@@ -61,6 +66,7 @@ export async function loadWeekStatuses(
           ...invites.filter((i) => i.userId === a.userId),
           ...shares.filter((x) => x.userId === a.userId).map((x) => ({ userId: x.userId, status: 'SENT', sentAt: x.sentAt })),
         ],
+        inviteCounted: !(a.userId && offIds.has(a.userId)),
       }),
     )
   }

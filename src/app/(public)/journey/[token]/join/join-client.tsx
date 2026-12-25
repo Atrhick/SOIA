@@ -94,7 +94,7 @@ function ParentWait({ token, v }: { token: string; v: Extract<JoinView, { kind: 
         <>
           <p className="text-gray-700">
             Because you&apos;re 17 or under, {who} has to say yes to the {v.roleLabel} role before we make your login.
-            {v.state === 'TERMS_CHANGED' ? ` The ${v.roleLabel} terms have changed since they said yes, so they need to look at the new version.` : ''}
+            {v.state === 'TERMS_CHANGED' ? ` The ${v.roleLabel} terms have changed since we asked them, so they need a new link for the new version.` : ''}
             {v.state === 'EXPIRED' ? ' The link we sent them has expired.' : ''}
             {' '}When they do, we&apos;ll email you, and you&apos;ll come back here to agree to the terms yourself and choose your password.
           </p>

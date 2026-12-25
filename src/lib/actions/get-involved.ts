@@ -20,11 +20,12 @@ import {
 } from '@/lib/get-involved/core'
 import * as mail from '@/lib/get-involved/emails'
 import {
-  afterCancelEmails, busyBlocks, callsPathFor, clientIp, consentUrl, emailEquals, emailInviter, emailInviterNewLead, eligibleHosts, inviterBySlug,
+  afterCancelEmails, busyBlocks, callsPathFor, clientIp, consentUrl, emailEquals, emailInviter, emailInviterNewLead, eligibleHosts, invitePageOff, inviterBySlug,
   isStatusConflict, journeyUrl, journeyUsable, mustTransition, newToken, notifyAdmins, prospectByJourneyToken, rateLimited,
   removeProspectNotices, transitionStatus, upcomingCounts, userDisplayName,
 } from '@/lib/get-involved/server'
 import { programForSignup } from '@/lib/get-involved/program-welcome-server'
+import { INVITE_PAGE_OFF } from '@/lib/get-involved/role-approval-core'
 import { sendFreshJourneyLink } from '@/lib/get-involved/journey'
 import { getSignupOffer, smsEnabled } from '@/lib/get-involved/offer'
 import { bookViewFor } from '@/app/(public)/discovery/[token]/book-view'
@@ -259,6 +260,8 @@ export async function addPersonAsInviter(formData: FormData): Promise<Result> {
   const session = await auth()
   if (!session || !['COACH', 'AMBASSADOR'].includes(session.user.role)) return { error: 'Unauthorized' }
   if (session.user.isImpersonating) return { error: 'Switch back to your own account to add people.' }
+  // Release B: a teen whose parent left the invite page off can't add people either (QA round 1).
+  if (await invitePageOff(session.user.id)) return { error: INVITE_PAGE_OFF }
 
   const parsed = intakeSchema.safeParse(formObject(formData))
   if (!parsed.success) return firstIssue(parsed.error, formData)

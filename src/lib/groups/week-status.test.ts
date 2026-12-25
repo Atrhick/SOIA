@@ -69,6 +69,20 @@ describe('invite', () => {
   })
 })
 
+describe('buildWeekStatus: invite page off (Release B)', () => {
+  it('leaves Invite out of the counts', () => {
+    const w = weekWindow(new Date('2026-11-02T00:00:00Z'), 1)
+    const s = buildWeekStatus({ weekNo: 1, window: w, lessonCompletedAts: [], session: null, attendance: null, pieces: [], invites: [{ status: 'SENT', sentAt: w.start }], inviteCounted: false })
+    expect(s.total).toBe(4)
+    expect(s.invite).toBe(false)
+    expect(s.doneCount).toBe(0)
+    expect(s.missingCount).toBe(2) // Learn + Show only, never Invite
+    const on = buildWeekStatus({ weekNo: 1, window: w, lessonCompletedAts: [], session: null, attendance: null, pieces: [], invites: [] })
+    expect(on.total).toBe(5)
+    expect(on.missingCount).toBe(3)
+  })
+})
+
 describe('buildWeekStatus + coach sorting', () => {
   const w = weekWindow(start, 1)
   const inside = new Date(start.getTime() + day)

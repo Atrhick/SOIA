@@ -69,8 +69,12 @@ export type WeekStatus = {
   show: { state: ShowState; done: boolean }
   doTracked: false
   invite: boolean
-  doneCount: number // out of 5
-  missingCount: number // Learn, Meet (absent only), Show, Invite
+  /** False for a 17-and-under whose invite page is off (Release B): Invite is left out of the counts. */
+  inviteCounted: boolean
+  /** Steps in the week: 5, or 4 without Invite. */
+  total: number
+  doneCount: number // out of total
+  missingCount: number // Learn, Meet (absent only), Show, Invite (when counted)
 }
 
 export function buildWeekStatus(input: {
@@ -81,14 +85,17 @@ export function buildWeekStatus(input: {
   attendance: string | null | undefined
   pieces: { status: string; submittedAt: Date }[]
   invites: { status: string; sentAt: Date }[]
+  /** Default true. False leaves Invite out of doneCount, missingCount and total. */
+  inviteCounted?: boolean
 }): WeekStatus {
   const learn = learnDone(input.lessonCompletedAts, input.window)
   const meet = meetStatus(input.session, input.attendance)
   const show = showStatus(input.pieces)
-  const invite = inviteDone(input.invites, input.window)
-  const doneCount = [learn, meet.done, show.done, invite].filter(Boolean).length
-  const missingCount = [!learn, meet.missing, !show.done, !invite].filter(Boolean).length
-  return { weekNo: input.weekNo, learn, meet, show, doTracked: false, invite, doneCount, missingCount }
+  const inviteCounted = input.inviteCounted !== false
+  const invite = inviteCounted && inviteDone(input.invites, input.window)
+  const doneCount = [learn, meet.done, show.done, inviteCounted && invite].filter(Boolean).length
+  const missingCount = [!learn, meet.missing, !show.done, inviteCounted && !invite].filter(Boolean).length
+  return { weekNo: input.weekNo, learn, meet, show, doTracked: false, invite, inviteCounted, total: inviteCounted ? 5 : 4, doneCount, missingCount }
 }
 
 /** Coach view: 2 or more missing needs attention; those go first, most missing first, then by name. */

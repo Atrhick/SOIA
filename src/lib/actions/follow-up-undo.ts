@@ -9,6 +9,8 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { FORM_DONE_KIND } from '@/lib/get-involved/follow-ups'
+import { INVITE_PAGE_OFF } from '@/lib/get-involved/role-approval-core'
+import { invitePageOff } from '@/lib/get-involved/server'
 
 type Result = { ok: true } | { ok: false; error: string }
 const UNDO_WINDOW_MS = 86400_000
@@ -18,6 +20,7 @@ async function member(): Promise<{ id: string; role: 'COACH' | 'AMBASSADOR' } | 
   const session = await auth()
   if (!session || (session.user.role !== 'COACH' && session.user.role !== 'AMBASSADOR')) return { error: 'Unauthorized' }
   if (session.user.isImpersonating) return { error: 'Switch back to your own account to do this.' }
+  if (await invitePageOff(session.user.id)) return { error: INVITE_PAGE_OFF }
   return { id: session.user.id, role: session.user.role }
 }
 

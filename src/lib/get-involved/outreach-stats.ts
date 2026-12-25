@@ -247,7 +247,7 @@ export async function memberResults(userId: string, role: OutreachRole, now = ne
 // ---------- admin ----------
 
 async function memberIds(): Promise<string[]> {
-  const users = await prisma.user.findMany({ where: { status: 'ACTIVE', role: { in: INVITER_ROLES as ('COACH' | 'AMBASSADOR')[] } }, select: { id: true } })
+  const users = await prisma.user.findMany({ where: { status: 'ACTIVE', invitePageOffAt: null, role: { in: INVITER_ROLES as ('COACH' | 'AMBASSADOR')[] } }, select: { id: true } })
   return users.map((u) => u.id)
 }
 

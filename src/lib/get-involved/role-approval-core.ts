@@ -80,6 +80,8 @@ export function approvalState(
   if (!row || !rowIsCurrent(row, p)) return 'NONE'
   if (row.approvedAt) return row.termsVersion === liveTermsVersion ? 'APPROVED' : 'TERMS_CHANGED'
   if (row.declinedAt) return 'DECLINED'
+  // QA round 1: a link sent for older terms is dead (the parent page refuses it), so say so instead of "waiting".
+  if (row.termsVersion !== liveTermsVersion) return 'TERMS_CHANGED'
   return linkExpired(row, now) ? 'EXPIRED' : 'WAITING'
 }
 
@@ -167,14 +169,44 @@ export function approvalBlockers(input: {
  * login type (ambassador: coach, groups and chats with the parent added, business idea, inviting people
  * they know; public posts are adults only). Other roles show only their Role Settings text.
  */
-export function roleActivities(userRole: string | null, childFirst: string): string[] {
+/**
+ * parentInChats: whether this parent email can get the linked parent login that puts them in the group
+ * chats (after-login.ts). False when the address already has another kind of account, or a parent login
+ * already linked to another child (one child per parent login today), so the page must not promise it.
+ */
+export function roleActivities(userRole: string | null, childFirst: string, opts: { parentInChats?: boolean } = {}): string[] {
   if (userRole !== 'AMBASSADOR') return []
+  const chats = opts.parentInChats !== false
+    ? `${childFirst} joins group meetings and a group chat with their coach and other ambassadors. As their parent, you are added to their group chats too.`
+    : `${childFirst} joins group meetings and a group chat with their coach and other ambassadors. We can't add this email address to the group chat automatically, so please ask their coach how you can follow along.`
   return [
     `${childFirst} is matched with a NowTransformed coach, who guides them.`,
-    `${childFirst} joins group meetings and a group chat with their coach and other ambassadors. As their parent, you are added to their group chats too.`,
+    chats,
     `${childFirst} works on a business idea with their coach.`,
     `${childFirst} can invite people they know with their own link, but only if you turn on their invite page below. Public posts and messages to people they haven't met are for adults only, so we won't ask ${childFirst} to do that.`,
   ]
+}
+
+/**
+ * One line for the admin prospect record (QA round 1): where the parent's approval stands. Null when
+ * there is nothing to show (not needed and never asked). Dates are already formatted by the caller.
+ */
+export function approvalStatusLine(s: {
+  needed: boolean; state: ApprovalState; parentFirst: string; hasParentEmail: boolean; sentAt: string | null
+  approvedAt: string | null; signature: string | null; relationship: string | null; publicInvitePage: boolean; declinedAt: string | null; blockers: string[]
+}, fmt: (iso: string) => string): { text: string; tone: 'ok' | 'wait' | 'no' } | null {
+  const who = s.parentFirst || 'The parent'
+  if (s.state === 'APPROVED' && s.approvedAt) {
+    return { tone: 'ok', text: `Role approved by ${s.signature ?? who}${s.relationship ? ` (${s.relationship})` : ''} on ${fmt(s.approvedAt)} · public invite page ${s.publicInvitePage ? 'on' : 'off'}` }
+  }
+  if (s.state === 'DECLINED' && s.declinedAt) return { tone: 'no', text: `${who} said no to the role on ${fmt(s.declinedAt)}. No login will be made. The host can ask again from the call record.` }
+  if (!s.needed) return null
+  if (!s.hasParentEmail) return { tone: 'no', text: 'Role approval can\'t be sent: there is no parent email on file.' }
+  if (s.blockers.length) return { tone: 'wait', text: 'Role approval can\'t be sent until Role Settings are finished.' }
+  if (s.state === 'WAITING' && s.sentAt) return { tone: 'wait', text: `Waiting for ${who} to approve the role (link sent ${fmt(s.sentAt)}).` }
+  if (s.state === 'EXPIRED') return { tone: 'wait', text: `${who}'s approval link expired. Send a new one from the call record.` }
+  if (s.state === 'TERMS_CHANGED') return { tone: 'wait', text: `The terms changed since ${who} was asked. Send a new link from the call record.` }
+  return { tone: 'wait', text: `${who} hasn't been asked to approve the role yet. Send the link from the call record.` }
 }
 
 /** "Hi Sam" when we know the parent's first name. */
