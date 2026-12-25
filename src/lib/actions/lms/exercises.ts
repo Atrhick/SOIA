@@ -4,10 +4,11 @@ import { revalidatePath } from 'next/cache'
 import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
-import prisma from '@/lib/prisma'
+import prisma, { withPushTag } from '@/lib/prisma'
+import { commentNotice, isRecentNotice, learnerArea } from '@/lib/lms/comment-notice'
 import { canCommentOnAnswers, canEditAnswers, canReadAnswers, type AnswerViewer } from '@/lib/lms/answer-access'
 import { cleanAnswers, isExerciseComplete, readExerciseContent, MAX_COMMENT_CHARS, type ExerciseAnswers } from '@/lib/lms/exercise'
-import { learnerNames, loadAnswerLearner } from '@/lib/lms/server'
+import { commenterNames, learnerNames, loadAnswerLearner } from '@/lib/lms/server'
 import { progressPercent } from '@/lib/lms/course-rules'
 import { firstTryCorrect, readQuizContent, readQuizState } from '@/lib/lms/lesson-quiz'
 import { updateContentProgress } from './enrollment'
@@ -98,7 +99,11 @@ export async function addExerciseComment(answerId: string, body: string) {
   try {
     const answer = await prisma.lMSExerciseAnswer.findUnique({
       where: { id: parsed.data.answerId },
-      select: { id: true, userId: true, contentBlock: { select: { lesson: { select: { module: { select: { courseId: true } } } } } } },
+      select: {
+        id: true,
+        userId: true,
+        contentBlock: { select: { title: true, lessonId: true, lesson: { select: { module: { select: { courseId: true } } } } } },
+      },
     })
     if (!answer) return { error: 'Answer not found' }
     const learner = await loadAnswerLearner(answer.userId)
@@ -110,12 +115,56 @@ export async function addExerciseComment(answerId: string, body: string) {
       select: { id: true, createdAt: true },
     })
     const courseId = answer.contentBlock.lesson.module.courseId
+    await tellLearnerAboutComment(session, answer.userId, courseId, answer.contentBlock.lessonId, answer.contentBlock.title, answer.id)
     revalidatePath(`/coach/learning/team/${answer.userId}/${courseId}`)
     revalidatePath(`/admin/lms/${courseId}/learners/${answer.userId}`)
     return { success: true, commentId: comment.id, createdAt: comment.createdAt.toISOString() }
   } catch (error) {
     console.error('Error adding exercise comment:', error)
     return { error: 'Could not save the comment' }
+  }
+}
+
+/**
+ * A bell notice to the learner (in-app; also their phone if they turned app notifications on). No answer or
+ * comment text in it, one per answer per few minutes, never for your own work or while viewing as someone.
+ * Never fails the comment.
+ */
+async function tellLearnerAboutComment(
+  session: { user: { id: string; isImpersonating?: boolean } },
+  learnerId: string,
+  courseId: string,
+  lessonId: string,
+  exerciseTitle: string | null,
+  answerId: string
+) {
+  try {
+    if (session.user.isImpersonating || session.user.id === learnerId) return
+    const [learnerUser, names, recent] = await Promise.all([
+      prisma.user.findUnique({ where: { id: learnerId }, select: { role: true, extraRoles: true } }),
+      commenterNames([session.user.id]),
+      prisma.adminNotification.findFirst({
+        where: { userId: learnerId, type: 'LEARNING', entityType: 'LMS_EXERCISE_COMMENT', entityId: answerId },
+        orderBy: { createdAt: 'desc' },
+        select: { isRead: true, createdAt: true },
+      }),
+    ])
+    if (!learnerUser || isRecentNotice(recent, new Date())) return
+    const notice = commentNotice({
+      actorId: session.user.id,
+      actorName: names[session.user.id] || 'Your coach',
+      isImpersonating: !!session.user.isImpersonating,
+      learnerId,
+      learnerArea: learnerArea(learnerUser.role, learnerUser.extraRoles),
+      courseId,
+      lessonId,
+      exerciseTitle,
+      answerId,
+    })
+    if (!notice) return
+    await withPushTag(`lms-comment-${answerId}`, () => prisma.adminNotification.create({ data: { ...notice, type: 'LEARNING' } }))
+  } catch (error) {
+    console.error('Error telling the learner about a comment:', error)
   }
 }
 
@@ -194,7 +243,8 @@ export async function getLearnerCourseWork(courseId: string, learnerUserId: stri
       where: { userId: learnerUserId, contentBlockId: { in: blockIds } },
       include: { comments: { orderBy: { createdAt: 'asc' } } },
     })
-    const names = await learnerNames([learnerUserId, ...answers.flatMap((a) => a.comments.map((c) => c.authorId))])
+    const names = await learnerNames([learnerUserId])
+    const authors = await commenterNames(answers.flatMap((a) => a.comments.map((c) => c.authorId)))
     const byBlock = new Map(answers.map((a) => [a.contentBlockId, a]))
     const progress = new Map(enrollment?.lessonProgress.map((p) => [p.lessonId, p]) ?? [])
     const totalLessons = course.modules.reduce((a, m) => a + m.lessons.length, 0)
@@ -258,7 +308,7 @@ export async function getLearnerCourseWork(courseId: string, learnerUserId: stri
                       comments: a.comments.map((c) => ({
                         id: c.id,
                         authorId: c.authorId,
-                        authorName: names[c.authorId] || 'Team',
+                        authorName: authors[c.authorId] || 'Team',
                         body: c.body,
                         createdAt: c.createdAt.toISOString(),
                       })),

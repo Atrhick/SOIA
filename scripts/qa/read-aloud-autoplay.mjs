@@ -103,7 +103,8 @@ if (!withPlayer) failures.push('No lesson showed the read-aloud player, so nothi
 // 2. A lesson with a saved place: tap play, move on, pause, leave, come back.
 const first = lessons[0]
 await page.goto(`${BASE}${first}`, { waitUntil: 'networkidle' })
-const play = page.getByRole('region', { name: 'Listen to this lesson' }).locator('button.h-14')
+// The visible play button: on phones, the compact row's (h-12) until it's tapped, then the full card's (h-14).
+const play = page.getByRole('region', { name: 'Listen to this lesson' }).locator('button.h-14:visible, button.h-12:visible').first()
 let ready = false
 for (let i = 0; i < 20 && !ready; i++) {
   await page.waitForTimeout(500)

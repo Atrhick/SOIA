@@ -1,5 +1,6 @@
 'use server'
 
+import { commenterNames } from '@/lib/lms/server'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { isPromptAnswered, readExerciseContent, type ExerciseAnswers } from '@/lib/lms/exercise'
@@ -14,6 +15,8 @@ export interface ProofEntry {
   lessonTitle: string
   answers: { label: string; answer: string }[]
   updatedAt: string | null
+  /** Comments from their coach or the team (named, never an email). */
+  comments: { id: string; authorName: string; body: string; createdAt: string }[]
 }
 
 /**
@@ -55,10 +58,11 @@ export async function getMyProof(courseId: string) {
     const rows = blocks.length
       ? await prisma.lMSExerciseAnswer.findMany({
           where: { userId: session.user.id, contentBlockId: { in: blocks.map((x) => x.b.id) } },
-          select: { contentBlockId: true, answers: true, updatedAt: true },
+          select: { contentBlockId: true, answers: true, updatedAt: true, comments: { orderBy: { createdAt: 'asc' }, select: { id: true, authorId: true, body: true, createdAt: true } } },
         })
       : []
     const byBlock = new Map(rows.map((r) => [r.contentBlockId, r]))
+    const authors = await commenterNames(rows.flatMap((r) => r.comments.map((c) => c.authorId)))
     const done: ProofEntry[] = []
     const todo: ProofEntry[] = []
     for (const { b, m, l } of blocks) {
@@ -80,6 +84,7 @@ export async function getMyProof(courseId: string) {
         lessonTitle: l.title,
         answers: filled,
         updatedAt: row?.updatedAt.toISOString() ?? null,
+        comments: (row?.comments ?? []).map((c) => ({ id: c.id, authorName: authors[c.authorId] || 'Your coach', body: c.body, createdAt: c.createdAt.toISOString() })),
       }
       if (filled.length) done.push(entry)
       else todo.push(entry)

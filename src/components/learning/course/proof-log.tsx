@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft, Award, PenLine } from 'lucide-react'
+import { ArrowLeft, Award, MessageSquare, PenLine } from 'lucide-react'
 import type { ProofEntry } from '@/lib/actions/lms/proof'
 import { DimensionTag } from './dimension-tag'
 
@@ -45,6 +45,19 @@ export function ProofLog({ course, done, todo, basePath }: { course: { id: strin
                   </div>
                 ))}
               </dl>
+              {e.comments.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  {e.comments.map((c) => (
+                    <div key={c.id} className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+                      <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-gray-900">
+                        <MessageSquare className="h-4 w-4" aria-hidden="true" /> {c.authorName}
+                        <span className="font-normal text-gray-600">{longDate(c.createdAt)}</span>
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap text-gray-800">{c.body}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
               <Link href={`${basePath}/${course.id}/${e.lessonId}`} className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-blue-800 underline">
                 <PenLine className="h-4 w-4" aria-hidden="true" /> Open the lesson to add to it
               </Link>

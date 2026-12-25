@@ -149,6 +149,8 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], sa
   const [note, setNote] = useState<string | null>(null)
   const [showSections, setShowSections] = useState(false)
   const [showVoices, setShowVoices] = useState(false)
+  /** Phones: the full card stays folded into one row until Play or Options is tapped. */
+  const [opened, setOpened] = useState(false)
   const [following, setFollowing] = useState(true)
   const [cardVisible, setCardVisible] = useState(true)
   const [miniClosed, setMiniClosed] = useState(false)
@@ -384,6 +386,7 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], sa
     (from?: { unit: number; sentence: number }) => {
       if (noVoices) return
       if (needsChoice) {
+        setOpened(true)
         setShowVoices(true)
         setNote('Pick a voice first. The voices on this device need the internet.')
         return
@@ -414,6 +417,7 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], sa
       followingRef.current = true
       setFollowing(true)
       setMiniClosed(false)
+      setOpened(true)
       setStatusBoth('playing')
       speakAt(p)
     },
@@ -638,9 +642,51 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], sa
   const playLabel = status === 'playing' ? 'Pause' : status === 'waiting' ? 'Continue' : started || pos.unit > 0 ? 'Resume' : 'Play'
   const speakerName = current?.speaker && prefs.multi ? current.speaker : null
 
+  // Phones (below 640 px), before the first tap: one compact row; the full card opens on Play or Options.
+  // Desktop and tablet always show the full card. A voice that must be chosen first shows the full card at once.
+  const compact = !opened && !started && !needsChoice && !error
+  const carryOn = pos.unit > 0
+  const openOptions = () => {
+    setOpened(true)
+    requestAnimationFrame(() => document.getElementById(`${uid}-voices-btn`)?.focus())
+  }
+
   return (
     <>
-      <div ref={cardRef} className="mb-6 rounded-lg border bg-white p-3 sm:p-4" role="region" aria-label="Listen to this lesson">
+      {compact && (
+        <div className="mb-6 flex min-h-[72px] items-center gap-3 rounded-lg border bg-white p-3 sm:hidden" role="region" aria-label="Listen to this lesson">
+          <button
+            type="button"
+            onClick={() => play()}
+            disabled={!device.ready}
+            aria-label={device.ready ? (carryOn ? `Carry on listening from paragraph ${pos.unit + 1}` : 'Play: listen to this lesson') : 'Loading the voices on this device'}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-700 text-white shadow hover:bg-primary-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:opacity-60"
+          >
+            <Play className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <div className="min-w-0 flex-1" aria-hidden="true">
+            <p className="text-sm font-medium leading-tight text-gray-900">{carryOn ? 'Carry on listening' : 'Listen to this lesson'}</p>
+            <p className="mt-0.5 text-xs leading-tight text-gray-600">{carryOn ? `${aboutMinutes(remainingSec)} left` : aboutMinutes(total / (prefs.speed || 1))}</p>
+          </div>
+          <button
+            type="button"
+            onClick={openOptions}
+            aria-expanded={false}
+            aria-controls={`${uid}-card`}
+            aria-label="Listening options: speed, voices and sections"
+            className="flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          >
+            <Settings2 className="h-5 w-5" aria-hidden="true" /> <span className="max-[359px]:hidden">Options</span>
+          </button>
+        </div>
+      )}
+      <div
+        ref={cardRef}
+        id={`${uid}-card`}
+        className={`mb-6 rounded-lg border bg-white p-3 sm:p-4 ${compact ? 'hidden sm:block' : ''}`}
+        role="region"
+        aria-label="Listen to this lesson"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-gray-900">
             <Headphones className="h-4 w-4 shrink-0 text-primary-700" aria-hidden="true" />
@@ -666,6 +712,7 @@ export function DeviceVoicePlayer({ lessonId, lessonTitle, blocks, cast = [], sa
             </label>
             <button
               type="button"
+              id={`${uid}-voices-btn`}
               onClick={() => setShowVoices((v) => !v)}
               aria-expanded={showVoices}
               aria-controls={`${uid}-voices`}

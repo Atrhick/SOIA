@@ -7,7 +7,6 @@ import { ArrowLeft, CheckCircle, ChevronRight, Circle, Loader2, MessageSquare, P
 import { addExerciseComment, deleteExerciseComment, type getLearnerCourseWork } from '@/lib/actions/lms/exercises'
 import { isPromptAnswered, MAX_COMMENT_CHARS } from '@/lib/lms/exercise'
 import { InlineText } from './lesson-markdown'
-import { stripInlineMarkdown } from '@/lib/lessons/lesson-paragraphs'
 import { isProofTitle } from '@/lib/lms/proof'
 import {
   currentGroupIndex,
@@ -171,20 +170,29 @@ export function LearnerWorkView({ work, backHref, backLabel }: { work: LearnerWo
                         <span className="min-w-0">{l.title}</span>
                       </h3>
                       {l.quizzes.filter((q) => q.started).map((q) => (
-                        <p key={q.id} className="mt-2 flex items-start gap-2 text-sm text-gray-700 sm:ml-7">
+                        <div key={q.id}>
+                          <p className="mt-2 flex items-start gap-2 text-sm text-gray-700 sm:ml-7">
                           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
                           <span className="min-w-0">
                             <span className="font-medium text-gray-900">Quiz</span>{' '}
                             {q.finishedAt
                               ? `finished · ${q.firstTryCorrect} of ${q.questionCount} right first time${q.rounds > 1 ? ` · ${q.rounds} goes` : ''}`
                               : 'started, not finished'}
-                            {q.missed.length > 0 && (
-                              <>
-                                {' · '}Not right first time: {q.missed.map(stripInlineMarkdown).join('; ')}
-                              </>
-                            )}
                           </span>
-                        </p>
+                          </p>
+                          {q.missed.length > 0 && (
+                            <div className="mt-1 text-sm text-gray-700 sm:ml-7">
+                              <p className="ml-6">Not right first time:</p>
+                              <ul className="ml-6 mt-0.5 list-disc space-y-0.5 pl-5">
+                                {q.missed.map((t, i) => (
+                                  <li key={i}>
+                                    <InlineText text={t} />
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
                       ))}
                       {l.exercises.some(hasAnswer) && (
                         <div className="mt-3 space-y-3 sm:pl-7">
@@ -262,7 +270,7 @@ function ExerciseItem(props: { exercise: Exercise; work: LearnerWork; onError: (
       <div className="rounded-lg border bg-white p-3 text-sm">
         {props.context && <p className="text-xs text-gray-600">{props.context}</p>}
         <p className="text-gray-700">
-          <span className="font-medium text-gray-900">{x.title ? `${x.title}: ` : ''}</span>
+          <span className="font-medium text-gray-900">{x.title ? (/[?!.:]$/.test(x.title.trim()) ? `${x.title.trim()} ` : `${x.title.trim()}: `) : ''}</span>
           <InlineText text={p.label} />
         </p>
         <p className="mt-0.5 font-medium text-gray-900">{Array.isArray(v) ? v.join(', ') : v}</p>

@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { isModuleOpen, moduleOpensAt, nextLessonId, progressPercent } from '@/lib/lms/course-rules'
-import { learnerNames, markClassSelectionDone } from '@/lib/lms/server'
+import { learnerNames, markClassSelectionDone, commenterNames } from '@/lib/lms/server'
 import { readExerciseContent, type ExerciseAnswers } from '@/lib/lms/exercise'
 import { readCast } from '@/lib/lessons/device-voices'
 import { readSayAs } from '@/lib/lessons/spoken-text'
@@ -516,7 +516,7 @@ export async function getLessonContent(lessonId: string, opts: { preview?: boole
         where: { userId: session.user.id, contentBlockId: { in: exerciseIds } },
         include: { comments: { orderBy: { createdAt: 'asc' } } },
       })
-      const names = await learnerNames(rows.flatMap((r) => r.comments.map((c) => c.authorId)))
+      const names = await commenterNames(rows.flatMap((r) => r.comments.map((c) => c.authorId)))
       for (const r of rows) {
         exercises[r.contentBlockId] = {
           answers: (r.answers as ExerciseAnswers) || {},

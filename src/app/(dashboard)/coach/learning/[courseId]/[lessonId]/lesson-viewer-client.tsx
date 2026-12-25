@@ -117,6 +117,24 @@ const contentTypeIcons = {
 
 export function LessonViewerClient({ lesson, progress, navigation, basePath = '/coach/learning', listen, listenerId, curriculum, exercises = {}, quizzes = {}, readOnly = false, isPreview = false }: LessonViewerClientProps) {
   const router = useRouter()
+
+  // Opened with "#h-..." (a notice about a comment, a Look back link from another lesson): scroll to that
+  // exercise or heading once it's on the page. Client-side navigation doesn't do this by itself.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1))
+    if (!id) return
+    let tries = 0
+    const t = window.setInterval(() => {
+      const el = document.getElementById(id)
+      if (el) {
+        window.clearInterval(t)
+        el.scrollIntoView({ block: 'start' })
+        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1')
+        el.focus({ preventScroll: true })
+      } else if (++tries > 30) window.clearInterval(t)
+    }, 100)
+    return () => window.clearInterval(t)
+  }, [lesson.id])
   const [error, setError] = useState<string | null>(null)
   const lessonHref = (id: string) => `${basePath}/${lesson.courseId}/${id}`
   // Lessons a quiz "Look back: Week 1, Title" can link to (only open ones).

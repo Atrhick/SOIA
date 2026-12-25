@@ -2245,6 +2245,7 @@ enum NotificationType {
   SUPPORT
   MESSAGE // a direct message (src/lib/messaging/notify-message.ts)
   TASK // a task was assigned, re-assigned or commented on (src/lib/actions/tasks.ts)
+  LEARNING // a coach or admin commented on a learner's exercise answer (src/lib/lms/comment-notice.ts)
 }
 
 model Prospect {

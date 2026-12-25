@@ -18,6 +18,18 @@ export async function loadAnswerLearner(userId: string): Promise<AnswerLearner> 
   return { userId, coachUserId: amb?.coach?.userId ?? null }
 }
 
+/**
+ * How a comment's author is named to anyone: their profile name, or "Admin team" / "Team member" when the
+ * login has none. Never an email (learners include under-18s).
+ */
+export async function commenterNames(userIds: string[]): Promise<Record<string, string>> {
+  const { loadPeople, displayName } = await import('@/lib/tasks/server')
+  const people = await loadPeople(userIds)
+  const out: Record<string, string> = {}
+  for (const id of Array.from(new Set(userIds))) out[id] = people.has(id) ? displayName(people.get(id)) : 'Your coach'
+  return out
+}
+
 /** Display names for learners: ambassador or coach profile name, else the email. */
 export async function learnerNames(userIds: string[]): Promise<Record<string, string>> {
   const ids = Array.from(new Set(userIds)).filter(Boolean)
