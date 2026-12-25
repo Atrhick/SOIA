@@ -123,15 +123,35 @@ function Block({ b, audioKey }: { b: MdBlock; audioKey: string }) {
           </table>
         </div>
       )
-    case 'image':
-      // Fixed 3:2 frame so the page doesn't jump while the picture loads. Not read aloud.
+    case 'image': {
+      // Never cropped: each picture keeps its own shape. Photos (1600 x 900) reserve a 16:9 space while
+      // loading; drawings ("w3-l1-a.webp") have their own heights. On phones the picture runs to the
+      // card's edges so a drawing's words stay readable. Alt text and captions are not read aloud.
+      const drawing = /-[a-z]\.(webp|png|jpe?g|svg)$/i.test(b.src)
       return (
-        <figure className="my-5">
+        <figure className="-mx-4 my-5 sm:mx-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={b.src} alt={b.alt} loading="lazy" decoding="async" width={1600} height={900} className="aspect-video w-full rounded-md bg-gray-50 object-contain" />
-          {b.caption && <figcaption className="mt-1.5 text-sm leading-snug text-gray-600">{inline(b.caption)}</figcaption>}
+          <img
+            src={b.src}
+            alt={b.alt}
+            loading="lazy"
+            decoding="async"
+            {...(drawing ? {} : { width: 1600, height: 900 })}
+            className="block h-auto w-full bg-gray-50 sm:rounded-md"
+          />
+          {(b.caption || drawing) && (
+            <figcaption className="mt-1.5 px-4 text-sm leading-snug text-gray-600 sm:px-0">
+              {b.caption && inline(b.caption)}
+              {drawing && (
+                <a href={b.src} target="_blank" rel="noopener noreferrer" className="mt-1 flex min-h-11 items-center font-medium text-primary-800 underline">
+                  Open the drawing full size
+                </a>
+              )}
+            </figcaption>
+          )}
         </figure>
       )
+    }
     case 'hr':
       return <hr className="my-6" />
     case 'code':
