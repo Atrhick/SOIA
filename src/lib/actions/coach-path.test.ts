@@ -21,6 +21,8 @@ const { db, state, session } = vi.hoisted(() => {
         state.coachStatus = a.data.coachStatus
         return { count: 1 }
       }),
+      // NEW_AMBASSADOR_COACH_WHERE: Ready with a CLEAR check (no fee row in these tests).
+      count: vi.fn(async () => (state.row?.readyAt && state.row.bgStatus === 'CLEAR' ? 1 : 0)),
       findUnique: vi.fn(async () => ({ id: 'c1', firstName: 'Casey', lastName: 'Coach', userId: 'u-coach', ambassadors: [{ firstName: 'Robin', lastName: 'Young', dateOfBirth: null, parentEmail: 'p@example.com', parentUserId: null }] })),
     },
     coachPath: {
@@ -30,6 +32,7 @@ const { db, state, session } = vi.hoisted(() => {
       findUnique: vi.fn(async () => state.row),
     },
     discoveryCall: { count: vi.fn(async () => 1) },
+    prospectPayment: { updateMany: vi.fn(async () => ({ count: 0 })) },
     user: { findMany: vi.fn(async () => [{ id: 'admin1' }, { id: 'admin2' }]) },
     adminNotification: { createMany: vi.fn(async (a: { data: Record<string, unknown>[] }) => { state.notices.push(...a.data) }) },
     auditLog: { create: vi.fn(async (a: { data: Record<string, unknown> }) => { state.audits.push(a.data) }) },
@@ -41,7 +44,7 @@ vi.mock('@/lib/auth', () => ({ auth: vi.fn(async () => session.value) }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 import { recordBackgroundCheck, recordCallKept, recordPracticeNight, recordReference, setReadyOverride } from './coach-path'
-import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
+import { coachMayTakeNewAmbassadors } from '@/lib/coach-path/server'
 
 const DATE = '2026-12-20'
 beforeEach(() => {
@@ -70,22 +73,22 @@ describe('who can record', () => {
 
 describe('Ready', () => {
   it('only after every step with a CLEAR check; audit row for each', async () => {
-    expect(await coachMayTakeYoungPeople('c1')).toBe(false)
+    expect(await coachMayTakeNewAmbassadors('c1')).toBe(false)
     const r = await allSteps()
     expect(r).toMatchObject({ ok: true, message: expect.stringMatching(/now Ready/) })
-    expect(await coachMayTakeYoungPeople('c1')).toBe(true)
+    expect(await coachMayTakeNewAmbassadors('c1')).toBe(true)
     expect(state.audits.map((a) => a.action)).toEqual(['COACH_PATH_CALL', 'COACH_PATH_REFERENCE', 'COACH_PATH_REFERENCE', 'COACH_PATH_BACKGROUND', 'COACH_PATH_PRACTICE'])
   })
   it('PENDING blocks Ready', async () => {
     await allSteps()
     await recordBackgroundCheck('c1', { status: 'PENDING', date: null })
-    expect(await coachMayTakeYoungPeople('c1')).toBe(false)
+    expect(await coachMayTakeNewAmbassadors('c1')).toBe(false)
   })
   it('NOT_CLEAR after Ready: Ready goes at once and every admin is told, with the young people listed', async () => {
     await allSteps()
     const r = await recordBackgroundCheck('c1', { status: 'NOT_CLEAR', date: DATE })
     expect(r).toMatchObject({ ok: true, message: expect.stringMatching(/no longer Ready/) })
-    expect(await coachMayTakeYoungPeople('c1')).toBe(false)
+    expect(await coachMayTakeNewAmbassadors('c1')).toBe(false)
     expect(state.notices).toHaveLength(2)
     expect(String(state.notices[0].message)).toMatch(/Robin Young \(under 18\)/)
     expect(String(state.notices[0].message)).toMatch(/1 upcoming call/)
@@ -111,7 +114,7 @@ describe('old coach status (QA B1)', () => {
   it('losing Ready leaves the status alone; the Ready check does the blocking', async () => {
     await allSteps()
     await recordBackgroundCheck('c1', { status: 'NOT_CLEAR', date: DATE })
-    expect(await coachMayTakeYoungPeople('c1')).toBe(false)
+    expect(await coachMayTakeNewAmbassadors('c1')).toBe(false)
     expect(state.coachStatus).toBe('ACTIVE_COACH')
   })
 })
@@ -121,17 +124,17 @@ describe('override', () => {
     expect(await setReadyOverride('c1', { on: true, reason: 'We know them well, long-time volunteer' })).toMatchObject({ ok: false, error: expect.stringMatching(/clear background check/) })
     await recordBackgroundCheck('c1', { status: 'CLEAR', date: DATE })
     expect(await setReadyOverride('c1', { on: true, reason: 'short' })).toMatchObject({ ok: false })
-    expect(await coachMayTakeYoungPeople('c1')).toBe(false)
+    expect(await coachMayTakeNewAmbassadors('c1')).toBe(false)
   })
   it('with CLEAR and a reason: Ready; a later NOT_CLEAR still takes it away', async () => {
     await recordBackgroundCheck('c1', { status: 'CLEAR', date: DATE })
     expect(await setReadyOverride('c1', { on: true, reason: 'Long-time volunteer, checked by Pervis' })).toMatchObject({ ok: true })
-    expect(await coachMayTakeYoungPeople('c1')).toBe(true)
+    expect(await coachMayTakeNewAmbassadors('c1')).toBe(true)
     await recordBackgroundCheck('c1', { status: 'NOT_CLEAR', date: DATE })
-    expect(await coachMayTakeYoungPeople('c1')).toBe(false)
+    expect(await coachMayTakeNewAmbassadors('c1')).toBe(false)
     expect(state.row!.readyOverrideAt).toBeNull()
     // a later CLEAR does not bring the override back
     await recordBackgroundCheck('c1', { status: 'CLEAR', date: DATE })
-    expect(await coachMayTakeYoungPeople('c1')).toBe(false)
+    expect(await coachMayTakeNewAmbassadors('c1')).toBe(false)
   })
 })

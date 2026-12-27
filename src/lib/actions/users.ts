@@ -8,8 +8,7 @@ import { z } from 'zod'
 import bcrypt from 'bcryptjs'
 import { upcomingHostCallsError, upcomingHostedCallsWhere } from '@/lib/prospect-pipeline'
 import { ROLE_VIEW_NAMES, SWITCHABLE_ROLES, rolesOf, splitRoles } from '@/lib/roles'
-import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
-import { COACH_NOT_READY } from '@/lib/coach-path/core'
+import { newAmbassadorRefusal } from '@/lib/coach-path/server'
 
 const createUserSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -497,7 +496,8 @@ export async function setUserRoles(input: z.infer<typeof setRolesSchema>) {
     // Coach path: the coach who leads them must be Ready. 'SELF' = their own coach profile, which must be Ready too
     // (a coach profile made in this same step never is).
     const leadCoachId = ambassadorCoachId === 'SELF' ? user.coachProfile?.id ?? null : ambassadorCoachId
-    if (!(await coachMayTakeYoungPeople(leadCoachId))) return { error: COACH_NOT_READY }
+    const refusal = await newAmbassadorRefusal(leadCoachId, true)
+    if (refusal) return { error: refusal }
   }
 
   try {

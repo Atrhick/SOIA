@@ -18,7 +18,7 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
   const data = await loadCoachPathPage(session.user.id)
   if (!data) redirect('/login')
   const { view, ambassadors, groups, profile, firstName } = data
-  // Coach fee: shown once Meet us is complete (never with a NOT_CLEAR check), under the next step.
+  // Coach fee: shown while the coach is Ready and the fee is open (Pervis 2026-12-27), under the next step.
   const fee = view.next.kind === 'HOLD' ? null : await coachFeeCard(session.user.id, !!session.user.isImpersonating)
   const feeHasButton = !!fee && fee.status === 'DUE' && !fee.readOnly && (fee.dueCents === 0 || fee.online)
   const returned = searchParams?.paid === '1' ? 'paid' as const : searchParams?.cancelled === '1' ? 'cancelled' as const : null

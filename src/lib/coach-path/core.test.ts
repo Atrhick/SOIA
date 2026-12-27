@@ -1,16 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_PATH, coachState, meetUsDone, overrideProblem, readyNow, sortForAdmin, stillToDo, type CoachPathFacts } from './core'
+import { EMPTY_PATH, coachState, meetUsDone, overrideProblem, readyNow, sortForAdmin, stillToDo, threeStepsDone, waitingForFinalCheck, type CoachPathFacts } from './core'
 
 const d = new Date('2026-12-25T12:00:00Z')
 const all: CoachPathFacts = { callKeptAt: d, ref1At: d, ref2At: d, bgStatus: 'CLEAR', coachReadyPassedAt: d, practiceStatus: 'DONE', readyOverrideAt: null }
 
 describe('Meet us', () => {
-  it('needs the call, both references and a CLEAR check', () => {
+  it('needs the call and both references; the background check is no longer part of it (final check)', () => {
     expect(meetUsDone(all)).toBe(true)
     expect(meetUsDone({ ...all, ref2At: null })).toBe(false)
     expect(meetUsDone({ ...all, callKeptAt: null })).toBe(false)
-    expect(meetUsDone({ ...all, bgStatus: 'PENDING' })).toBe(false)
-    expect(meetUsDone({ ...all, bgStatus: 'NOT_RECORDED' })).toBe(false)
+    expect(meetUsDone({ ...all, bgStatus: 'PENDING' })).toBe(true)
+    expect(meetUsDone({ ...all, bgStatus: 'NOT_RECORDED' })).toBe(true)
+  })
+  it('waiting for the final check: three steps done, check not recorded or pending (never NOT_CLEAR)', () => {
+    expect(threeStepsDone({ ...all, bgStatus: 'NOT_RECORDED' })).toBe(true)
+    expect(waitingForFinalCheck({ ...all, bgStatus: 'NOT_RECORDED' })).toBe(true)
+    expect(waitingForFinalCheck({ ...all, bgStatus: 'PENDING' })).toBe(true)
+    expect(waitingForFinalCheck({ ...all, bgStatus: 'NOT_CLEAR' })).toBe(false)
+    expect(waitingForFinalCheck(all)).toBe(false)
+    expect(waitingForFinalCheck({ ...all, bgStatus: 'PENDING', practiceStatus: 'SECOND_TRY' })).toBe(false)
   })
 })
 
@@ -34,7 +42,7 @@ describe('Ready', () => {
   })
   it('nothing recorded = not Ready, with the full list', () => {
     expect(readyNow(EMPTY_PATH)).toBe(false)
-    expect(stillToDo(EMPTY_PATH)).toEqual(['Call kept', 'Two references', 'Background check', 'Coach Ready course', 'Practice night'])
+    expect(stillToDo(EMPTY_PATH)).toEqual(['Call kept', 'Two references', 'Coach Ready course', 'Practice night', 'Final check (background check)'])
     expect(stillToDo(all)).toEqual([])
   })
 })

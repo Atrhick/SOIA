@@ -11,13 +11,13 @@ import prisma from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import type { Session } from 'next-auth'
 import { sendEmail } from '@/lib/email'
-import { AgeRangeValue, CALL_MINUTES, GetInvolvedRoleValue, MAX_NO_SHOWS, coachAnswerErrors, coachQuestionsToAsk, dayKeyIn, generateSlots, isCoachRole, isDayKey, isGetInvolvedRole, pickHost, rolesForAge } from '@/lib/get-involved/core'
+import { AgeRangeValue, CALL_MINUTES, GetInvolvedRoleValue, MAX_NO_SHOWS, coachAnswerErrors, coachQuestionsToAsk, dayKeyIn, generateSlots, isCoachRole, isDayKey, isGetInvolvedRole, pickHost, rolesForAge, AGE_ON_CALL_UNDER_18 } from '@/lib/get-involved/core'
 import { validateCallRecord } from '@/lib/get-involved/call-record'
 import { sendAssessmentInviteAfterCall, sendCoachJoinLinkAfterCall, sendGiveLinkAfterCall, tellInviterRoleChosen } from '@/lib/get-involved/call-outcome'
 import * as mail from '@/lib/get-involved/emails'
 import { afterNotAFitEmails, chooseRole, markNotAFit } from '@/lib/get-involved/journey'
 import { listRoleConfigs } from '@/lib/get-involved/roles'
-import { afterCancelEmails, busyBlocks, eligibleHosts, emailInviter, isStatusConflict, journeyUrl, mustTransition, upcomingCounts } from '@/lib/get-involved/server'
+import { afterCancelEmails, busyBlocks, eligibleHosts, emailInviter, isStatusConflict, journeyUrl, mustTransition, notifyAdmins, upcomingCounts } from '@/lib/get-involved/server'
 import { afterStaffMoveEmails, blockedDaysByUser, bookedCallsOnDays, countWaitingProspects, hostsForSlots, lockBookings, notifyWaitingProspects, openSlotsWithBlocks } from '@/lib/get-involved/discovery-slots'
 
 type Result = { success: true } | { error: string }
@@ -206,6 +206,31 @@ function refreshCall(callId: string, prospectId: string) {
   revalidatePath(`/coach/discovery-calls/${callId}`)
   revalidatePath(`/admin/prospects/${prospectId}`)
   revalidatePath('/admin/prospects')
+}
+
+/**
+ * No age on file (QA 2026-12-27): the host asks on the call and saves it here; the roles then appear. Only
+ * while the prospect has no age (never changes one), only adult ranges. "Under 18" saves nothing: the host is
+ * told a parent must sign them up first, and admins get a notice (first name only).
+ */
+export async function setAgeOnCall(callId: string, ageRange: string): Promise<Result> {
+  const g = await requireStaff()
+  if (!g.session) return { error: g.error }
+  const call = await prisma.discoveryCall.findUnique({ where: { id: String(callId ?? '') }, select: { id: true, hostId: true, prospect: { select: { id: true, firstName: true, ageRange: true } } } })
+  if (!call) return { error: 'Call not found.' }
+  if (!canActOnCall(g, call)) return { error: NOT_YOUR_CALL }
+  const p = AGE.safeParse(ageRange)
+  if (!p.success) return { error: 'Choose their age.' }
+  if (call.prospect.ageRange) return { error: 'Their age is already on file. Please reload.' }
+  if (p.data === 'UNDER_18') {
+    await notifyAdmins('Under 18 on a discovery call', `${call.prospect.firstName} said on their call that they are under 18, but signed up without a parent. Nothing was saved; a parent needs to sign them up.`, call.prospect.id).catch(() => {})
+    return { error: AGE_ON_CALL_UNDER_18 }
+  }
+  const r = await prisma.prospect.updateMany({ where: { id: call.prospect.id, ageRange: null }, data: { ageRange: p.data } })
+  if (!r.count) return { error: 'Their age is already on file. Please reload.' }
+  await prisma.auditLog.create({ data: { userId: g.session.user.id, action: 'PROSPECT_AGE_SET_ON_CALL', entityType: 'Prospect', entityId: call.prospect.id, details: JSON.stringify({ callId: call.id, ageRange: p.data }) } })
+  refreshCall(call.id, call.prospect.id)
+  return { success: true }
 }
 
 async function allowedRolesFor(ageRange: string | null) {

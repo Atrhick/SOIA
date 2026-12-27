@@ -8,7 +8,7 @@ import prisma from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import {
   GetInvolvedRoleValue, JourneyFacts, JourneyStage, RoleConfig, canChooseRole, canMarkNotAFit, coachQuestionsToAsk, canResendLink, isPaidRole, paysAtJoin, journeyPosition,
-  isCoachRole, linkStillValid, roleConfigSnapshot, rolesForAge, stagePath, statusAfterRoleChosen,
+  AGE_FIRST, isCoachRole, linkStillValid, roleConfigSnapshot, rolesForAge, stagePath, statusAfterRoleChosen,
 } from './core'
 import * as mail from './emails'
 import { StatusConflictError, emailInviter, newToken, transitionStatus } from './server'
@@ -176,6 +176,7 @@ export async function chooseRole(tx: Prisma.TransactionClient, prospectId: strin
   const p = await tx.prospect.findUnique({ where: { id: prospectId }, select: { status: true, ageRange: true, roleTermsAcceptedAt: true } })
   if (!p) return { ok: false, error: 'Prospect not found.' }
   if (!canChooseRole(p.status, !!p.roleTermsAcceptedAt)) return { ok: false, error: 'The role can no longer be changed at this step.' }
+  if (!p.ageRange) return { ok: false, error: AGE_FIRST }
   const config = await getRoleConfig(role, tx)
   if (!rolesForAge([config], p.ageRange).length) return { ok: false, error: `${config.label} is not open to this age range.` }
   const status = statusAfterRoleChosen(role)

@@ -7,7 +7,7 @@
  *   When the next step is ours, the coach gets a plain line saying we're on it, never a dead button.
  * - A background check that is not clear shows only neutral words asking them to get in touch.
  */
-import { meetUsDone, readyNow, type CoachPathFacts } from './core'
+import { meetUsDone, readyNow, threeStepsDone, type CoachPathFacts } from './core'
 
 export type BoxState = 'DONE' | 'YOURS' | 'OURS' | 'SOON'
 
@@ -44,6 +44,10 @@ export const COACH_WHO_SEES = 'Only you and the NowTRANSFORMED team can see your
 
 export const HOLD_LINE = 'Please get in touch with the team about your next step.'
 export const OURS_NEXT = "Nothing for you to do right now. We'll contact you about the next step."
+/** All three steps done, final check not recorded yet (staff send the permission form themselves). */
+export const FINAL_CHECK_NEXT = "Nice work, all three done. Last thing: your background check. We'll email you a permission form."
+/** All three steps done, final check PENDING. */
+export const FINAL_CHECK_WAITING = "We're waiting for your background check. Nothing for you to do."
 
 export interface CourseInfo {
   /** The Coach Ready course an admin picked, if it is open to coaches right now (published, for coaches, has quiz questions). */
@@ -104,6 +108,8 @@ export function coachView(p: CoachPathFacts, course: CourseInfo): CoachView {
   if (readyNow(p)) {
     return { boxes, doneCount, next: { kind: 'READY', line: "You're Ready to coach. You can welcome new young people now.", badge: passed, button: courseButton } }
   }
+  // Three steps done (not by override): the final check is the last thing (NOT_CLEAR returned above).
+  if (threeStepsDone(p)) return { boxes, doneCount, next: { kind: 'OURS', line: p.bgStatus === 'PENDING' ? FINAL_CHECK_WAITING : FINAL_CHECK_NEXT } }
   // The coach's own step comes first, so they always have something to do when there is something.
   if (courseButton) return { boxes, doneCount, next: { kind: 'BUTTON', ...courseButton, line: retry ? retryLine : 'Your next step' } }
   if (meetBox.state === 'OURS' || practiceBox.state === 'OURS') return { boxes, doneCount, next: { kind: 'OURS', line: OURS_NEXT } }
@@ -116,7 +122,6 @@ function meetUsLine(p: CoachPathFacts): string {
   const left: string[] = []
   if (!p.callKeptAt) left.push('a short, friendly call')
   if (!p.ref1At || !p.ref2At) left.push(!p.ref1At && !p.ref2At ? 'two references' : 'one more reference')
-  if (p.bgStatus !== 'CLEAR') left.push('a background check')
   const list = joinAnd(left)
   return `${list.charAt(0).toUpperCase()}${list.slice(1)}. We'll contact you to set ${left.length === 1 ? 'this' : 'these'} up.`
 }

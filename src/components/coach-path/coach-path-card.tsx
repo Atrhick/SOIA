@@ -55,7 +55,7 @@ export function CoachPathCard({ d, readOnly }: { d: CoachPathCardData; readOnly:
           <p className="text-sm text-gray-700">
             <strong>{d.stateLabel}</strong>
             {d.ready && d.readyAt ? ` since ${new Date(d.readyAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}.
-            {' '}{d.ready ? `${d.firstName} can take new young people.` : `${d.firstName} can't take new young people or host under-18 calls until Ready.`}
+            {' '}{d.feeDue ? `${d.firstName} can host under-18 calls and be a second adult, but takes no new ambassadors until the coach fee is paid, covered or recorded.` : d.ready ? `${d.firstName} can take new young people.` : `${d.firstName} can't take new young people or host under-18 calls until Ready.`}
           </p>
           {!d.ready && d.stillToDo.length > 0 && <p className="text-sm text-gray-600 mt-1">Still to do: {d.stillToDo.join(' · ')}</p>}
         </div>
@@ -85,20 +85,6 @@ export function CoachPathCard({ d, readOnly }: { d: CoachPathCardData; readOnly:
               <input id={`${id}-call`} type="date" value={callDate} max={today()} onChange={(e) => setCallDate(e.target.value)} className={FIELD} disabled={readOnly} />
               <button type="button" className={PRIMARY} disabled={off || !callDate} onClick={() => run('call', () => recordCallKept(d.coachId, { date: callDate }))}>{spin('call')}Save</button>
               {d.callKeptAt && <button type="button" className={OUTLINE} disabled={off} onClick={() => run('callx', () => recordCallKept(d.coachId, { date: null }))}>Clear</button>}
-            </div>
-          </div>
-          <div className="space-y-1.5 min-w-0">
-            <label htmlFor={`${id}-bg`} className="block text-sm font-medium text-gray-800">Background check (status and date only, never the report)</label>
-            {d.bgStatus !== 'NOT_RECORDED' && <p className={`text-sm ${d.bgStatus === 'CLEAR' ? 'text-green-800' : d.bgStatus === 'NOT_CLEAR' ? 'text-red-700' : 'text-amber-800'}`}>{d.bgLabel}{d.bgDate ? ` · ${fmt(d.bgDate)}` : ''}</p>}
-            <div className="flex flex-wrap gap-2">
-              <select id={`${id}-bg`} value={bg} onChange={(e) => setBg(e.target.value as typeof bg)} className={FIELD} disabled={readOnly}>
-                <option value="NOT_RECORDED">Not recorded</option>
-                <option value="PENDING">Pending</option>
-                <option value="CLEAR">Clear</option>
-                <option value="NOT_CLEAR">Not clear</option>
-              </select>
-              {(bg === 'CLEAR' || bg === 'NOT_CLEAR') && <input aria-label="Date of the result" type="date" value={bgDate} max={today()} onChange={(e) => setBgDate(e.target.value)} className={FIELD} disabled={readOnly} />}
-              <button type="button" className={PRIMARY} disabled={off} onClick={() => run('bg', () => recordBackgroundCheck(d.coachId, { status: bg, date: bg === 'CLEAR' || bg === 'NOT_CLEAR' ? bgDate : null }))}>{spin('bg')}Save</button>
             </div>
           </div>
           {([1, 2] as const).map((slot) => {
@@ -136,6 +122,24 @@ export function CoachPathCard({ d, readOnly }: { d: CoachPathCardData; readOnly:
           {d.practiceStatus !== 'NOT_YET' && <button type="button" className={OUTLINE} disabled={off} onClick={() => run('pn', () => recordPracticeNight(d.coachId, { status: 'NOT_YET' }))}>{spin('pn')}Back to not yet</button>}
         </div>
       </div>
+
+      {/* Final check: the background check comes last (Pervis 2026-12-27). Staff can still record it at any time. */}
+      <div className="space-y-1.5 min-w-0">
+        <h3 className="font-semibold text-gray-900">Final check</h3>
+        <p className="text-sm text-gray-600">After the three steps: send them the background check permission form, then record the result here. Status and date only, never the report. A not-clear result recorded at any time stops everything.</p>
+            <label htmlFor={`${id}-bg`} className="block text-sm font-medium text-gray-800">Background check</label>
+            {d.bgStatus !== 'NOT_RECORDED' && <p className={`text-sm ${d.bgStatus === 'CLEAR' ? 'text-green-800' : d.bgStatus === 'NOT_CLEAR' ? 'text-red-700' : 'text-amber-800'}`}>{d.bgLabel}{d.bgDate ? ` · ${fmt(d.bgDate)}` : ''}</p>}
+            <div className="flex flex-wrap gap-2">
+              <select id={`${id}-bg`} value={bg} onChange={(e) => setBg(e.target.value as typeof bg)} className={FIELD} disabled={readOnly}>
+                <option value="NOT_RECORDED">Not recorded</option>
+                <option value="PENDING">Pending</option>
+                <option value="CLEAR">Clear</option>
+                <option value="NOT_CLEAR">Not clear</option>
+              </select>
+              {(bg === 'CLEAR' || bg === 'NOT_CLEAR') && <input aria-label="Date of the result" type="date" value={bgDate} max={today()} onChange={(e) => setBgDate(e.target.value)} className={FIELD} disabled={readOnly} />}
+              <button type="button" className={PRIMARY} disabled={off} onClick={() => run('bg', () => recordBackgroundCheck(d.coachId, { status: bg, date: bg === 'CLEAR' || bg === 'NOT_CLEAR' ? bgDate : null }))}>{spin('bg')}Save</button>
+            </div>
+          </div>
 
       {/* Override: only with a CLEAR check */}
       <details className="rounded-lg border border-gray-200 p-3" open={!!d.override}>

@@ -6,8 +6,7 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
-import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
-import { COACH_NOT_READY, YOU_ARE_NOT_READY } from '@/lib/coach-path/core'
+import { newAmbassadorRefusal } from '@/lib/coach-path/server'
 
 const ambassadorSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -32,7 +31,8 @@ export async function createAmbassador(formData: FormData) {
     return { error: 'Coach profile not found' }
   }
   // Coach path: only a Ready coach takes a new ambassador.
-  if (!(await coachMayTakeYoungPeople(coachProfile.id))) return { error: YOU_ARE_NOT_READY }
+  const refusal = await newAmbassadorRefusal(coachProfile.id, false)
+  if (refusal) return { error: refusal }
 
   const data = {
     firstName: formData.get('firstName') as string,
@@ -322,7 +322,8 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
       return { error: 'Selected coach not found' }
     }
     // Coach path: moving an ambassador to another coach is a new match, so that coach must be Ready.
-    if (!(await coachMayTakeYoungPeople(data.coachId))) return { error: COACH_NOT_READY }
+    const refusal = await newAmbassadorRefusal(data.coachId, true)
+    if (refusal) return { error: refusal }
   }
 
   const loginEmailChanges = !!ambassador.user && email !== ambassador.user.email

@@ -1,10 +1,13 @@
 /**
- * The coach fee (owner 2026-12-27): coach roles with a one-time price get their login at Join and pay once
- * Meet us is complete. Server only, NOT 'use server'.
+ * The coach fee: coach roles with a one-time price get their login at Join and pay once approved (Ready).
+ * Pervis 2026-12-27: the background check moved to the end, "the last point of being turned down before they
+ * pay the fee". Server only, NOT 'use server'.
  *
  * - The fee row is a ProspectPayment with dueAfterJoin = true, opened at Join with the role snapshot's price.
- * - dueAt is set the first time Meet us is complete (call, both references, CLEAR check): syncCoachFeeDue,
- *   run from refreshCoachReady after every step change. The fee never affects Ready.
+ * - dueAt is set while the coach is Ready and cleared again while they are not (only for an open fee):
+ *   syncCoachFeeDue, run from refreshCoachReady after every step change. The fee never affects Ready.
+ * - Until it is settled, a fee-row coach takes no NEW ambassadors (NEW_AMBASSADOR_COACH_WHERE); under-18 calls
+ *   and being a second adult are unaffected.
  * - Settled = COMPLETED: paid (INVO or MANUAL) or covered by a discount (COVERED).
  * - Existing coaches have no such row, so they never see a fee.
  */
@@ -14,9 +17,8 @@ import { sendEmail } from '@/lib/email'
 import { RoleConfig, coachFeeAfterJoinCents } from '@/lib/get-involved/core'
 import { prospectRoleConfig } from '@/lib/get-involved/roles'
 import { notifyAdmins } from '@/lib/get-involved/server'
-import { meetUsDone, type CoachPathFacts } from '@/lib/coach-path/core'
 import { onlinePaymentAvailableFor } from '@/lib/payments'
-import { COACH_FEE_REMINDER_DAYS, coachFeeShowing, coveredRestCents, discountFor, dollars, refundRuleForStaff } from '@/lib/discounts/core'
+import { COACH_FEE_REMINDER_DAYS, STAFF_REFUND_LINE, coachFeeShowing, coveredRestCents, discountFor, dollars } from '@/lib/discounts/core'
 import { listCentsOf, settleDiscount, lockPayment } from '@/lib/discounts/server'
 import { coachFeeReceiptEmail, coachFeeReminderEmail } from './emails'
 
@@ -69,11 +71,21 @@ async function feeRowForUser(userId: string) {
   })
 }
 
-/** Meet us complete for the first time: the fee becomes due. Idempotent; never touches Ready. */
+/** Ready for the fee's purposes: readyAt set and the check still CLEAR (same as READY_COACH_WHERE). */
+const isReady = (p: { readyAt: Date | null; bgStatus: string } | null | undefined) => !!p?.readyAt && p.bgStatus === 'CLEAR'
+
+/**
+ * Ready: an open fee becomes due (dueAt set once). Not Ready: an open fee is hidden again (dueAt cleared), which
+ * also hides any fee made due under the old Meet us rule until the coach is Ready. Paid, covered or refunded
+ * rows are never touched. Idempotent; never touches Ready.
+ */
 export async function syncCoachFeeDue(coachProfileId: string): Promise<boolean> {
-  const coach = await prisma.coachProfile.findUnique({ where: { id: coachProfileId }, select: { userId: true, coachPath: true } })
-  if (!coach?.coachPath || !meetUsDone(coach.coachPath as unknown as CoachPathFacts)) return false
-  const r = await prisma.prospectPayment.updateMany({ where: { dueAfterJoin: true, status: 'PENDING', dueAt: null, prospect: { userId: coach.userId } }, data: { dueAt: new Date() } })
+  const coach = await prisma.coachProfile.findUnique({ where: { id: coachProfileId }, select: { userId: true, coachPath: { select: { readyAt: true, bgStatus: true } } } })
+  if (!coach) return false
+  const open = { dueAfterJoin: true, status: 'PENDING' as const, prospect: { userId: coach.userId } }
+  const r = isReady(coach.coachPath)
+    ? await prisma.prospectPayment.updateMany({ where: { ...open, dueAt: null }, data: { dueAt: new Date() } })
+    : await prisma.prospectPayment.updateMany({ where: { ...open, dueAt: { not: null } }, data: { dueAt: null } })
   return r.count > 0
 }
 
@@ -97,9 +109,9 @@ export async function loadCoachFee(userId: string, coachProfileId: string | null
   if (coachProfileId) await syncCoachFeeDue(coachProfileId).catch(() => false)
   const row = await feeRowForUser(userId)
   if (!row) return null
-  const path = coachProfileId ? await prisma.coachPath.findUnique({ where: { coachId: coachProfileId }, select: { bgStatus: true } }) : null
+  const path = coachProfileId ? await prisma.coachPath.findUnique({ where: { coachId: coachProfileId }, select: { readyAt: true, bgStatus: true } }) : null
   const settled = row.status === 'COMPLETED'
-  if (!settled && !coachFeeShowing(row, path?.bgStatus)) return null
+  if (!settled && !coachFeeShowing(row, isReady(path))) return null
   const cfg = await prospectRoleConfig(row.prospect)
   const list = listCentsOf(row)
   const use = row.discountUses[0] ?? null
@@ -173,13 +185,15 @@ export async function staffFeeLine(prospectId: string) {
     include: { prospect: { select: { userId: true } }, discountUses: { where: { status: { in: ['HELD', 'USED'] } }, include: { code: { select: { code: true, kind: true, value: true, reason: true } } }, orderBy: { createdAt: 'desc' }, take: 1 } },
   })
   if (!row) return null
-  const coach = row.prospect.userId ? await prisma.coachProfile.findUnique({ where: { userId: row.prospect.userId }, select: { id: true, coachPath: { select: { practiceStatus: true, practiceAt: true, bgStatus: true } } } }) : null
+  const coach = row.prospect.userId ? await prisma.coachProfile.findUnique({ where: { userId: row.prospect.userId }, select: { id: true, coachPath: { select: { readyAt: true, bgStatus: true } } } }) : null
   const p = coach?.coachPath ?? null
   return {
     paymentId: row.id,
     status: row.status,
     method: row.method,
-    showing: row.status === 'PENDING' && coachFeeShowing(row, p?.bgStatus),
+    showing: row.status === 'PENDING' && coachFeeShowing(row, isReady(p)),
+    /** Ready with the fee still open: no new ambassadors until it is settled. */
+    readyFeeDue: row.status === 'PENDING' && isReady(p),
     dueAt: row.dueAt?.toISOString() ?? null,
     listCents: listCentsOf(row),
     discountCents: row.discountCents ?? 0,
@@ -188,7 +202,7 @@ export async function staffFeeLine(prospectId: string) {
     paidAt: row.paidAt?.toISOString() ?? null,
     refundedAt: row.refundedAt?.toISOString() ?? null,
     refundReason: row.refundReason,
-    refundRule: refundRuleForStaff(p?.practiceStatus, p?.practiceAt, fmtDay),
+    refundRule: STAFF_REFUND_LINE,
   }
 }
 
@@ -205,8 +219,8 @@ export async function coachFeeReminders(now = new Date()): Promise<number> {
     // Only a login that is still ACTIVE (never an INACTIVE or SUSPENDED one).
     const login = await prisma.user.findUnique({ where: { id: r.prospect.userId }, select: { status: true } })
     if (login?.status !== 'ACTIVE') continue
-    const coach = await prisma.coachProfile.findUnique({ where: { userId: r.prospect.userId }, select: { coachPath: { select: { bgStatus: true } } } })
-    if (!coachFeeShowing(r, coach?.coachPath?.bgStatus)) continue
+    const coach = await prisma.coachProfile.findUnique({ where: { userId: r.prospect.userId }, select: { coachPath: { select: { readyAt: true, bgStatus: true } } } })
+    if (!coachFeeShowing(r, isReady(coach?.coachPath))) continue
     const claim = await prisma.prospectPayment.updateMany({ where: { id: r.id, status: 'PENDING', feeReminderSentAt: null }, data: { feeReminderSentAt: now } })
     if (!claim.count) continue
     const cfg = await prospectRoleConfig(r.prospect)
@@ -244,8 +258,8 @@ export async function staffFeePanel(userId: string | null) {
   const split = f.discountCents > 0 ? ` (fee ${dollars(f.listCents)}, discount ${dollars(f.discountCents)})` : ''
   const line = f.status === 'REFUNDED' ? `Refunded${f.refundedAt ? ` on ${fmtDay(new Date(f.refundedAt))}` : ''}: ${dollars(f.dueCents)}${split}`
     : f.status === 'COMPLETED' ? (f.method === 'COVERED' ? `Covered, nothing to pay${split}` : `Paid ${dollars(f.dueCents)}${f.paidAt ? ` on ${fmtDay(new Date(f.paidAt))}` : ''}${split}`)
-    : f.dueAt ? `Coach fee: ${dollars(f.dueCents)}${split}, due since ${fmtDay(new Date(f.dueAt))}${f.showing ? '' : ' (not shown to them while the check is not clear)'}`
-    : `Coach fee: ${dollars(f.dueCents)}${split}. Due once Meet us is complete.`
+    : f.readyFeeDue ? `Ready, fee due: ${dollars(f.dueCents)}${split}${f.dueAt ? ` since ${fmtDay(new Date(f.dueAt))}` : ''}. No new ambassadors until it's paid, covered or recorded.`
+    : `Coach fee: ${dollars(f.dueCents)}${split}. Due once they're approved (Ready).`
   return {
     prospectId: prospect.id, paymentId: f.paymentId, firstName: prospect.firstName, line,
     refundRule: f.status === 'PENDING' || (f.status === 'COMPLETED' && f.method !== 'COVERED') ? f.refundRule : null,

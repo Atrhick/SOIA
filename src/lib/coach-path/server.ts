@@ -1,11 +1,15 @@
 /**
  * Coach path, server side (not 'use server': nothing here is a public endpoint).
- * coachMayTakeYoungPeople is the ONE check every path that gives a coach a young person goes through
+ * coachMayTakeNewAmbassadors is the ONE check every path that gives a coach a young person goes through
  * (guarded by coach-path-gate.test.ts, which fails if a new ambassador.create / coachId change skips it).
  */
 import type { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
-import { readyNow, type CoachPathFacts } from './core'
+import { COACH_NOT_READY, YOU_ARE_NOT_READY, readyNow, type CoachPathFacts } from './core'
+
+/** Ready, but the coach fee is still open: no new ambassadors yet (Pervis 2026-12-27). Groups, calls and second adult unaffected. */
+export const COACH_FEE_DUE = "This coach is Ready but their coach fee isn't settled yet, so they can't take new ambassadors. Record the payment or give a discount on their coach record."
+export const YOUR_FEE_DUE = "You can welcome new ambassadors once your coach fee is settled. You keep everyone you already have."
 
 type Db = Prisma.TransactionClient | typeof prisma
 
@@ -32,11 +36,29 @@ export async function coachMayRunGroups(coachId: string | null | undefined, db: 
   return !!c && c.coachPath?.bgStatus !== 'NOT_CLEAR'
 }
 
-/** True only for a Ready coach. Every new ambassador, coach change and new group member goes through this. */
-export async function coachMayTakeYoungPeople(coachId: string | null | undefined, db: Db = prisma): Promise<boolean> {
+/** A coach fee still open: not paid, not covered by a discount, not recorded by staff. */
+export const OPEN_COACH_FEE_WHERE: Prisma.ProspectPaymentWhereInput = { dueAfterJoin: true, status: { in: ['PENDING', 'FAILED'] } }
+
+/**
+ * Coaches who may take NEW ambassadors (Pervis 2026-12-27): Ready, and no coach fee still open. Coaches with
+ * no fee row (everyone from before) are only held to Ready. Under-18 calls and being a second adult use
+ * READY_COACH_WHERE alone: the fee is never about safety.
+ */
+export const NEW_AMBASSADOR_COACH_WHERE: Prisma.CoachProfileWhereInput = {
+  AND: [READY_COACH_WHERE, { NOT: { user: { journeyProspect: { is: { payment: { is: OPEN_COACH_FEE_WHERE } } } } } }],
+}
+
+/** The ONE check for every new ambassador and coach change (and the "place with a coach" list uses its WHERE). */
+export async function coachMayTakeNewAmbassadors(coachId: string | null | undefined, db: Db = prisma): Promise<boolean> {
   if (!coachId) return false
-  const row = await db.coachPath.findUnique({ where: { coachId }, select: { readyAt: true, bgStatus: true } })
-  return !!row?.readyAt && row.bgStatus === 'CLEAR'
+  return (await db.coachProfile.count({ where: { id: coachId, ...NEW_AMBASSADOR_COACH_WHERE } })) > 0
+}
+
+/** Why a coach can't take a new ambassador right now, in words for the person asking; null = they can. */
+export async function newAmbassadorRefusal(coachId: string | null | undefined, forStaff: boolean, db: Db = prisma): Promise<string | null> {
+  if (await coachMayTakeNewAmbassadors(coachId, db)) return null
+  if (coachId && (await db.coachProfile.count({ where: { id: coachId, ...READY_COACH_WHERE } })) > 0) return forStaff ? COACH_FEE_DUE : YOUR_FEE_DUE
+  return forStaff ? COACH_NOT_READY : YOU_ARE_NOT_READY
 }
 
 const factsSelect = {
@@ -50,21 +72,21 @@ const factsSelect = {
 export async function refreshCoachReady(coachId: string): Promise<'GAINED' | 'LOST' | 'SAME'> {
   const row = await prisma.coachPath.findUnique({ where: { coachId }, select: factsSelect })
   if (!row) return 'SAME'
-  // Coach fee: due once Meet us is complete. Separate from Ready on purpose (the fee never changes Ready).
-  await import('@/lib/coach-fee/server').then((m) => m.syncCoachFeeDue(coachId)).catch((e) => console.error('[COACH-FEE] due check failed', e))
   const ready = readyNow(row as CoachPathFacts)
   // A Ready coach is an active coach: lift the old onboarding status so /coach stops sending them to
   // the checklist and events open to them. Losing Ready leaves this status alone (the Ready check blocks).
   if (ready) await prisma.coachProfile.updateMany({ where: { id: coachId, coachStatus: 'ONBOARDING_INCOMPLETE' }, data: { coachStatus: 'ACTIVE_COACH' } })
+  let out: 'GAINED' | 'LOST' | 'SAME' = 'SAME'
   if (ready && !row.readyAt) {
     const r = await prisma.coachPath.updateMany({ where: { coachId, readyAt: null }, data: { readyAt: new Date() } })
-    return r.count ? 'GAINED' : 'SAME'
-  }
-  if (!ready && row.readyAt) {
+    out = r.count ? 'GAINED' : 'SAME'
+  } else if (!ready && row.readyAt) {
     const r = await prisma.coachPath.updateMany({ where: { coachId, readyAt: { not: null } }, data: { readyAt: null } })
-    return r.count ? 'LOST' : 'SAME'
+    out = r.count ? 'LOST' : 'SAME'
   }
-  return 'SAME'
+  // Coach fee: due while Ready (Pervis 2026-12-27). Runs after readyAt is written; it never changes Ready.
+  await import('@/lib/coach-fee/server').then((m) => m.syncCoachFeeDue(coachId)).catch((e) => console.error('[COACH-FEE] due check failed', e))
+  return out
 }
 
 /**

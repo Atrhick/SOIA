@@ -17,9 +17,10 @@ describe('coach view: three boxes and one next step', () => {
     expect(coachView(f(), { openCourseId: 'c1', started: true }).next).toMatchObject({ label: 'Carry on with Coach Ready' })
   })
   it('Meet us lists only what is left and claims nothing has started', () => {
-    expect(coachView(f(), soon).boxes[0].line).toBe("A short, friendly call, two references and a background check. We'll contact you to set these up.")
-    expect(coachView(f({ callKeptAt: d, ref1At: d }), soon).boxes[0].line).toBe("One more reference and a background check. We'll contact you to set these up.")
-    expect(coachView(f({ callKeptAt: d, ref1At: d, ref2At: d, bgStatus: 'PENDING' }), soon).boxes[0].line).toBe("A background check. We'll contact you to set this up.")
+    expect(coachView(f(), soon).boxes[0].line).toBe("A short, friendly call and two references. We'll contact you to set these up.")
+    expect(coachView(f({ callKeptAt: d, ref1At: d }), soon).boxes[0].line).toBe("One more reference. We'll contact you to set this up.")
+    // The background check is no longer in Meet us: it comes last.
+    expect(coachView(f({ callKeptAt: d, ref1At: d, ref2At: d }), soon).boxes[0].state).toBe('DONE')
     for (const x of [f(), f({ callKeptAt: d })]) expect(coachView(x, soon).boxes[0].line).not.toMatch(/arranging|speaking|finishing|on it/i)
   })
   it('course not open: "Coming soon", never a dead button; our step is a plain line', () => {
@@ -57,6 +58,13 @@ describe('coach view: three boxes and one next step', () => {
     expect(v.next).toMatchObject({ kind: 'READY', badge: false, button: { label: 'Start Coach Ready', href: '/coach/learning/c1' } })
     expect(coachView(f({ bgStatus: 'CLEAR', readyOverrideAt: d }), soon).next).toMatchObject({ kind: 'READY', badge: false, button: null })
     expect(coachView(f({ bgStatus: 'CLEAR', readyOverrideAt: d, coachReadyPassedAt: d }), open).next).toMatchObject({ kind: 'READY', badge: true, button: null })
+  })
+  it('three done, check not back: the final check is the last thing (no form built; staff send it)', () => {
+    const v = coachView(f({ callKeptAt: d, ref1At: d, ref2At: d, coachReadyPassedAt: d, practiceStatus: 'DONE' }), open)
+    expect(v.doneCount).toBe(3)
+    expect(v.next).toEqual({ kind: 'OURS', line: "Nice work, all three done. Last thing: your background check. We'll email you a permission form." })
+    const w = coachView(f({ callKeptAt: d, ref1At: d, ref2At: d, coachReadyPassedAt: d, practiceStatus: 'DONE', bgStatus: 'PENDING' }), open)
+    expect(w.next).toEqual({ kind: 'OURS', line: "We're waiting for your background check. Nothing for you to do." })
   })
   it('background check pending: friendly words only', () => {
     const v = coachView(f({ callKeptAt: d, ref1At: d, ref2At: d, bgStatus: 'PENDING' }), soon)

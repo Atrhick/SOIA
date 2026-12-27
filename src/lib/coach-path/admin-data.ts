@@ -4,8 +4,16 @@
  */
 import prisma from '@/lib/prisma'
 import { isMinor } from '@/lib/messaging/guardians'
-import { BG_LABEL, EMPTY_PATH, PRACTICE_LABEL, STATE_LABEL, coachState, readyNow, sortForAdmin, stillToDo, type BgStatus, type CoachPathFacts, type CoachState, type PracticeStatus } from './core'
-import { UNDER18_HOST_USER_WHERE } from './server'
+import { BG_LABEL, EMPTY_PATH, PRACTICE_LABEL, STATE_LABEL, coachState, readyNow, sortForAdmin, stillToDo, waitingForFinalCheck, type BgStatus, type CoachPathFacts, type CoachState, type PracticeStatus } from './core'
+import { OPEN_COACH_FEE_WHERE, UNDER18_HOST_USER_WHERE } from './server'
+
+/** Login ids (of these) whose coach fee is still open. Staff see "Ready, fee due" (no new ambassadors yet). */
+async function openFeeUserIds(userIds: string[]): Promise<Set<string>> {
+  if (!userIds.length) return new Set()
+  const rows = await prisma.prospectPayment.findMany({ where: { ...OPEN_COACH_FEE_WHERE, prospect: { userId: { in: userIds } } }, select: { prospect: { select: { userId: true } } } })
+  return new Set(rows.map((r) => r.prospect.userId!).filter(Boolean))
+}
+const READY_FEE_DUE = 'Ready, fee due'
 
 const AGE = { dateOfBirth: true, parentUserId: true, parentFirstName: true, parentLastName: true, parentEmail: true, parentPhone: true } as const
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null)
@@ -16,6 +24,8 @@ export interface CoachPathCardData {
   state: CoachState
   stateLabel: string
   ready: boolean
+  /** Ready with the coach fee still open: no new ambassadors until it is settled (calls, groups, second adult unaffected). */
+  feeDue: boolean
   readyAt: string | null
   callKeptAt: string | null
   suggestedCallDate: string | null
@@ -56,12 +66,14 @@ export async function loadCoachPathCard(coachId: string, now = new Date()): Prom
   const kept = await prisma.discoveryCall.findFirst({ where: { status: 'KEPT', prospect: { userId: c.userId } }, orderBy: { startsAt: 'desc' }, select: { startsAt: true } })
   const upcomingUnder18Calls = await prisma.discoveryCall.count({ where: { hostId: c.userId, status: 'BOOKED', startsAt: { gte: now }, prospect: { ageRange: 'UNDER_18' } } })
   const state = coachState({ ready, legacyActive: c.coachStatus === 'ACTIVE_COACH', ambassadors: c.ambassadors.length, activeGroups: c._count.ambassadorGroups })
+  const feeDue = ready && (await openFeeUserIds([c.userId])).has(c.userId)
   return {
     coachId: c.id,
     firstName: c.firstName,
     state,
-    stateLabel: STATE_LABEL[state],
+    stateLabel: feeDue ? READY_FEE_DUE : STATE_LABEL[state],
     ready,
+    feeDue,
     readyAt: p?.readyAt?.toISOString() ?? null,
     callKeptAt: day(p?.callKeptAt),
     suggestedCallDate: day(kept?.startsAt),
@@ -94,6 +106,7 @@ export interface CoachPathRow {
   activeGroups: number
   bgLabel: string
   stillToDo: string[]
+  feeDue: boolean
 }
 
 export interface CoachPathOverview {
@@ -110,7 +123,11 @@ export interface CoachPathOverview {
     bgPending: number
     bgNotClear: number
     waitingForCoach: number
+    readyFeeDue: number
+    waitingFinalCheck: number
   }
+  /** All three steps done; only the final check (background check) is missing or pending. */
+  waitingFinalCheck: { coachId: string; name: string; bgLabel: string }[]
   under18HostsBookable: number
   /** New ambassadors who did their part and wait for a Ready coach (nobody is placed automatically). */
   waiting: { id: string; name: string; under18: boolean; role: string; since: string }[]
@@ -129,15 +146,20 @@ export async function loadCoachPathOverview(now = new Date()): Promise<CoachPath
       _count: { select: { ambassadorGroups: { where: { isActive: true } } } },
     },
   })
+  const feeOpen = await openFeeUserIds(coaches.map((c) => c.userId))
+  const finalCheck: CoachPathOverview['waitingFinalCheck'] = []
   const rows: CoachPathRow[] = coaches.map((c) => {
     const facts: CoachPathFacts = c.coachPath ? { ...c.coachPath } : EMPTY_PATH
     const ready = !!c.coachPath?.readyAt && readyNow(facts)
     const state = coachState({ ready, legacyActive: c.coachStatus === 'ACTIVE_COACH', ambassadors: c.ambassadors.length, activeGroups: c._count.ambassadorGroups })
+    const feeDue = ready && feeOpen.has(c.userId)
+    if (waitingForFinalCheck(facts)) finalCheck.push({ coachId: c.id, name: `${c.firstName} ${c.lastName}`.trim(), bgLabel: facts.bgStatus === 'PENDING' ? 'Pending' : 'Not recorded yet' })
     return {
       coachId: c.id,
       name: `${c.firstName} ${c.lastName}`.trim(),
       state,
-      stateLabel: STATE_LABEL[state],
+      stateLabel: feeDue ? READY_FEE_DUE : STATE_LABEL[state],
+      feeDue,
       ambassadors: c.ambassadors.length,
       under18: c.ambassadors.filter((a) => isMinor({ ...a, userId: '' }, now)).length,
       activeGroups: c._count.ambassadorGroups,
@@ -181,7 +203,10 @@ export async function loadCoachPathOverview(now = new Date()): Promise<CoachPath
       bgPending: bg('PENDING'),
       bgNotClear: bg('NOT_CLEAR'),
       waitingForCoach,
+      readyFeeDue: rows.filter((r) => r.feeDue).length,
+      waitingFinalCheck: finalCheck.length,
     },
+    waitingFinalCheck: finalCheck.sort((a, b) => a.name.localeCompare(b.name)),
     under18HostsBookable,
     waiting: waitingRows.map((w) => ({ id: w.id, name: `${w.firstName} ${w.lastName}`.trim(), under18: w.ageRange === 'UNDER_18', role: w.journeyRole === 'YOUTH_AMBASSADOR' ? 'Youth ambassador' : 'Ambassador', since: w.roleTermsAcceptedAt!.toISOString() })),
     callsWithNotReadyHost: calls.map((c) => ({

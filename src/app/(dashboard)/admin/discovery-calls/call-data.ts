@@ -120,6 +120,8 @@ export async function loadCallRecord(callId: string, opts: { tz: string; admin: 
       status: p.status,
       roleLabel: state.config?.label ?? null,
       canChooseRole: !p.journeyRole && p.status === 'DISCOVERY_COMPLETED' && canChooseRole(p.status, !!p.roleTermsAcceptedAt),
+      /** No age on file: the host chooses it on the call before any role (QA 2026-12-27). */
+      ageMissing: !p.ageRange,
     },
     host: host?.full ?? null,
     inviter: inviter?.full ?? null,

@@ -2,7 +2,7 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 import {
   CARD_MIN_CENTS, CODE_ALPHABET, CODE_NOT_WORKING, REFUND_RULE_LINE, codeEditProblem, codeRefusal, coachFeeShowing, countsTowardLimit,
-  chicagoEndOfDay, chicagoYmd, coveredRestCents, discountFor, discountWords, dollars, generateCode, normalizeCode, priceAfter, refundRuleForStaff, staffCodeProblem,
+  chicagoEndOfDay, chicagoYmd, coveredRestCents, discountFor, discountWords, dollars, generateCode, normalizeCode, priceAfter, STAFF_REFUND_LINE, staffCodeProblem,
   type CodeFacts, type UseFacts,
 } from './core'
 import { INVO_CARD_MINIMUM_CENTS } from '@/lib/payments/invo'
@@ -122,30 +122,25 @@ describe('staff editing', () => {
 })
 
 describe('refund rule', () => {
-  const fmt = () => 'Dec 20, 2026'
-  it('full before Practice night, none after', () => {
-    expect(refundRuleForStaff(null, null, fmt)).toBe('Refund: full')
-    expect(refundRuleForStaff('BOOKED', new Date(), fmt)).toBe('Refund: full')
-    expect(refundRuleForStaff('DONE', new Date(), fmt)).toBe('Refund: none (Practice night was on Dec 20, 2026)')
-    expect(refundRuleForStaff('SECOND_TRY', new Date(), fmt)).toBe('Refund: none (Practice night was on Dec 20, 2026)')
-  })
-  it('the line people see', () => {
-    expect(REFUND_RULE_LINE).toBe("Change your mind before your Practice night and you'll get back everything you paid. After that, the fee isn't refunded.")
+  it('the line people see: they pay only once approved, so no refund (no Practice-night rule any more)', () => {
+    expect(REFUND_RULE_LINE).toBe("You only pay once you're approved, so the fee isn't refunded.")
+    expect(STAFF_REFUND_LINE).toContain(REFUND_RULE_LINE)
+    expect(STAFF_REFUND_LINE).toMatch(/mistake or a double payment/)
+    expect(`${REFUND_RULE_LINE} ${STAFF_REFUND_LINE}`).not.toMatch(/Practice night/i)
   })
 })
 
 describe('the coach fee', () => {
   const pay = { dueAfterJoin: true, status: 'PENDING', dueAt: NOW }
-  it('shows only once due, while open, and never with a NOT_CLEAR check', () => {
-    expect(coachFeeShowing(pay, 'CLEAR')).toBe(true)
-    expect(coachFeeShowing(pay, null)).toBe(true)
-    expect(coachFeeShowing({ ...pay, dueAt: null }, 'CLEAR')).toBe(false)
-    expect(coachFeeShowing({ ...pay, status: 'COMPLETED' }, 'CLEAR')).toBe(false)
-    expect(coachFeeShowing(pay, 'NOT_CLEAR')).toBe(false)
+  it('shows only while Ready, once due, while open (stops being Ready before paying: hidden again)', () => {
+    expect(coachFeeShowing(pay, true)).toBe(true)
+    expect(coachFeeShowing(pay, false)).toBe(false)
+    expect(coachFeeShowing({ ...pay, dueAt: null }, true)).toBe(false)
+    expect(coachFeeShowing({ ...pay, status: 'COMPLETED' }, true)).toBe(false)
   })
   it('existing coaches (no fee row, or an old-pipeline row) see no fee', () => {
-    expect(coachFeeShowing(null, 'CLEAR')).toBe(false)
-    expect(coachFeeShowing({ dueAfterJoin: false, status: 'PENDING', dueAt: NOW }, 'CLEAR')).toBe(false)
+    expect(coachFeeShowing(null, true)).toBe(false)
+    expect(coachFeeShowing({ dueAfterJoin: false, status: 'PENDING', dueAt: NOW }, true)).toBe(false)
   })
   it('coach roles with a one-time price pay after acceptance, not at Join; other paid roles still pay at Join', () => {
     const coach = { ...DEFAULT_ROLE_CONFIGS.COACH, billing: 'ONE_TIME' as const, priceCents: 9900 }

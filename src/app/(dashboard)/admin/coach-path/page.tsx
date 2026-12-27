@@ -80,9 +80,11 @@ export default async function CoachPathPage() {
           <Stat label="Active groups led by a coach who isn't Ready" value={c.activeGroupsNotReady} />
           <Stat label="Active groups with an under-18 and no working second adult" value={noSecond.length} warn href="#second-h" />
           <Stat label="New ambassadors waiting for a Ready coach" value={c.waitingForCoach} warn href="#waiting-h" />
-          <Stat label="Background check not recorded" value={c.bgNotRecorded} />
-          <Stat label="Background check pending" value={c.bgPending} />
-          <Stat label="Background check not clear" value={c.bgNotClear} warn />
+          <Stat label="Three steps done, waiting for the final check" value={c.waitingFinalCheck} warn href="#final-h" />
+          <Stat label="Ready, fee due (no new ambassadors yet)" value={c.readyFeeDue} />
+          <Stat label="Final check not recorded" value={c.bgNotRecorded} />
+          <Stat label="Final check pending" value={c.bgPending} />
+          <Stat label="Final check not clear" value={c.bgNotClear} warn />
           <Stat label="Coaches (active logins)" value={c.coaches} />
         </div>
       </section>
@@ -96,6 +98,21 @@ export default async function CoachPathPage() {
               <li key={g.id} className="py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <Link href={`/admin/coaches/${g.coachId}#groups`} className="min-w-0 break-words font-semibold text-primary-700 underline">{g.name}</Link>
                 <span className="text-sm text-gray-700">{g.gap} · Coach: {g.coachName} · {g.members} member{g.members === 1 ? '' : 's'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {o.waitingFinalCheck.length > 0 && (
+        <section aria-labelledby="final-h" className={card}>
+          <h2 id="final-h" className="text-lg font-semibold text-gray-900 scroll-mt-24">Waiting for the final check ({o.waitingFinalCheck.length})</h2>
+          <p className="text-sm text-gray-600">These coaches finished Meet us, Coach Ready and Practice night. Send each one the background check permission form, then record the result on their coach record. Ready comes only with a clear check.</p>
+          <ul className="mt-3 divide-y divide-gray-100">
+            {o.waitingFinalCheck.map((w) => (
+              <li key={w.coachId} className="py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <Link href={`/admin/coaches/${w.coachId}`} className="min-w-0 break-words font-semibold text-primary-700 underline">{w.name}</Link>
+                <span className="text-sm text-gray-700">Final check: {w.bgLabel}</span>
               </li>
             ))}
           </ul>

@@ -23,3 +23,10 @@ describe('ambassador ages (default)', () => {
     expect(saved.ageRanges).toEqual(['AGE_18_24', 'AGE_25_55'])
   })
 })
+
+describe('no age on file (QA 2026-12-27)', () => {
+  it('offers no roles until the host chooses the age (never an assumed 25 to 55)', () => {
+    expect(offered(null)).toEqual([])
+    expect(offered('')).toEqual([])
+  })
+})

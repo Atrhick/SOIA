@@ -210,7 +210,7 @@ function AssignCoach({ r, onDone }: { r: RecordData; onDone: (msg?: string) => v
       <h2 id={`${id}-t`} className={CARD_TITLE}>Needs a coach</h2>
       <p className="text-sm text-gray-800 mt-2">{r.name} accepted the terms, but there is no Ready coach to place them with yet (their inviter has no coach, or that coach hasn&apos;t finished the three coach steps). Pick a Ready coach to create their login.</p>
       {r.coachOptions.length === 0 ? (
-        <p className="text-sm text-gray-700 mt-3">No coach is Ready yet, so nobody can be placed. They wait on &quot;We&apos;re matching you with a coach&quot; until a coach is Ready. <a href="/admin/coach-path" className="font-semibold text-primary-700 underline">See the coach path</a></p>
+        <p className="text-sm text-gray-700 mt-3">{r.coachesFeeDue.length > 0 ? 'No coach can take new ambassadors right now, so nobody can be placed.' : 'No coach is Ready yet, so nobody can be placed.'} They wait on &quot;We&apos;re matching you with a coach&quot; until a coach can take them. <a href="/admin/coach-path" className="font-semibold text-primary-700 underline">See the coach path</a></p>
       ) : (
         <form onSubmit={go} className="mt-3 space-y-2" noValidate>
           <label htmlFor={`${id}-c`} className="block text-sm font-semibold text-gray-800">Coach</label>
@@ -224,6 +224,9 @@ function AssignCoach({ r, onDone }: { r: RecordData; onDone: (msg?: string) => v
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Place with this coach and create login
           </button>
         </form>
+      )}
+      {r.coachesFeeDue.length > 0 && (
+        <p className="text-sm text-gray-700 mt-3">Not in this list: {r.coachesFeeDue.join(', ')}. {r.coachesFeeDue.length === 1 ? 'They are' : 'They are each'} Ready, fee due: new ambassadors wait until the coach fee is paid, covered by a discount or recorded on their coach record.</p>
       )}
     </section>
   )

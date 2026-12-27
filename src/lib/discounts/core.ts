@@ -157,26 +157,26 @@ export function discountWords(kind: DiscountKindValue, value: number): string {
   return `${dollars(value)} off`
 }
 
-// ---------- refund rule (owner 2026-12-27) ----------
+// ---------- refund rule (Pervis 2026-12-27: they pay only once approved) ----------
 
-export const REFUND_RULE_LINE = "Change your mind before your Practice night and you'll get back everything you paid. After that, the fee isn't refunded."
+export const REFUND_RULE_LINE = "You only pay once you're approved, so the fee isn't refunded."
+/** Staff hint: same rule; "Record a refund" stays for mistakes and double payments. */
+export const STAFF_REFUND_LINE = `${REFUND_RULE_LINE} Record a refund only for a mistake or a double payment.`
+/** Join: the price and the order, up front. */
+export const COACH_ORDER_LINE = 'First: meet us (a call and two references), the Coach Ready course and a practice night. Then a background check, last. Once you pass it, you are approved and the fee is due.'
 export const REFUND_RECORD_CONFIRM = 'This only records the refund. Send the money back yourself first.'
 export const REFUND_DEACTIVATE_LINE = "If they're no longer coaching, deactivate their login."
 
-/** What staff see: full refund until Practice night happened (DONE or SECOND_TRY = they attended). Information, not a lock. */
-export function refundRuleForStaff(practiceStatus: string | null | undefined, practiceAt: Date | null | undefined, fmt: (d: Date) => string): string {
-  if (practiceStatus === 'DONE' || practiceStatus === 'SECOND_TRY') return `Refund: none (Practice night was on ${practiceAt ? fmt(practiceAt) : 'a date not recorded'})`
-  return 'Refund: full'
-}
 
 // ---------- coach fee visibility ----------
 
 /**
- * The coach sees the fee card (and staff see "Fee due") only when it is due (dueAt set, i.e. Meet us complete),
- * still open, and the background check isn't NOT_CLEAR.
+ * The coach sees the fee card (and staff see "Fee due") only while the coach is Ready (Pervis 2026-12-27: the fee
+ * is due once approved), the fee is due (dueAt, set when first Ready) and still open. A coach who stops being
+ * Ready before paying loses the card again (a NOT_CLEAR check always takes Ready away).
  */
-export function coachFeeShowing(pay: { dueAfterJoin: boolean; status: string; dueAt: Date | null } | null, bgStatus: string | null | undefined): boolean {
-  return !!pay && pay.dueAfterJoin && pay.status === 'PENDING' && !!pay.dueAt && bgStatus !== 'NOT_CLEAR'
+export function coachFeeShowing(pay: { dueAfterJoin: boolean; status: string; dueAt: Date | null } | null, ready: boolean): boolean {
+  return !!pay && pay.dueAfterJoin && pay.status === 'PENDING' && !!pay.dueAt && ready
 }
 
 /** Coach fee reminder: one, this many days after the fee became due. */

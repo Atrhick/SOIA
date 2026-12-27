@@ -359,7 +359,7 @@ export function isPaidRole(cfg: Pick<RoleConfig, 'billing' | 'priceCents'>): boo
 }
 
 /**
- * Coach roles with a one-time price get their login at Join and pay later, once Meet us is complete
+ * Coach roles with a one-time price get their login at Join and pay later, once approved (Ready)
  * (coach fee, src/lib/coach-fee/server.ts). The fee in cents, 0 = no such fee.
  */
 export function coachFeeAfterJoinCents(cfg: Pick<RoleConfig, 'role' | 'billing' | 'priceCents'>): number {
@@ -394,6 +394,16 @@ export function priceLabel(cfg: Pick<RoleConfig, 'billing' | 'priceCents' | 'pri
   }
 }
 
+/** No age on file: the host asks on the call and saves it here before choosing a role. Adults only from this box. */
+export const AGE_ON_CALL_CHOICES = [
+  { value: 'AGE_18_24', label: '18 to 24' },
+  { value: 'AGE_25_55', label: '25 to 55' },
+  { value: 'AGE_56_PLUS', label: '56 or over' },
+  { value: 'UNDER_18', label: 'Under 18' },
+] as const
+export const AGE_ON_CALL_UNDER_18 = "Someone under 18 needs their parent's okay before anything else. Don't choose a role or save the call. Ask them to have a parent or guardian sign them up from the invite link. We've told the admin team."
+export const AGE_FIRST = "Their age isn't on file. Choose it first, then the roles open to it appear."
+
 /** "one time", "monthly", "yearly", "free", "gift" (as in "Coach fee · one time"). */
 export function billingLabel(b: RoleBillingValue): string {
   return ({ ONE_TIME: 'one time', MONTHLY: 'monthly', YEARLY: 'yearly', FREE: 'free', GIFT: 'gift' } as const)[b]
@@ -402,9 +412,11 @@ export function billingLabel(b: RoleBillingValue): string {
 /**
  * Roles an interviewer may pick for someone in this age range: active, allowed for the range,
  * and for 17 and under only free roles. Keeps the order of GET_INVOLVED_ROLES.
+ * No age on file: none (QA 2026-12-27: the host chooses the age on the call, never an assumed 25-55).
  */
 export function rolesForAge(configs: RoleConfig[], ageRange: string | null | undefined): RoleConfig[] {
-  const range = (ageRange ?? 'AGE_25_55') as AgeRangeValue
+  if (!ageRange) return []
+  const range = ageRange as AgeRangeValue
   return GET_INVOLVED_ROLES
     .map((r) => configs.find((c) => c.role === r))
     .filter((c): c is RoleConfig => !!c && c.active && c.ageRanges.includes(range) && (range !== 'UNDER_18' || !isPaidRole(c)))

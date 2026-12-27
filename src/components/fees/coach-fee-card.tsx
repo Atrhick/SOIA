@@ -26,7 +26,10 @@ export interface CoachFeeCardData {
 const POLL_MS = 4000
 const POLL_MAX = 30
 
-/** The coach fee, due once Meet us is complete. Under the next step on /coach/onboarding, and on the coach home until settled. */
+/** Why the card is here (Pervis 2026-12-27): new ambassadors wait for the fee. */
+export const COACH_FEE_WHY = "You're approved. Once your fee is settled, you can welcome new ambassadors."
+
+/** The coach fee, due once approved (Ready). Under the next step on /coach/onboarding, and on the coach home until settled. */
 export function CoachFeeCard({ fee, returned }: { fee: CoachFeeCardData; returned?: 'paid' | 'cancelled' | null }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -71,6 +74,7 @@ export function CoachFeeCard({ fee, returned }: { fee: CoachFeeCardData; returne
   return (
     <section aria-labelledby="fee-title" className="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
       <h2 id="fee-title" className="font-semibold text-gray-900">Your coach fee</h2>
+      <p className="text-sm text-gray-700">{COACH_FEE_WHY}</p>
       {waiting ? (
         <p role="status" aria-live="polite" className="flex items-start gap-2 rounded-lg bg-green-50 border border-green-200 px-3 py-2 text-sm text-green-800">
           {polls < POLL_MAX ? <Loader2 className="h-4 w-4 mt-0.5 flex-none animate-spin" aria-hidden /> : <Check className="h-4 w-4 mt-0.5 flex-none" aria-hidden />}

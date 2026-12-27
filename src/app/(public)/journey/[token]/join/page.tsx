@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { billingLabel, coachFeeAfterJoinCents, formatDollars, journeyPosition, paysAtJoin, priceLabel, stagePath } from '@/lib/get-involved/core'
 import prisma from '@/lib/prisma'
-import { coveredRestCents, discountFor, REFUND_RULE_LINE } from '@/lib/discounts/core'
+import { COACH_ORDER_LINE, coveredRestCents, discountFor, REFUND_RULE_LINE } from '@/lib/discounts/core'
 import { listCentsOf } from '@/lib/discounts/server'
 import { noteWaitingForTerms, termsNotReady, TERMS_NOT_READY } from '@/lib/get-involved/terms-ready'
 import { journeyFactsFor, journeyLinkUsable, prospectForJourney } from '@/lib/get-involved/journey'
@@ -75,7 +75,7 @@ export default async function JoinPage({ params, searchParams }: { params: { tok
     view = {
       kind: 'terms', ...base, paid,
       // Coach roles: told about the fee before they join (paid after acceptance, not today), with any discount already given.
-      coachFee: feeLater ? { amount: formatDollars(pay?.dueAfterJoin ? dueCents : feeLater), full: pay?.dueAfterJoin && dueCents !== feeLater ? formatDollars(feeLater) : null, refundLine: (pay?.dueAfterJoin ? dueCents : feeLater) > 0 ? REFUND_RULE_LINE : null } : null,
+      coachFee: feeLater ? { amount: formatDollars(pay?.dueAfterJoin ? dueCents : feeLater), full: pay?.dueAfterJoin && dueCents !== feeLater ? formatDollars(feeLater) : null, refundLine: (pay?.dueAfterJoin ? dueCents : feeLater) > 0 ? REFUND_RULE_LINE : null, orderLine: COACH_ORDER_LINE } : null,
       minor: p.ageRange === 'UNDER_18', parentConsent: !!p.parentConsentAt,
       terms: { version: terms.version, body: terms.body, title: paid ? `${cfg.label} agreement` : `${cfg.label} terms` },
       price: paid ? { amount: formatDollars(cfg.priceCents), billing: billingLabel(cfg.billing), label: priceLabel(cfg), online } : null,

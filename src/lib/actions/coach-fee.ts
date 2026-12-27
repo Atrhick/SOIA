@@ -27,8 +27,9 @@ async function myOpenFee() {
     where: { dueAfterJoin: true, prospect: { userId: session.user.id } },
     include: { prospect: { select: { id: true, firstName: true, lastName: true, email: true } } },
   })
-  const coach = await prisma.coachProfile.findUnique({ where: { userId: session.user.id }, select: { coachPath: { select: { bgStatus: true } } } })
-  if (!pay || !coachFeeShowing(pay, coach?.coachPath?.bgStatus)) return { error: NOT_OPEN }
+  const coach = await prisma.coachProfile.findUnique({ where: { userId: session.user.id }, select: { coachPath: { select: { readyAt: true, bgStatus: true } } } })
+  const ready = !!coach?.coachPath?.readyAt && coach.coachPath.bgStatus === 'CLEAR'
+  if (!pay || !coachFeeShowing(pay, ready)) return { error: NOT_OPEN }
   return { session, pay }
 }
 

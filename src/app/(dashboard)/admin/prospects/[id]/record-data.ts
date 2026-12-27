@@ -14,7 +14,7 @@ import { journeyFactsFor, journeyLinkUsable } from '@/lib/get-involved/journey'
 import { listRoleConfigs, prospectRoleConfig } from '@/lib/get-involved/roles'
 import { userDisplayName } from '@/lib/get-involved/server'
 import { approvalSummary } from '@/lib/get-involved/role-approval'
-import { READY_COACH_WHERE } from '@/lib/coach-path/server'
+import { NEW_AMBASSADOR_COACH_WHERE, OPEN_COACH_FEE_WHERE, READY_COACH_WHERE } from '@/lib/coach-path/server'
 import { approvalStatusLine } from '@/lib/get-involved/role-approval-core'
 import { ADMIN_TZ, adminCallWhen, adminClock } from './admin-time'
 import { appUrl } from '@/lib/get-involved/emails'
@@ -63,6 +63,8 @@ export interface RecordData {
   can: { sendBooking: boolean; sendBookingBlocked: string | null; resend: boolean; resendJoin: boolean; changeRole: boolean; changeRoleBlockedReason: string | null; notAFit: boolean; assignCoach: boolean }
   /** Active coaches, only filled when can.assignCoach. */
   coachOptions: { id: string; name: string }[]
+  /** Ready coaches left out of coachOptions because their coach fee isn't settled yet (shown to staff with the reason). */
+  coachesFeeDue: string[]
   roleOptions: { value: string; label: string; price: string }[]
   createdAt: string
 }
@@ -134,9 +136,14 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
   }
   // An ambassador who did their part but has no Ready coach yet (see login.ts; free, or paid and paid).
   const needsCoach = waitingForCoach(facts)
+  // The same rule as coachMayTakeNewAmbassadors (Ready, and no coach fee still open).
   const coachOptions = needsCoach
-    ? (await prisma.coachProfile.findMany({ where: { user: { status: 'ACTIVE' }, ...READY_COACH_WHERE }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } }))
+    ? (await prisma.coachProfile.findMany({ where: { user: { status: 'ACTIVE' }, ...NEW_AMBASSADOR_COACH_WHERE }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } }))
         .map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}`.trim() }))
+    : []
+  const coachesFeeDue = needsCoach
+    ? (await prisma.coachProfile.findMany({ where: { user: { status: 'ACTIVE', journeyProspect: { is: { payment: { is: OPEN_COACH_FEE_WHERE } } } }, ...READY_COACH_WHERE }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { firstName: true, lastName: true } }))
+        .map((c) => `${c.firstName} ${c.lastName}`.trim())
     : []
   const minor = p.ageRange === 'UNDER_18'
   const paid = cfg ? paysAtJoin(cfg) : false
@@ -286,6 +293,7 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
       assignCoach: needsCoach,
     },
     coachOptions,
+    coachesFeeDue,
     roleOptions,
     createdAt: p.createdAt.toISOString(),
   }

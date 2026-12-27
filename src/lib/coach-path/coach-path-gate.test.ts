@@ -4,7 +4,7 @@ import { join, relative } from 'path'
 
 /**
  * Coach path guard (QA): every code path that gives a coach a young person must call
- * coachMayTakeYoungPeople. This scans src/ and fails if a file creates an ambassador, changes an
+ * coachMayTakeNewAmbassadors. This scans src/ and fails if a file creates an ambassador, changes an
  * ambassador's coachId, creates a group or adds a group member without calling it.
  * If you add such a write on purpose (a seed, a test), list it in ALLOWED with the reason.
  */
@@ -47,8 +47,8 @@ describe('every way a coach gets a young person checks Ready', () => {
     if (!creates.length && !coachChanges.length && !groups.length && !members.length) continue
     // Ambassador writes need the Ready check; group writes need at least the groups check
     // (own ambassadors only, refused after NOT_CLEAR).
-    const ambassadorOk = (!creates.length && !coachChanges.length) || src.includes('coachMayTakeYoungPeople(')
-    const groupOk = (!groups.length && !members.length) || src.includes('coachMayTakeYoungPeople(') || src.includes('coachMayRunGroups(')
+    const ambassadorOk = (!creates.length && !coachChanges.length) || (src.includes('coachMayTakeNewAmbassadors(') || src.includes('newAmbassadorRefusal('))
+    const groupOk = (!groups.length && !members.length) || (src.includes('coachMayTakeNewAmbassadors(') || src.includes('newAmbassadorRefusal(')) || src.includes('coachMayRunGroups(')
     if (ambassadorOk && groupOk) covered.push(rel)
     else if (!ALLOWED[rel]) offenders.push(rel)
   }

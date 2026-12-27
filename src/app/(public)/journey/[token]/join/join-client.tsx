@@ -19,7 +19,7 @@ export type JoinView =
       terms: { version: number; body: string; title: string }
       price: { amount: string; billing: string; label: string; online: boolean } | null
       /** Coach roles: the fee is paid after acceptance (coach path), shown here so nobody is surprised. */
-      coachFee: { amount: string; full: string | null; refundLine: string | null } | null
+      coachFee: { amount: string; full: string | null; refundLine: string | null; orderLine: string } | null
     })
   | (Base & {
       kind: 'payment'; amount: string; billing: string; termsVersion: number | null; acceptedAt: string | null; online: boolean; failed: boolean; notice: 'paid' | 'cancelled' | 'covered' | null
@@ -192,8 +192,9 @@ function Terms({ token, v }: { token: string; v: Extract<JoinView, { kind: 'term
         <section aria-labelledby="fee-title" className="rounded-xl border border-gray-200 p-4 space-y-2">
           <h2 id="fee-title" className="font-bold text-gray-900">Coach fee</h2>
           <p className="text-gray-800">
-            Coach fee: {v.coachFee.full && <s className="text-gray-500 mr-1">{v.coachFee.full}</s>}<strong>{v.coachFee.amount}</strong>, once. You pay it after we&apos;ve accepted you, not today.
+            Coach fee: {v.coachFee.full && <s className="text-gray-500 mr-1">{v.coachFee.full}</s>}<strong>{v.coachFee.amount}</strong>, once. You pay it once you&apos;re approved, not today.
           </p>
+          <p className="text-sm text-gray-700">{v.coachFee.orderLine}</p>
           {v.coachFee.refundLine && <p className="text-sm text-gray-600">{v.coachFee.refundLine}</p>}
         </section>
       )}

@@ -17,7 +17,7 @@ import { sendInviterJoined } from './emails/team'
 import { emailEquals, notifyAdmins, transitionStatus } from './server'
 import { prospectRoleConfig } from './roles'
 import { NEEDS_PARENT_ERROR, roleApprovalGate } from './role-approval'
-import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
+import { coachMayTakeNewAmbassadors } from '@/lib/coach-path/server'
 
 /** Where an inviter's My Team page is. */
 export function teamPathFor(role: string): string {
@@ -54,7 +54,7 @@ export async function needsCoachMatch(prospectId: string): Promise<boolean> {
   if (!p || p.userId) return false
   const cfg = await prospectRoleConfig(p)
   if (!cfg || userRoleFor(cfg.role) !== 'AMBASSADOR') return false
-  return !(await coachMayTakeYoungPeople(sponsorCoachId(p.invitedBy)))
+  return !(await coachMayTakeNewAmbassadors(sponsorCoachId(p.invitedBy)))
 }
 
 /**
@@ -88,7 +88,7 @@ export async function createJourneyLogin(prospectId: string, opts: { passwordHas
   // An admin-chosen coach (assignCoachAndCreateLogin) wins; otherwise the inviter's coach.
   const coachId = sponsorCoachId(p.invitedBy, opts.coachProfileId)
   // Coach path: only a Ready coach takes a new ambassador. Otherwise the login waits for an admin to place them.
-  if (userRole === 'AMBASSADOR' && !(await coachMayTakeYoungPeople(coachId))) return { ok: false, error: NEEDS_COACH_ERROR, code: 'NEEDS_COACH' }
+  if (userRole === 'AMBASSADOR' && !(await coachMayTakeNewAmbassadors(coachId))) return { ok: false, error: NEEDS_COACH_ERROR, code: 'NEEDS_COACH' }
 
   // Release B: no login for a 17-and-under until their parent has approved this role and the live terms.
   const gate = await roleApprovalGate(p.id)

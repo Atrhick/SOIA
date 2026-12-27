@@ -116,7 +116,7 @@ export async function acceptTermsAndJoin(token: string, input: unknown): Promise
         data: { roleTermsAcceptedAt: new Date(), acceptedTermsId: terms.id, pendingPasswordHash: passwordHash },
       })
       if (r.count !== 1) return false
-      // Coach roles with a one-time fee: the login comes now, the fee once Meet us is complete.
+      // Coach roles with a one-time fee: the login comes now, the fee once approved (Ready).
       await openCoachFee(tx, p.id, cfg)
       if (paid) {
         await openJourneyPayment(tx, p.id, cfg, online ? 'INVO' : 'MANUAL', null)

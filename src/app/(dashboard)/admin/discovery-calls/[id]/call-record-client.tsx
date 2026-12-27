@@ -1,11 +1,11 @@
 'use client'
 
-import { COACH_QUESTIONS_MISSING } from '@/lib/get-involved/core'
+import { AGE_FIRST, AGE_ON_CALL_CHOICES, COACH_QUESTIONS_MISSING } from '@/lib/get-involved/core'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Check, Loader2, Video } from 'lucide-react'
-import { decideAfterCall, saveCallRecord } from '@/lib/actions/discovery-admin'
+import { decideAfterCall, saveCallRecord, setAgeOnCall } from '@/lib/actions/discovery-admin'
 import { hostRoleApprovalStatus, hostSendRoleApproval } from '@/lib/actions/role-approval'
 import type { ApprovalSummary } from '@/lib/get-involved/role-approval'
 import { CALL_OUTCOMES, CALL_TOPICS, CallOutcome, PARENT_RELATIONSHIPS, callRecordSubmitLabel } from '@/lib/get-involved/call-record'
@@ -18,7 +18,7 @@ export interface CallRecordData {
   }
   prospect: {
     id: string; firstName: string; name: string; age: string; minor: boolean; city: string | null; parentName: string | null; parentFirst: string | null
-    parentRelationship: string | null; parentConsent: string | null; status: string; roleLabel: string | null; canChooseRole: boolean
+    parentRelationship: string | null; parentConsent: string | null; status: string; roleLabel: string | null; canChooseRole: boolean; ageMissing?: boolean
   }
   host: string | null
   inviter: string | null
@@ -283,7 +283,9 @@ function RecordForm({ data, started, onDone }: { data: CallRecordData; started: 
           {effective === 'KEPT' ? (
             <fieldset className="min-w-0" aria-describedby={fe.role ? 'e-role' : 'role-help'}>
               <legend className="font-bold text-gray-900 mb-3">3 · Role they chose</legend>
-              {data.roles.length === 0 ? (
+              {p.ageMissing ? (
+                <AgeOnCall callId={data.call.id} />
+              ) : data.roles.length === 0 ? (
                 <p className="text-sm text-gray-700 rounded-lg bg-gray-50 border border-gray-200 px-3 py-2.5">No active roles are open to this age range. Check Role Settings, or save the call and choose later.</p>
               ) : (
                 <div className="space-y-2">
@@ -411,6 +413,7 @@ function DecideLater({ data, onDone }: { data: CallRecordData; onDone: (m: strin
       <fieldset className="min-w-0" aria-describedby={err ? 'e-decide' : undefined}>
         <legend className="font-bold text-gray-900 mb-1">Choose the role</legend>
         <p className="text-sm text-gray-600 mb-3">The call was kept, but no role was chosen yet.</p>
+        {p.ageMissing && <div className="mb-3"><AgeOnCall callId={data.call.id} /></div>}
         <div className="space-y-2">
           {[...data.roles.map((r) => ({ value: r.role, label: r.label, price: r.price })), { value: 'NOT_A_FIT', label: 'Not a fit', price: '' }].map((r) => (
             <label key={r.value} className={`flex items-center gap-3 min-h-11 px-3 py-2 rounded-lg cursor-pointer focus-within:ring-2 focus-within:ring-primary-500 ${choice === r.value ? (r.value === 'NOT_A_FIT' ? 'border-2 border-red-600 bg-red-50' : 'border-2 border-primary-700 bg-sky-50') : 'border border-gray-200'}`}>
@@ -530,5 +533,43 @@ function RoleApprovalPanel({ callId, initial, tz, admin }: { callId: string; ini
         </div>
       )}
     </section>
+  )
+}
+
+/** No age on file: the host asks and saves it; the page reloads with the roles open to it (QA 2026-12-27). */
+function AgeOnCall({ callId }: { callId: string }) {
+  const router = useRouter()
+  const [age, setAge] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  async function save() {
+    setErr(null)
+    if (!age) { setErr('Choose their age.'); return }
+    setBusy(true)
+    try {
+      const r = await setAgeOnCall(callId, age)
+      if ('error' in r) setErr(r.error); else router.refresh()
+    } catch {
+      setErr('Something went wrong. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 space-y-2">
+      <p className="text-sm text-gray-800">{AGE_FIRST}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="age-on-call" className="text-sm font-semibold text-gray-800">Their age</label>
+        <select id="age-on-call" value={age} onChange={(e) => setAge(e.target.value)} aria-invalid={!!err} aria-describedby={err ? 'age-on-call-e' : undefined}
+          className="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+          <option value="">Choose</option>
+          {AGE_ON_CALL_CHOICES.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+        </select>
+        <button type="button" onClick={save} disabled={busy} className="h-10 px-4 rounded-lg bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-60">
+          {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Save age
+        </button>
+      </div>
+      {err && <p id="age-on-call-e" role="alert" className="text-sm text-red-700">{err}</p>}
+    </div>
   )
 }

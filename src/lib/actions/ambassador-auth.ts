@@ -7,8 +7,7 @@ import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
 import { z } from 'zod'
 import { emailParentLink, openConsentRequest } from '@/lib/ambassador-consent/server'
-import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
-import { COACH_NOT_READY, YOU_ARE_NOT_READY } from '@/lib/coach-path/core'
+import { newAmbassadorRefusal } from '@/lib/coach-path/server'
 
 const createAmbassadorSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -82,7 +81,8 @@ export async function createAmbassadorAccount(formData: FormData) {
     coachId = coachProfile.id
   }
   // Coach path: only a Ready coach takes a new ambassador.
-  if (!(await coachMayTakeYoungPeople(coachId))) return { error: session.user.role === 'ADMIN' ? COACH_NOT_READY : YOU_ARE_NOT_READY }
+  const refusal = await newAmbassadorRefusal(coachId, session.user.role === 'ADMIN')
+  if (refusal) return { error: refusal }
 
   const rawData = {
     firstName: formData.get('firstName') as string,
