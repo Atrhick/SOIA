@@ -1,6 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSession } from 'next-auth/react'
+import { LOGIN_OFF_CODE, LOGIN_OFF_MESSAGE, takeLoginOffNotice } from '@/lib/login-off'
 import Image from 'next/image'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
@@ -16,6 +18,10 @@ export default function AmbassadorLoginPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [focusedField, setFocusedField] = useState<string | null>(null)
+  const { status: sessionStatus } = useSession()
+  useEffect(() => {
+    if (sessionStatus === 'unauthenticated' && takeLoginOffNotice()) setError(LOGIN_OFF_MESSAGE)
+  }, [sessionStatus])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -30,7 +36,7 @@ export default function AmbassadorLoginPage() {
       })
 
       if (result?.error) {
-        setError(result.code === 'parent_consent' ? 'Your parent or guardian needs to confirm by email before you can sign in. Ask them to check their inbox for an email from NowTransformed.' : 'Invalid email or password')
+        setError(result.code === LOGIN_OFF_CODE ? LOGIN_OFF_MESSAGE : result.code === 'parent_consent' ? 'Your parent or guardian needs to confirm by email before you can sign in. Ask them to check their inbox for an email from NowTransformed.' : 'Invalid email or password')
       } else {
         // Back to the link that sent them here (email/push deep links), same-site paths only.
         router.push(callbackFromLocation('/ambassador'))

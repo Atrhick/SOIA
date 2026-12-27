@@ -9,10 +9,36 @@ import type { UserRole } from '@prisma/client'
 import { loadRoleView } from './role-view'
 import { loginLimiter } from './login-rate-limit'
 import { consentBlocksSignIn } from './ambassador-consent/core'
+import { checkLogin, forgetLogin, type LoginFacts } from './login-status'
+import { LOGIN_OFF_CODE, LOGIN_OFF_COOKIE } from './login-off'
 
 /** Sign-in refused because a parent hasn't confirmed yet; the login pages show a plain message for this code. */
 class ParentConsentPending extends CredentialsSignin {
   code = 'parent_consent'
+}
+
+/** Right password, but the login isn't ACTIVE: the login pages say so (QA 2026-12-27). Never told before the password. */
+class LoginSwitchedOff extends CredentialsSignin {
+  code = LOGIN_OFF_CODE
+}
+
+/** What checkLogin needs about a login, read fresh from the database. */
+async function loginFacts(userId: string): Promise<LoginFacts | null> {
+  const u = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { status: true, role: true, extraRoles: true, coachProfile: { select: { id: true } }, ambassadorProfile: { select: { id: true } } },
+  })
+  return u ? { status: u.status, role: u.role, extraRoles: u.extraRoles, coachId: u.coachProfile?.id ?? null, ambassadorId: u.ambassadorProfile?.id ?? null } : null
+}
+
+/** Leave a note for the sign-in page. Works in route handlers and server actions; a page render can't set cookies. */
+async function noteSignedOut(): Promise<void> {
+  try {
+    const { cookies } = await import('next/headers')
+    cookies().set(LOGIN_OFF_COOKIE, '1', { path: '/', maxAge: 600, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
+  } catch {
+    // ignore: the session still ends
+  }
 }
 
 declare module 'next-auth' {
@@ -89,12 +115,22 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           user = matches.length === 1 ? matches[0] : null
         }
 
-        if (!user || user.status !== 'ACTIVE') {
-          // Spend the same time as a real check, so an unknown or inactive email can't be told apart by how
-          // fast the login answers (QA 2026-12-10).
+        if (!user) {
+          // Spend the same time as a real check, so an unknown email can't be told apart by how fast the
+          // login answers (QA 2026-12-10).
           await bcrypt.compare(credentials.password as string, DUMMY_HASH)
           recordFailedAttempt(email)
           return null
+        }
+
+        if (user.status !== 'ACTIVE') {
+          // Same one bcrypt check as any login. Only the right password learns the login is switched off.
+          if (!(await bcrypt.compare(credentials.password as string, user.password))) {
+            recordFailedAttempt(email)
+            return null
+          }
+          clearAttempts(email)
+          throw new LoginSwitchedOff()
         }
 
         const isPasswordValid = await bcrypt.compare(
@@ -116,6 +152,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         // Successful login — clear any previous failed attempts
         clearAttempts(email)
+        // A fresh sign-in was just checked: drop any cached "switched off" answer for this login.
+        forgetLogin(user.id)
 
         // Record the sign-in for the admin person page. Never blocks login. ("View as" doesn't come through here.)
         try {
@@ -170,7 +208,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             : null
           const asked = session.impersonate.role
           const viewRole = asked === 'COACH' || asked === 'AMBASSADOR' ? asked : target?.role
-          const view = target && (viewRole === 'COACH' || viewRole === 'AMBASSADOR') ? await loadRoleView(targetId, viewRole) : null
+          // A switched-off coach or ambassador can still be looked at by an admin (anyStatus).
+          const view = target && (viewRole === 'COACH' || viewRole === 'AMBASSADOR') ? await loadRoleView(targetId, viewRole, { anyStatus: true }) : null
           if (view) {
             token.originalAdminId = token.id
             token.id = view.id
@@ -199,6 +238,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             token.coachId = view.coachId
           }
         }
+      }
+
+      // Switched-off, deleted, or a role taken away: checked on every auth() call (cached 60 s per server).
+      // A fresh sign-in was just checked by authorize.
+      if (!user) {
+        const r = await checkLogin(token, loginFacts)
+        if (r.off) {
+          await noteSignedOut()
+          return null
+        }
+        return r.token
       }
       return token
     },
