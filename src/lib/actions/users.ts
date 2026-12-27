@@ -1,5 +1,6 @@
 'use server'
 
+import { validYmd } from '@/lib/ambassador-age/core'
 import { forgetLogin } from '@/lib/login-status'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -507,7 +508,8 @@ export async function setUserRoles(input: z.infer<typeof setRolesSchema>) {
   // only for someone 18 or over. Without a date of birth isMinor() can't tell, and they'd be treated as an adult.
   let ambassadorDob: Date | null = null
   if (needsAmbassador) {
-    const dob = parsed.data.dateOfBirth ? new Date(`${parsed.data.dateOfBirth}T12:00:00Z`) : null
+    // A real calendar day only: 2001-02-31 is refused, not rolled over to March (QA).
+    const dob = parsed.data.dateOfBirth && validYmd(parsed.data.dateOfBirth) ? new Date(`${parsed.data.dateOfBirth}T12:00:00Z`) : null
     if (!dob || Number.isNaN(dob.getTime()) || dob > new Date()) return { error: 'Add their date of birth first' }
     if (ageOn(dob, new Date()) < 18) return { error: UNDER_18_ROLES_LINE }
     ambassadorDob = dob

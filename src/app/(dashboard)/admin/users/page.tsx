@@ -1,3 +1,4 @@
+import { ageGroupLine } from '@/lib/ambassador-age/core'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { getAllUsers } from '@/lib/actions/users'
@@ -20,7 +21,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: {
     prisma.user.findMany({ where: { lastSeenAt: { not: null } }, select: { id: true, lastSeenAt: true } }),
     // "Not set up": active logins sign-in refuses because no role they hold has its profile (QA 2026-12-27).
     // "No date of birth": ambassador profiles without one (any status), so staff can ask and fill it in.
-    prisma.user.findMany({ select: { id: true, status: true, role: true, extraRoles: true, coachProfile: { select: { id: true } }, ambassadorProfile: { select: { id: true, dateOfBirth: true } } } }),
+    prisma.user.findMany({ select: { id: true, status: true, role: true, extraRoles: true, coachProfile: { select: { id: true } }, ambassadorProfile: { select: { id: true, dateOfBirth: true } }, journeyProspect: { select: { ageRange: true } } } }),
   ])
 
   const seen = new Map(lastSeen.map((u) => [u.id, u.lastSeenAt?.toISOString() ?? null]))
@@ -29,8 +30,11 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: {
       .map((u) => [u.id, notSetUpReason({ status: u.status, role: u.role, extraRoles: u.extraRoles as string[], coachId: u.coachProfile?.id ?? null, ambassadorId: u.ambassadorProfile?.id ?? null })] as const)
       .filter((e): e is readonly [string, string] => !!e[1]),
   )
-  const noDob = new Set(logins.filter((u) => noDateOfBirth({ ambassadorId: u.ambassadorProfile?.id ?? null, dateOfBirth: u.ambassadorProfile?.dateOfBirth ?? null })).map((u) => u.id))
-  const users = (usersResult.users || []).map((u) => ({ ...u, lastSeenAt: seen.get(u.id) ?? null, notSetUp: notSetUp.get(u.id) ?? null, noDob: noDob.has(u.id) }))
+  // A Get Involved age band counts as a known age (QA): those people show "Age group: ..." instead of "No date of birth".
+  const withoutDob = logins.filter((u) => noDateOfBirth({ ambassadorId: u.ambassadorProfile?.id ?? null, dateOfBirth: u.ambassadorProfile?.dateOfBirth ?? null }))
+  const noDob = new Set(withoutDob.filter((u) => !u.journeyProspect?.ageRange).map((u) => u.id))
+  const ageGroup = new Map(withoutDob.filter((u) => u.journeyProspect?.ageRange).map((u) => [u.id, ageGroupLine(u.journeyProspect!.ageRange!)]))
+  const users = (usersResult.users || []).map((u) => ({ ...u, lastSeenAt: seen.get(u.id) ?? null, notSetUp: notSetUp.get(u.id) ?? null, noDob: noDob.has(u.id), ageGroup: ageGroup.get(u.id) ?? null }))
   const features = featuresResult.configs || []
 
   return (

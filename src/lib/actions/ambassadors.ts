@@ -1,5 +1,9 @@
 'use server'
 
+import { forgetLogin } from '@/lib/login-status'
+import { emailParentLink, openConsentRequest } from '@/lib/ambassador-consent/server'
+import { isMinor } from '@/lib/messaging/guardians'
+import { ageCrossing, ageCrossingQuestion, approvalAgeRefusal, validYmd } from '@/lib/ambassador-age/core'
 import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { approvalBlocked } from '@/lib/ambassador-consent/core'
 import { revalidatePath } from 'next/cache'
@@ -209,9 +213,24 @@ export async function updateAmbassadorStatus(
   }
 
   if (status === 'APPROVED') {
-    const a = await prisma.ambassador.findUnique({ where: { id: ambassadorId }, select: { firstName: true, parentConsent: { select: { givenAt: true, declinedAt: true } } } })
-    const blocked = approvalBlocked(a?.parentConsent, a?.firstName || 'This ambassador')
+    const a = await prisma.ambassador.findUnique({
+      where: { id: ambassadorId },
+      select: {
+        firstName: true, dateOfBirth: true, parentalConsentGiven: true,
+        parentConsent: { select: { givenAt: true, declinedAt: true } },
+        user: { select: { journeyProspect: { select: { ageRange: true } } } },
+      },
+    })
+    if (!a) return { error: 'Ambassador not found' }
+    const blocked = approvalBlocked(a.parentConsent, a.firstName || 'This ambassador')
     if (blocked) return { error: blocked }
+    // Age (QA 2026-12-27): nobody is approved without a known age, and an under-18 only once a parent has agreed.
+    // A Get Involved age band counts as a known age (under 18 there means the parent already agreed on the way in).
+    const ageRefusal = approvalAgeRefusal(
+      { dateOfBirth: a.dateOfBirth, ageBand: a.user?.journeyProspect?.ageRange ?? null, parentAgreed: a.parentalConsentGiven || !!a.parentConsent?.givenAt },
+      a.firstName || 'This ambassador',
+    )
+    if (ageRefusal) return { error: ageRefusal }
   }
 
   try {
@@ -264,6 +283,14 @@ const adminAmbassadorSchema = z.object({
   country: z.string().trim().optional(),
   notes: z.string().trim().optional(),
   coachId: z.string().min(1, 'Coach is required'),
+  // Needed only when an edit makes them under 18 and no parent is on file (QA 2026-12-27).
+  parentFirstName: z.string().trim().max(100).optional(),
+  parentLastName: z.string().trim().max(100).optional(),
+  parentEmail: z.string().trim().email("Enter the parent's email").optional().or(z.literal('')),
+  parentPhone: z.string().trim().max(40).optional(),
+  parentRelationship: z.string().trim().max(60).optional(),
+  /** '1' once the admin has confirmed a change across 18. */
+  confirmAgeChange: z.string().optional(),
 })
 
 export async function adminUpdateAmbassador(ambassadorId: string, formData: FormData) {
@@ -292,6 +319,12 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
     country: field('country'),
     notes: field('notes'),
     coachId: field('coachId'),
+    parentFirstName: field('parentFirstName'),
+    parentLastName: field('parentLastName'),
+    parentEmail: field('parentEmail'),
+    parentPhone: field('parentPhone'),
+    parentRelationship: field('parentRelationship'),
+    confirmAgeChange: field('confirmAgeChange'),
   })
   if (!validated.success) {
     return { error: validated.error.issues[0]?.message || 'Validation failed' }
@@ -300,7 +333,7 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
 
   const ambassador = await prisma.ambassador.findUnique({
     where: { id: ambassadorId },
-    include: { user: { select: { id: true, email: true } } },
+    include: { user: { select: { id: true, email: true } }, parentConsent: { select: { givenAt: true } } },
   })
   if (!ambassador) {
     return { error: 'Ambassador not found' }
@@ -312,12 +345,33 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
     return { error: 'This ambassador signs in with their email, so it cannot be blank' }
   }
 
-  let dateOfBirth: Date | null = null
-  if (data.dateOfBirth) {
-    dateOfBirth = new Date(`${data.dateOfBirth}T00:00:00.000Z`)
-    if (isNaN(dateOfBirth.getTime()) || dateOfBirth > new Date()) {
-      return { error: 'Enter a valid date of birth' }
+  // An empty field never clears a stored date of birth (QA 2026-12-27): that could turn an under-18 into an adult.
+  let dateOfBirth: Date | null = ambassador.dateOfBirth
+  const ymd = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null)
+  if (data.dateOfBirth && data.dateOfBirth !== ymd(ambassador.dateOfBirth)) {
+    if (!validYmd(data.dateOfBirth)) return { error: 'Enter a valid date of birth' }
+    dateOfBirth = new Date(`${data.dateOfBirth}T12:00:00.000Z`)
+    if (dateOfBirth > new Date()) return { error: 'Enter a valid date of birth' }
+  }
+
+  // Moving across 18 either way needs the admin to confirm, and is audited with both dates. Moving to under 18 needs
+  // the parent's details and starts the parent consent; until the parent agrees they're treated as under 18.
+  const dobChanged = ymd(dateOfBirth) !== ymd(ambassador.dateOfBirth)
+  const crossing = dobChanged && dateOfBirth ? ageCrossing(isMinor({ ...ambassador, userId: ambassador.userId ?? "" }), dateOfBirth) : null
+  const name = data.firstName || ambassador.firstName
+  const parentOnFile = !!ambassador.parentEmail?.trim()
+  const newParent = crossing === 'TO_MINOR' && !parentOnFile
+  if (newParent) {
+    if (!data.parentFirstName || !data.parentEmail || !data.parentRelationship) {
+      return { error: `${name} would be under 18, so add their parent's first name, email and relationship, then save again.`, needParent: true }
     }
+    if (data.parentEmail.toLowerCase() === (data.email || ambassador.email || '').toLowerCase()) {
+      return { error: "The parent's email must be different from the ambassador's.", needParent: true }
+    }
+  }
+  const startConsent = crossing === 'TO_MINOR' && !ambassador.parentConsent?.givenAt
+  if (crossing && data.confirmAgeChange !== '1') {
+    return { error: ageCrossingQuestion(name, crossing, ymd(ambassador.dateOfBirth), ymd(dateOfBirth)!), confirmAge: crossing }
   }
 
   if (data.coachId !== ambassador.coachId) {
@@ -360,6 +414,10 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
     country: data.country || null,
     notes: data.notes || null,
     coachId: data.coachId,
+    ...(newParent
+      ? { parentFirstName: data.parentFirstName!, parentLastName: data.parentLastName || null, parentEmail: data.parentEmail!.toLowerCase(), parentPhone: data.parentPhone || null, parentRelationship: data.parentRelationship! }
+      : {}),
+    ...(startConsent ? { parentalConsentGiven: false, parentalConsentDate: null } : {}),
   }
 
   // Record which fields changed (names only, so the audit log holds no PII).
@@ -376,8 +434,18 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
   }
 
   try {
+    let consentToken: string | null = null
     await prisma.$transaction(async (tx) => {
       await tx.ambassador.update({ where: { id: ambassadorId }, data: updates })
+      if (crossing) {
+        await tx.auditLog.create({
+          data: {
+            userId: session.user.id, action: 'AMBASSADOR_AGE_CHANGED', entityType: 'Ambassador', entityId: ambassadorId,
+            details: JSON.stringify({ direction: crossing, from: ymd(ambassador.dateOfBirth), to: ymd(dateOfBirth), consentStarted: startConsent }),
+          },
+        })
+      }
+      if (startConsent) consentToken = await openConsentRequest(tx, ambassadorId)
 
       if (loginEmailChanges && email) {
         await tx.user.update({ where: { id: ambassador.user!.id }, data: { email } })
@@ -393,6 +461,13 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
         },
       })
     })
+
+    if (consentToken) {
+      const mail = await emailParentLink(ambassadorId, consentToken)
+      forgetLogin(ambassador.userId ?? '')
+      revalidatePath('/admin/ambassadors')
+      return { success: true, message: mail.sent ? `Saved. We emailed ${mail.to} to ask them to agree. ${name} can sign in again once they do.` : `Saved, but the email to the parent didn't send. Use Send again on the ambassador list.` }
+    }
 
     revalidatePath('/admin/ambassadors')
     revalidatePath('/coach/ambassadors')

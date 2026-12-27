@@ -73,6 +73,8 @@ type User = {
   notSetUp?: string | null
   /** An ambassador profile with no date of birth on file. */
   noDob?: boolean
+  /** No date of birth, but a Get Involved age band: "Age group: 18 to 24". */
+  ageGroup?: string | null
 }
 
 /** "First Last (email)", or just the email when there's no name. */
@@ -599,6 +601,7 @@ export function UsersAdminClient({
                           <p className="mt-1 text-xs text-amber-800">{NO_DOB_LINE}</p>
                         </div>
                       )}
+                      {user.ageGroup && <p className="mb-1 text-xs text-gray-700">{user.ageGroup}</p>}
                       {user.status && (
                         <Badge variant="outline" className="text-xs">
                           {user.status.replace(/_/g, ' ')}
