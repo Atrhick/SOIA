@@ -4,6 +4,7 @@
  * src/lib/actions/program-info.ts check who is asking and then call these.
  * Every value returned is serializable (dates as ISO strings).
  */
+import { VISIBLE_LEAD_WHERE } from '@/lib/program-signup-age'
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { seatsLeftOf, seatsUsedThisMonth } from '@/lib/get-involved/offer'
@@ -53,7 +54,7 @@ export const PAGE_INCLUDE = {
     orderBy: { createdAt: 'desc' as const },
     take: 40,
   },
-  _count: { select: { leads: true, prospects: true } },
+  _count: { select: { leads: { where: VISIBLE_LEAD_WHERE }, prospects: true } },
 } satisfies Prisma.CoachProgramInclude
 
 export type PageRow = Prisma.CoachProgramGetPayload<{ include: typeof PAGE_INCLUDE }>

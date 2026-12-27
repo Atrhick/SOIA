@@ -194,7 +194,8 @@ async function createIntake(data: z.infer<typeof intakeSchema>, inviterId: strin
   await notifyAdmins('New Get Involved form', `${minor ? data.firstName : `${data.firstName} ${data.lastName}`} (${ageRangeLabel(data.ageRange)})${inviter ? ` was invited by ${inviter.full}` : ''}.`, prospectId).catch(() => {})
   // "Join the waiting list" (sponsorships full): only when this program really has an offer.
   if (source === 'INVITE_LINK' && data.waitlist === 'on' && program) {
-    await addToSeatWaitlist(prospectId, minor ? data.firstName : `${data.firstName} ${data.lastName}`, program.id, program.name).catch((e) => console.error('[GET-INVOLVED] waitlist failed', e))
+    // Under 18: no name in the notice until the parent says yes (QA 2026-12-27).
+    await addToSeatWaitlist(prospectId, minor ? "A young person (waiting for their parent's yes)" : `${data.firstName} ${data.lastName}`, program.id, program.name).catch((e) => console.error('[GET-INVOLVED] waitlist failed', e))
   }
   return { kind: 'created', prospectId, journeyToken }
 }

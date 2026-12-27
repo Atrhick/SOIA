@@ -38,6 +38,13 @@ import {
   type ProgramOwnerColumns,
 } from '@/lib/program-owner'
 import { flattenProgramLeads } from '@/lib/program-leads'
+import { sendEmail } from '@/lib/email'
+import { clientIp, rateLimited } from '@/lib/get-involved/server'
+import { primeEmailFooter } from '@/lib/get-involved/emails/footer-settings'
+import { appUrl } from '@/lib/get-involved/emails'
+import { AGE_NEEDED, CONFIRM_DAYS, UNDER_18_SELF, VISIBLE_LEAD_WHERE, confirmStillValid, leadAwaitingParent } from '@/lib/program-signup-age'
+import { codeMatches, confirmCode, leadIdFromCode } from '@/lib/program-signup-confirm'
+import { parentConfirmEmail } from '@/lib/program-signup-email'
 import { notifyProgramPage } from '@/lib/program-info/notify'
 import {
   IN_FLOW_ADMIN_MESSAGE,
@@ -151,8 +158,11 @@ const registerSchema = z
     children: z.array(childSchema).max(MAX_CHILDREN).optional(),
     guardianConfirmed: z.boolean().optional(),
     phone: z.string().trim().max(40).optional(),
+    // "Myself": the age range comes first (QA 2026-12-27). Checked here, not only on the form.
+    selfAge: z.enum(['UNDER_18', 'AGE_18_24', 'AGE_25_55', 'AGE_56_PLUS']).optional(),
   })
   .superRefine((d, ctx) => {
+    if (d.audience === 'SELF' && !d.selfAge) ctx.addIssue({ code: 'custom', message: AGE_NEEDED })
     if (!audienceIncludesChildren(d.audience)) return
     if (!d.children || d.children.length === 0) {
       ctx.addIssue({ code: 'custom', message: 'Please add at least one child' })
@@ -219,7 +229,7 @@ export async function getMyPrograms() {
   const programs = await prisma.coachProgram.findMany({
     where: ownerWhere(ctx.owner),
     orderBy: { name: 'asc' },
-    include: { _count: { select: { leads: true } } },
+    include: { _count: { select: { leads: { where: VISIBLE_LEAD_WHERE } } } },
   })
 
   return {
@@ -410,7 +420,7 @@ export async function getMyProgramLeads(programId: string) {
   if (!ctx.ok) return { error: ctx.error }
 
   const leads = await prisma.programLead.findMany({
-    where: { programId },
+    where: { programId, ...VISIBLE_LEAD_WHERE },
     orderBy: { registeredAt: 'desc' },
   })
   const rows = flattenProgramLeads([
@@ -500,7 +510,7 @@ export async function getAllPrograms() {
       include: {
         coach: { select: { id: true, firstName: true, lastName: true } },
         ambassador: { select: { id: true, firstName: true, lastName: true } },
-        _count: { select: { leads: true } },
+        _count: { select: { leads: { where: VISIBLE_LEAD_WHERE } } },
       },
     }),
     prisma.coachProfile.findMany({
@@ -992,7 +1002,7 @@ export async function deleteProgram(programId: string) {
 
   const program = await prisma.coachProgram.findUnique({
     where: { id: programId },
-    select: { id: true, slug: true, name: true, _count: { select: { leads: true, groupPages: true } } },
+    select: { id: true, slug: true, name: true, _count: { select: { leads: { where: VISIBLE_LEAD_WHERE }, groupPages: true } } },
   })
   if (!program) return { error: 'Program not found' }
   // Group pages would be left behind as standalone pages (onDelete SetNull), some of them live.
@@ -1274,6 +1284,15 @@ export async function registerInterest(slug: string, data: unknown, honeypot?: s
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? 'Invalid input' }
   }
+  // Child sign-ups send an email, so they are limited per visitor too.
+  if (audienceIncludesChildren(parsed.data.audience) && rateLimited(`pl-child:${await clientIp()}`, 6, 10 * 60_000)) {
+    return { error: 'Too many attempts. Please wait a few minutes and try again.' }
+  }
+
+  // Under 18 signing up for themselves: save nothing (no lead, CRM contact, outreach row, page or meeting link).
+  if (parsed.data.audience === 'SELF' && parsed.data.selfAge === 'UNDER_18') {
+    return { underage: true as const, message: UNDER_18_SELF }
+  }
 
   const email = parsed.data.email.trim().toLowerCase()
   const forChildren = audienceIncludesChildren(parsed.data.audience)
@@ -1286,8 +1305,15 @@ export async function registerInterest(slug: string, data: unknown, honeypot?: s
 
   const existing = await prisma.programLead.findUnique({
     where: { programId_email: { programId: program.id, email } },
-    select: { id: true },
+    select: { id: true, token: true, audience: true, guardianConfirmedAt: true, registeredAt: true, children: true },
   })
+  if (existing && leadAwaitingParent(existing) && confirmStillValid(existing.registeredAt)) {
+    // Still waiting for the parent's tap: send the same link again (it only ever goes to this address).
+    // At most once per 10 minutes per address, so the form can't be used to flood someone's inbox.
+    if (rateLimited(`pl-confirm:${existing.id}`, 1, 10 * 60_000)) return { success: true, checkEmail: true as const, email }
+    await sendParentConfirm(program, existing.id, existing.token, email, (existing.children as unknown as ProgramChild[] | null) ?? [])
+    return { success: true, checkEmail: true as const, email }
+  }
   if (existing) {
     // Deliberately does NOT return the existing token. Doing so would mean
     // anyone who knows a registrant's email address could retrieve their
@@ -1308,10 +1334,10 @@ export async function registerInterest(slug: string, data: unknown, honeypot?: s
         token,
         audience: parsed.data.audience,
         phone,
+        // Child sign-ups wait for the parent's tap (guardianConfirmedAt stays empty until then).
         ...(forChildren
           ? {
               children: children as unknown as object,
-              guardianConfirmedAt: new Date(),
               familyStage: 'NEW' as const,
             }
           : {}),
@@ -1332,62 +1358,13 @@ export async function registerInterest(slug: string, data: unknown, honeypot?: s
     throw error
   }
 
-  // Everything below is bookkeeping for the coach. None of it may fail the
-  // signup - the visitor has already given us their details and is expecting
-  // their joining link. An ambassador-owned program has no outreach log or CRM
-  // (both are keyed to a CoachProfile); the ambassador sees the ProgramLead on
-  // their program page instead.
-  if (programOwnerRole(program) === 'COACH' && program.coachId) {
-    const fullName = parsed.data.fullName.trim()
-
-    // Feed Business Excellence.
-    try {
-      await prisma.outreachActivityLog.create({
-        data: {
-          coachId: program.coachId,
-          date: new Date(),
-          category: 'NEW_CONTACTS',
-          quantity: 1,
-          notes: `Program page signup: ${fullName} (${program.name})`,
-        },
-      })
-    } catch (error) {
-      console.error('Outreach log failed for program signup:', error)
-    }
-
-    // Create the working record the coach actually manages the person from.
-    // The ProgramLead row stays as the immutable record of what was submitted.
-    try {
-      const [firstName, ...rest] = fullName.split(/\s+/)
-      await prisma.cRMContact.create({
-        data: {
-          ownerId: program.coachId,
-          firstName: firstName || fullName,
-          lastName: rest.join(' '),
-          email,
-          phone,
-          jobTitle: parsed.data.profession.trim(),
-          source: 'PROGRAM_PAGE',
-          status: 'NEW',
-          programLeadId: leadId,
-          tags: forChildren ? [program.name, 'Parent'] : [program.name],
-          ...(forChildren
-            ? {
-                // A parent enquiring for a child should hear back quickly;
-                // this puts them straight onto the coach's follow-up list.
-                nextFollowUpAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-                notes: `Parent/guardian enquiring for: ${children
-                  .map((c) => `${c.firstName} (${AGE_BAND_LABELS[c.ageBand]})`)
-                  .join(', ')}. Contact the parent only - never the child directly.`,
-              }
-            : {}),
-        },
-      })
-    } catch (error) {
-      console.error('CRM contact creation failed for program signup:', error)
-    }
+  if (forChildren) {
+    // Nothing reaches the coach, and no private page or meeting link opens, until the parent taps the link.
+    await sendParentConfirm(program, leadId, token, email, children)
+    return { success: true, checkEmail: true as const, email }
   }
 
+  await programLeadBookkeeping(program, { leadId, fullName: parsed.data.fullName.trim(), email, phone, profession: parsed.data.profession.trim(), children })
   revalidateLeadPages()
   return { success: true, token }
 }
@@ -1407,7 +1384,9 @@ async function loadLeadForToken(token: string) {
     !lead ||
     lead.program.status !== 'PUBLISHED' ||
     !lead.program.publishedSnapshot ||
-    !hasProgramOwner(lead.program)
+    !hasProgramOwner(lead.program) ||
+    // A child sign-up opens only after the parent taps the emailed link.
+    leadAwaitingParent(lead)
   ) {
     return null
   }
@@ -1521,4 +1500,123 @@ export async function submitQualification(token: string, answers: unknown) {
 
   revalidateLeadPages()
   return { success: true }
+}
+
+type LeadProgram = NonNullable<Awaited<ReturnType<typeof loadPublishedProgram>>>
+
+/** The coach's side of a sign-up (outreach log + CRM contact). Runs once: at sign-up, or when the parent taps. */
+async function programLeadBookkeeping(
+  program: LeadProgram,
+  lead: { leadId: string; fullName: string; email: string; phone: string | null; profession: string; children: ProgramChild[] },
+) {
+  const leadId = lead.leadId
+  const email = lead.email
+  const phone = lead.phone
+  const children = lead.children
+  const forChildren = children.length > 0
+  const parsed = { data: { fullName: lead.fullName, profession: lead.profession } }
+  // Everything below is bookkeeping for the coach. None of it may fail the
+  // signup - the visitor has already given us their details and is expecting
+  // their joining link. An ambassador-owned program has no outreach log or CRM
+  // (both are keyed to a CoachProfile); the ambassador sees the ProgramLead on
+  // their program page instead.
+  if (programOwnerRole(program) === 'COACH' && program.coachId) {
+    const fullName = parsed.data.fullName.trim()
+
+    // Feed Business Excellence.
+    try {
+      await prisma.outreachActivityLog.create({
+        data: {
+          coachId: program.coachId,
+          date: new Date(),
+          category: 'NEW_CONTACTS',
+          quantity: 1,
+          notes: `Program page signup: ${fullName} (${program.name})`,
+        },
+      })
+    } catch (error) {
+      console.error('Outreach log failed for program signup:', error)
+    }
+
+    // Create the working record the coach actually manages the person from.
+    // The ProgramLead row stays as the immutable record of what was submitted.
+    try {
+      const [firstName, ...rest] = fullName.split(/\s+/)
+      await prisma.cRMContact.create({
+        data: {
+          ownerId: program.coachId,
+          firstName: firstName || fullName,
+          lastName: rest.join(' '),
+          email,
+          phone,
+          jobTitle: parsed.data.profession.trim(),
+          source: 'PROGRAM_PAGE',
+          status: 'NEW',
+          programLeadId: leadId,
+          tags: forChildren ? [program.name, 'Parent'] : [program.name],
+          ...(forChildren
+            ? {
+                // A parent enquiring for a child should hear back quickly;
+                // this puts them straight onto the coach's follow-up list.
+                nextFollowUpAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+                notes: `Parent/guardian enquiring for: ${children
+                  .map((c) => `${c.firstName} (${AGE_BAND_LABELS[c.ageBand]})`)
+                  .join(', ')}. Contact the parent only - never the child directly.`,
+              }
+            : {}),
+        },
+      })
+    } catch (error) {
+      console.error('CRM contact creation failed for program signup:', error)
+    }
+  }
+
+}
+
+/** Email the parent the "tap to continue" link for a child sign-up. A failed send is logged, never shown. */
+async function sendParentConfirm(program: LeadProgram, leadId: string, token: string, email: string, children: ProgramChild[]) {
+  try {
+    const url = appUrl(`/p/${program.slug}/confirm/${confirmCode(leadId, token)}`)
+    await primeEmailFooter()
+    await sendEmail({ to: email, ...parentConfirmEmail({ childFirstNames: children.map((c) => c.firstName), programName: program.name, confirmUrl: url, days: CONFIRM_DAYS }) })
+  } catch (e) {
+    console.error('[PROGRAM-SIGNUP] parent confirm email failed', e)
+  }
+}
+
+/**
+ * The parent tapped "Yes, this was me" (a button press, never just opening the link). Marks the child sign-up
+ * confirmed once, then does the coach's side and returns the private page. Safe to press twice.
+ */
+export async function confirmProgramSignup(slug: string, code: string): Promise<{ token: string } | { error: string }> {
+  const NOT_WORKING = 'This link has expired or is not right. Please sign up again on the program page.'
+  const leadId = leadIdFromCode(String(code ?? ''))
+  if (!leadId) return { error: NOT_WORKING }
+  const program = await loadPublishedProgram(slug)
+  if (!program) return { error: NOT_WORKING }
+  const lead = await prisma.programLead.findUnique({ where: { id: leadId } })
+  if (!lead || lead.programId !== program.id || !codeMatches(code, lead.id, lead.token)) return { error: NOT_WORKING }
+  if (!leadAwaitingParent(lead)) return { token: lead.token }
+  if (!confirmStillValid(lead.registeredAt)) return { error: NOT_WORKING }
+  const r = await prisma.programLead.updateMany({ where: { id: lead.id, guardianConfirmedAt: null }, data: { guardianConfirmedAt: new Date() } })
+  if (r.count) {
+    await programLeadBookkeeping(program, {
+      leadId: lead.id, fullName: lead.fullName, email: lead.email, phone: lead.phone, profession: lead.profession,
+      children: (lead.children as unknown as ProgramChild[] | null) ?? [],
+    })
+    revalidateLeadPages()
+  }
+  return { token: lead.token }
+}
+
+/** For the confirm page: the program name and child first names, or null when the link isn't right. Reads only. */
+export async function lookupProgramConfirm(slug: string, code: string): Promise<{ programName: string; children: string[]; done: boolean } | null> {
+  const leadId = leadIdFromCode(String(code ?? ''))
+  if (!leadId) return null
+  const program = await loadPublishedProgram(slug)
+  if (!program) return null
+  const lead = await prisma.programLead.findUnique({ where: { id: leadId }, select: { id: true, token: true, programId: true, audience: true, guardianConfirmedAt: true, registeredAt: true, children: true } })
+  if (!lead || lead.programId !== program.id || !codeMatches(code, lead.id, lead.token)) return null
+  if (leadAwaitingParent(lead) && !confirmStillValid(lead.registeredAt)) return null
+  return { programName: program.name, children: ((lead.children as unknown as ProgramChild[] | null) ?? []).map((c) => c.firstName), done: !leadAwaitingParent(lead) }
 }

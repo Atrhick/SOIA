@@ -1,5 +1,6 @@
 'use server'
 
+import { VISIBLE_LEAD_WHERE } from '@/lib/program-signup-age'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
@@ -172,10 +173,10 @@ export async function getCoachDashboard() {
     programs,
   ] = await Promise.all([
     prisma.programLead.count({
-      where: { program: { coachId }, association: 'UNCLASSIFIED' },
+      where: { program: { coachId }, association: 'UNCLASSIFIED', ...VISIBLE_LEAD_WHERE },
     }),
     prisma.programLead.count({
-      where: { program: { coachId }, qualifiedAt: null },
+      where: { program: { coachId }, qualifiedAt: null, ...VISIBLE_LEAD_WHERE },
     }),
     prisma.cRMContact.count({
       where: { ownerId: coachId, nextFollowUpAt: { lte: now } },
@@ -187,7 +188,7 @@ export async function getCoachDashboard() {
       where: { coachId, status: 'REJECTED' },
     }),
     prisma.programLead.count({
-      where: { program: { coachId }, registeredAt: { gte: monthStart } },
+      where: { program: { coachId }, registeredAt: { gte: monthStart }, ...VISIBLE_LEAD_WHERE },
     }),
     prisma.cRMContact.count({
       where: { ownerId: coachId, status: 'CONVERTED', updatedAt: { gte: monthStart } },

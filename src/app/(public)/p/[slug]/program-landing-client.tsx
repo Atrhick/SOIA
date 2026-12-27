@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/select'
 import { CalendarDays, Loader2, Plus, Trash2, Users } from 'lucide-react'
 import { registerInterest } from '@/lib/actions/program-pages'
+import { SELF_AGE_RANGES, UNDER_18_SELF, type SelfAgeRange } from '@/lib/program-signup-age'
 import {
   AGE_BAND_LABELS,
   AUDIENCE_LABELS,
@@ -77,6 +78,8 @@ export function ProgramLandingClient({
   const [children, setChildren] = useState<ChildRow[]>([emptyChild()])
   const [guardianConfirmed, setGuardianConfirmed] = useState(false)
   const [phone, setPhone] = useState('')
+  const [selfAge, setSelfAge] = useState<SelfAgeRange | ''>('')
+  const [checkEmail, setCheckEmail] = useState<string | null>(null)
   // Honeypot: hidden from real users, so anything here means a bot.
   const [website, setWebsite] = useState('')
 
@@ -101,6 +104,11 @@ export function ProgramLandingClient({
       setError('Please tell us who this is for')
       return
     }
+    if (audience === 'SELF' && !selfAge) {
+      setError('Please choose your age.')
+      return
+    }
+    if (audience === 'SELF' && selfAge === 'UNDER_18') return
 
     if (previewMode) {
       setShowPreviewJourney(true)
@@ -116,12 +124,20 @@ export function ProgramLandingClient({
           email,
           profession,
           audience,
-          ...(forChildren ? { children, guardianConfirmed, phone } : { phone }),
+          ...(forChildren ? { children, guardianConfirmed, phone } : { phone, selfAge: selfAge || undefined }),
         },
         website
       )
       if (result?.error) {
         setError(result.error)
+        return
+      }
+      if (result && 'underage' in result && result.underage) {
+        setSelfAge('UNDER_18')
+        return
+      }
+      if (result && 'checkEmail' in result && result.checkEmail) {
+        setCheckEmail(result.email)
         return
       }
       if (result?.token) {
@@ -236,6 +252,15 @@ export function ProgramLandingClient({
 
           {error && <AlertBanner variant="error" message={error} className="mb-4" />}
 
+          {checkEmail && (
+            <AlertBanner
+              variant="info"
+              title="Check your email"
+              message={`We sent a link to ${checkEmail}. Tap it to continue. It works for 14 days.`}
+              className="mb-4"
+            />
+          )}
+
           {alreadyRegistered && (
             <AlertBanner
               variant="info"
@@ -272,6 +297,29 @@ export function ProgramLandingClient({
                 ))}
               </div>
             </fieldset>
+
+            {audience === 'SELF' && (
+              <div>
+                <Label htmlFor="selfAge">Your age</Label>
+                <select
+                  id="selfAge"
+                  value={selfAge}
+                  onChange={(e) => setSelfAge(e.target.value as SelfAgeRange | '')}
+                  className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-base"
+                  required
+                >
+                  <option value="">Choose your age</option>
+                  {SELF_AGE_RANGES.map((r) => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {audience === 'SELF' && selfAge === 'UNDER_18' ? (
+              <AlertBanner variant="info" message={UNDER_18_SELF} />
+            ) : (
+            <>
 
             <div>
               <Label htmlFor="fullName">{forChildren ? 'Your full name (parent or guardian)' : 'Full name'}</Label>
@@ -418,6 +466,8 @@ export function ProgramLandingClient({
               {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {previewMode ? 'Continue (preview - nothing is saved)' : 'Continue'}
             </Button>
+            </>
+            )}
           </form>
         </CardContent>
       </Card>
