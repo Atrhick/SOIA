@@ -5,7 +5,11 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { buildWeeklySchedule, isValidTimeZone, parseHHMM } from '@/lib/groups/schedule'
-import { chatUserIds, type AmbLite } from '@/lib/groups/members'
+import { chatUserIds } from '@/lib/groups/members'
+import { ambSelect, calendarUserIds, syncGroupMembership } from '@/lib/groups/sync-server'
+import { checkSecondAdult, coachHadGroup } from '@/lib/groups/second-adult-server'
+import { SECOND_ADULT_NEEDED, secondAdultRequired } from '@/lib/groups/second-adult'
+import { isMinor } from '@/lib/messaging/guardians'
 import { coachMayRunGroups } from '@/lib/coach-path/server'
 import { GROUPS_ON_HOLD_ADMIN, GROUPS_ON_HOLD_COACH } from '@/lib/coach-path/core'
 
@@ -64,16 +68,6 @@ async function getManagedGroup(groupId: string) {
   return { session, group }
 }
 
-/** Ambassador user ids who get the calendar invites. */
-function calendarUserIds(ambassadors: AmbLite[]): string[] {
-  return ambassadors.map((a) => a.userId).filter((x): x is string => !!x)
-}
-
-const ambSelect = {
-  id: true, userId: true, parentUserId: true, dateOfBirth: true,
-  parentFirstName: true, parentLastName: true, parentEmail: true, parentPhone: true,
-} as const
-
 function revalidateGroups(groupId?: string) {
   revalidatePath('/coach/groups')
   if (groupId) revalidatePath(`/coach/groups/${groupId}`)
@@ -86,7 +80,7 @@ function cleanForm(input: GroupInput): { error: string } | { data: z.output<type
 }
 
 export async function createGroup(
-  input: GroupInput & { ambassadorIds?: string[]; coachId?: string },
+  input: GroupInput & { ambassadorIds?: string[]; coachId?: string; secondAdultUserId?: string | null },
 ): Promise<Result<{ groupId: string }>> {
   const actor = await getActor(input.coachId)
   if ('error' in actor) return { error: actor.error ?? 'Something went wrong.' }
@@ -101,6 +95,18 @@ export async function createGroup(
     ? await prisma.ambassador.findMany({ where: { id: { in: ambassadorIds }, coachId: actor.coachId }, select: ambSelect })
     : []
   if (ambassadors.length !== ambassadorIds.length) return { error: 'You can only add your own ambassadors.' }
+
+  // Second adult: required on a coach's first group (archived ones count) and on any new group with an under-18.
+  const secondAdultUserId = typeof input.secondAdultUserId === 'string' && input.secondAdultUserId ? input.secondAdultUserId : null
+  const needsSecond = secondAdultRequired({
+    hadGroupBefore: await coachHadGroup(actor.coachId),
+    anyUnder18: ambassadors.some((a) => isMinor({ ...a, userId: a.userId ?? '' })),
+  })
+  if (needsSecond && !secondAdultUserId) return { error: SECOND_ADULT_NEEDED }
+  if (secondAdultUserId) {
+    const problem = await checkSecondAdult(secondAdultUserId, actor.coachUserId)
+    if (problem) return { error: problem }
+  }
 
   let schedule
   try {
@@ -128,7 +134,7 @@ export async function createGroup(
             createdById: actor.session.user.id,
             allowedRoles: [],
             defaultMeetingLink: d.meetingLink || null,
-            members: { create: chatUserIds(actor.coachUserId, ambassadors).map((userId) => ({ userId })) },
+            members: { create: chatUserIds(actor.coachUserId, ambassadors, new Date(), secondAdultUserId).map((userId) => ({ userId })) },
           },
         })
         const group = await tx.ambassadorGroup.create({
@@ -144,10 +150,11 @@ export async function createGroup(
             startDate: new Date(`${d.startDate}T12:00:00.000Z`),
             weeks: d.weeks,
             channelId: channel.id,
+            secondAdultUserId,
             members: { create: ambassadors.map((a) => ({ ambassadorId: a.id })) },
           },
         })
-        const attendees = calendarUserIds(ambassadors)
+        const attendees = calendarUserIds(ambassadors, secondAdultUserId)
         const seriesId = `group-${group.id}`
         for (const m of schedule) {
           const ev = await tx.calendarEvent.create({
@@ -250,46 +257,9 @@ export async function archiveGroup(groupId: string, archived = true): Promise<Re
   return { success: true }
 }
 
-/** Bring the chat and upcoming calendar invites in line with the current members. */
-async function syncMembership(groupId: string) {
-  const group = await prisma.ambassadorGroup.findUniqueOrThrow({
-    where: { id: groupId },
-    include: {
-      coach: { select: { userId: true } },
-      members: { include: { ambassador: { select: ambSelect } } },
-      sessions: { where: { startsAt: { gte: new Date() } }, select: { calendarEventId: true } },
-    },
-  })
-  const active = group.members.filter((m) => !m.leftAt).map((m) => m.ambassador)
-  const want = new Set(chatUserIds(group.coach.userId, active))
-  const wantCal = new Set(calendarUserIds(active))
-  // Seats we manage: anyone who has ever been a member (or their parent). Never the coach.
-  const managed = new Set(chatUserIds(group.coach.userId, group.members.map((m) => m.ambassador)))
-  managed.delete(group.coach.userId)
-
-  await prisma.$transaction(
-    async (tx) => {
-      if (group.channelId) {
-        const channelId = group.channelId
-        const removeIds = Array.from(managed).filter((u) => !want.has(u))
-        if (removeIds.length) await tx.channelMember.deleteMany({ where: { channelId, userId: { in: removeIds } } })
-        await tx.channelMember.createMany({
-          data: Array.from(want).map((userId) => ({ channelId, userId })),
-          skipDuplicates: true,
-        })
-      }
-      const eventIds = group.sessions.map((s) => s.calendarEventId).filter((x): x is string => !!x)
-      if (eventIds.length) {
-        const removeCal = Array.from(managed).filter((u) => !wantCal.has(u))
-        if (removeCal.length) {
-          await tx.eventAttendee.deleteMany({ where: { eventId: { in: eventIds }, userId: { in: removeCal } } })
-        }
-        const rows = eventIds.flatMap((eventId) => Array.from(wantCal).map((userId) => ({ eventId, userId })))
-        if (rows.length) await tx.eventAttendee.createMany({ data: rows, skipDuplicates: true })
-      }
-    },
-    { timeout: 30000 },
-  )
+/** Bring the chat and upcoming calendar invites in line with the current people. */
+async function syncMembership(groupId: string, alsoManaged: string[] = []) {
+  await syncGroupMembership(groupId, alsoManaged)
 }
 
 export async function addGroupMembers(groupId: string, ambassadorIds: string[]): Promise<Result> {
@@ -365,4 +335,34 @@ export async function markAttendance(input: z.input<typeof attendanceSchema>): P
   }
   revalidatePath(`/coach/groups/${meeting.groupId}/register`)
   return { success: true }
+}
+
+/**
+ * Admins only: choose, change or clear a group's second adult. The old one leaves the chat and future invites,
+ * the new one joins. Checked on the server: a Ready coach or an admin, never the group's own coach.
+ */
+export async function setGroupSecondAdult(groupId: string, userId: string | null): Promise<Result> {
+  const g = await getManagedGroup(groupId)
+  if ('error' in g) return { error: g.error ?? 'Something went wrong.' }
+  if (g.session.user.role !== 'ADMIN') return { error: 'Only the admin team can change the second adult.' }
+  if (g.session.user.isImpersonating) return { error: 'You cannot change this while viewing as someone else.' }
+  const next = typeof userId === 'string' && userId ? userId : null
+  const old = g.group.secondAdultUserId
+  if (next === old) return { success: true }
+  if (next) {
+    const problem = await checkSecondAdult(next, g.group.coach.userId)
+    if (problem) return { error: problem }
+  }
+  try {
+    const r = await prisma.ambassadorGroup.updateMany({ where: { id: groupId, secondAdultUserId: old }, data: { secondAdultUserId: next } })
+    if (!r.count) return { error: 'Someone else just changed this. Please reload the page.' }
+    await syncMembership(groupId, old ? [old] : [])
+    await prisma.auditLog.create({ data: { userId: g.session.user.id, action: 'GROUP_SECOND_ADULT', entityType: 'AmbassadorGroup', entityId: groupId, details: JSON.stringify({ from: old, to: next }) } }).catch(() => {})
+    revalidateGroups(groupId)
+    revalidatePath('/admin/coach-path')
+    return { success: true }
+  } catch (error) {
+    console.error('setGroupSecondAdult failed:', error)
+    return { error: 'Could not save that. Please try again.' }
+  }
 }

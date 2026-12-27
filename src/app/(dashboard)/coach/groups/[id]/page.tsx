@@ -4,9 +4,11 @@ import { CalendarPlus, ClipboardCheck, ArrowLeft, ListChecks } from 'lucide-reac
 import { requireGroupPageAccess, formatMeeting } from '../group-access'
 import { WEEKDAYS } from '@/lib/groups/weekdays'
 import { GroupDetailClient } from './group-detail-client'
+import { adultName } from '@/lib/groups/second-adult-server'
 
 export default async function GroupDetailPage({ params }: { params: { id: string } }) {
   const { group } = await requireGroupPageAccess(params.id)
+  const secondName = await adultName(group.secondAdultUserId)
 
   const [members, coachAmbassadors, sessions] = await Promise.all([
     prisma.ambassadorGroupMember.findMany({
@@ -67,6 +69,13 @@ export default async function GroupDetailPage({ params }: { params: { id: string
           </a>
         </div>
       </div>
+
+      <section className="space-y-3 rounded-xl border bg-white p-4">
+        <h2 className="text-lg font-semibold text-gray-900">Second adult</h2>
+        <p className="text-gray-700">
+          {secondName ? `${secondName} joins the group chat and the meetings.` : 'No second adult yet.'}
+        </p>
+      </section>
 
       <section className="rounded-xl border bg-white p-4">
         <h2 className="mb-3 text-lg font-semibold text-gray-900">Upcoming meetings</h2>

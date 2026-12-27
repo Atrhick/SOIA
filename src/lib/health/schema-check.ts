@@ -43,6 +43,7 @@ export const SCHEMA_PROBES: Probe[] = [
   () => prisma.paymentAttempt.findFirst({ select: { id: true, clientRequestId: true, amountCents: true, discountUseId: true } }),
   () => prisma.discountCodeTry.findFirst({ select: { id: true } }),
   () => prisma.prospectPayment.findFirst({ where: { method: 'COVERED' }, select: { id: true, listPriceCents: true, discountCents: true, amountDueCents: true, dueAfterJoin: true, dueAt: true, feeReminderSentAt: true, refundedAt: true, refundedById: true, refundReason: true } }),
+  () => prisma.ambassadorGroup.findFirst({ where: { secondAdultUserId: null }, select: { id: true, secondAdultUserId: true } }),
 ]
 
 export const CACHE_MS = 60_000

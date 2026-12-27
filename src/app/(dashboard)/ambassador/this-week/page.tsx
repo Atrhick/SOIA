@@ -7,6 +7,8 @@ import { currentWeek } from '@/lib/groups/current-week'
 import { activeGroupFor } from '@/lib/groups/portfolio-server'
 import { loadWeekStatuses } from '@/lib/groups/week-status-server'
 import { formatMeeting } from '../../coach/groups/group-access'
+import { adultName } from '@/lib/groups/second-adult-server'
+import { groupAdultsLine } from '@/lib/groups/second-adult'
 
 type Row = {
   key: string
@@ -31,7 +33,7 @@ export default async function AmbassadorThisWeekPage() {
   const group = g
     ? await prisma.ambassadorGroup.findUnique({
         where: { id: g.id },
-        select: { id: true, name: true, startDate: true, weeks: true, timezone: true, meetingLink: true, location: true },
+        select: { id: true, name: true, startDate: true, weeks: true, timezone: true, meetingLink: true, location: true, secondAdultUserId: true, coach: { select: { firstName: true, lastName: true } } },
       })
     : null
 
@@ -49,6 +51,7 @@ export default async function AmbassadorThisWeekPage() {
   }
 
   const now = new Date()
+  const adults = groupAdultsLine(`${group.coach.firstName} ${group.coach.lastName}`.trim() || null, await adultName(group.secondAdultUserId))
   const live = currentWeek(group.startDate, group.weeks, now)
   const before = now.getTime() < group.startDate.getTime()
   const weekNo = live ?? (before ? 1 : group.weeks)
@@ -117,6 +120,7 @@ export default async function AmbassadorThisWeekPage() {
         <p className="text-gray-600">
           {group.name} · {live ? `Week ${weekNo} of ${group.weeks}` : before ? `Starts ${formatMeeting(group.startDate, group.timezone)}` : 'Your weeks are finished'}
         </p>
+        {adults && <p className="text-sm text-gray-600">{adults}</p>}
       </div>
 
       {nextMeeting && (

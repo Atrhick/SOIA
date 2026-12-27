@@ -6,6 +6,8 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Users, ChevronRight } from 'lucide-react'
 import { GroupForm } from './group-form'
 import { WEEKDAYS } from '@/lib/groups/weekdays'
+import { isMinor } from '@/lib/messaging/guardians'
+import { eligibleSecondAdults } from '@/lib/groups/second-adult-server'
 
 export default async function CoachGroupsPage() {
   const session = await auth()
@@ -15,7 +17,10 @@ export default async function CoachGroupsPage() {
     where: { userId: session.user.id },
     select: {
       id: true,
-      ambassadors: { select: { id: true, firstName: true, lastName: true }, orderBy: { firstName: 'asc' } },
+      ambassadors: {
+        select: { id: true, firstName: true, lastName: true, userId: true, dateOfBirth: true, parentUserId: true, parentFirstName: true, parentLastName: true, parentEmail: true, parentPhone: true },
+        orderBy: { firstName: 'asc' },
+      },
       ambassadorGroups: {
         orderBy: [{ isActive: 'desc' }, { startDate: 'desc' }],
         include: {
@@ -26,6 +31,7 @@ export default async function CoachGroupsPage() {
     },
   })
   if (!coach) redirect('/login')
+  const secondAdults = await eligibleSecondAdults(session.user.id)
 
   const today = new Date().toISOString().slice(0, 10)
 
@@ -88,7 +94,9 @@ export default async function CoachGroupsPage() {
               startDate: today,
               weeks: 8,
             }}
-            ambassadors={coach.ambassadors.map((a) => ({ id: a.id, name: `${a.firstName} ${a.lastName}`.trim() }))}
+            ambassadors={coach.ambassadors.map((a) => ({ id: a.id, name: `${a.firstName} ${a.lastName}`.trim(), minor: isMinor({ ...a, userId: a.userId ?? '' }) }))}
+            secondAdults={secondAdults}
+            hadGroupBefore={coach.ambassadorGroups.length > 0}
           />
         </CardContent>
       </Card>

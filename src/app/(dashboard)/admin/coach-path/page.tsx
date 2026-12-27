@@ -5,6 +5,7 @@ import { auth } from '@/lib/auth'
 import { loadCoachPathOverview, loadCourseChoices, loadEarlierChecklistCounts } from '@/lib/coach-path/admin-data'
 import { loadCoachReadyCourse } from '@/lib/coach-path/coach-ready'
 import { CoachReadyCoursePicker } from '@/components/coach-path/coach-ready-course-picker'
+import { groupsMissingSecondAdult } from '@/lib/groups/second-adult-server'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +28,7 @@ function Stat({ label, value, warn, href }: { label: string; value: number; warn
 export default async function CoachPathPage() {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') redirect('/login')
-  const [o, course, courses, earlier] = await Promise.all([loadCoachPathOverview(), loadCoachReadyCourse(), loadCourseChoices(), loadEarlierChecklistCounts()])
+  const [o, course, courses, earlier, noSecond] = await Promise.all([loadCoachPathOverview(), loadCoachReadyCourse(), loadCourseChoices(), loadEarlierChecklistCounts(), groupsMissingSecondAdult()])
   const c = o.counts
   return (
     <div className="space-y-6">
@@ -77,6 +78,7 @@ export default async function CoachPathPage() {
           <Stat label="Ambassadors with a coach who isn't Ready" value={c.ambassadorsWithNotReadyCoach} />
           <Stat label="Of them, under 18" value={c.under18WithNotReadyCoach} warn />
           <Stat label="Active groups led by a coach who isn't Ready" value={c.activeGroupsNotReady} />
+          <Stat label="Active groups with an under-18 and no second adult" value={noSecond.length} warn href="#second-h" />
           <Stat label="New ambassadors waiting for a Ready coach" value={c.waitingForCoach} warn href="#waiting-h" />
           <Stat label="Background check not recorded" value={c.bgNotRecorded} />
           <Stat label="Background check pending" value={c.bgPending} />
@@ -84,6 +86,21 @@ export default async function CoachPathPage() {
           <Stat label="Coaches (active logins)" value={c.coaches} />
         </div>
       </section>
+
+      {noSecond.length > 0 && (
+        <section aria-labelledby="second-h" className={card}>
+          <h2 id="second-h" className="text-lg font-semibold text-gray-900 scroll-mt-24">Groups with an under-18 and no second adult ({noSecond.length})</h2>
+          <p className="text-sm text-gray-600">Nothing is blocked. Open a group to choose a Ready coach or someone from the admin team as its second adult (on the coach&apos;s record, under Weekly groups).</p>
+          <ul className="mt-3 divide-y divide-gray-100">
+            {noSecond.map((g) => (
+              <li key={g.id} className="py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <Link href={`/admin/coaches/${g.coachId}#groups`} className="min-w-0 break-words font-semibold text-primary-700 underline">{g.name}</Link>
+                <span className="text-sm text-gray-700">Coach: {g.coachName} · {g.members} member{g.members === 1 ? '' : 's'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {o.waiting.length > 0 && (
         <section aria-labelledby="waiting-h" className={card}>

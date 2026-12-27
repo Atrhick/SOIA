@@ -6,6 +6,7 @@ import { createGroup, updateGroup } from '@/lib/actions/ambassador-groups'
 import { TIME_ZONE_GROUPS } from '@/lib/get-involved/time-zones'
 
 import { WEEKDAYS } from '@/lib/groups/weekdays'
+import { secondAdultRequired } from '@/lib/groups/second-adult'
 
 export interface GroupFormValues {
   name: string
@@ -22,6 +23,14 @@ export interface GroupFormValues {
 interface AmbassadorOption {
   id: string
   name: string
+  /** Under 18 (isMinor), worked out on the server. */
+  minor?: boolean
+}
+
+export interface SecondAdultOption {
+  userId: string
+  name: string
+  kind: 'COACH' | 'ADMIN'
 }
 
 const field = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200'
@@ -32,17 +41,24 @@ export function GroupForm({
   groupId,
   initial,
   ambassadors = [],
+  secondAdults = [],
+  hadGroupBefore = true,
   onDone,
 }: {
   mode: 'create' | 'edit'
   groupId?: string
   initial: GroupFormValues
   ambassadors?: AmbassadorOption[]
+  secondAdults?: SecondAdultOption[]
+  hadGroupBefore?: boolean
   onDone?: () => void
 }) {
   const router = useRouter()
   const [v, setV] = useState<GroupFormValues>(initial)
   const [picked, setPicked] = useState<string[]>([])
+  const [second, setSecond] = useState('')
+  const anyUnder18 = ambassadors.some((a) => a.minor && picked.includes(a.id))
+  const needsSecond = mode === 'create' && secondAdultRequired({ hadGroupBefore, anyUnder18 })
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -59,7 +75,7 @@ export function GroupForm({
     try {
       const res =
         mode === 'create'
-          ? await createGroup({ ...v, ambassadorIds: picked })
+          ? await createGroup({ ...v, ambassadorIds: picked, secondAdultUserId: second || null })
           : await updateGroup(groupId!, v)
       if ('error' in res) {
         setError(res.error)
@@ -166,6 +182,39 @@ export function GroupForm({
             </div>
           )}
         </fieldset>
+      )}
+
+      {mode === 'create' && (
+        <div>
+          <label className={label} htmlFor="g-second">
+            Second adult {needsSecond ? '(needed)' : '(optional)'}
+          </label>
+          <p className="mb-2 text-sm text-gray-600">
+            {!hadGroupBefore
+              ? 'Your first group runs beside someone who has done it before.'
+              : anyUnder18
+                ? 'A group with anyone under 18 always has two adults.'
+                : 'Someone to run the group with you.'}{' '}
+            They join the group chat and the meetings.
+          </p>
+          {secondAdults.length === 0 ? (
+            <p className="text-sm text-gray-600">Nobody can be picked yet. Please get in touch with the team.</p>
+          ) : (
+            <select id="g-second" className={field} value={second} onChange={(e) => setSecond(e.target.value)} required={needsSecond}>
+              <option value="">{needsSecond ? 'Choose someone' : 'No second adult'}</option>
+              {(['COACH', 'ADMIN'] as const).map((k) => {
+                const list = secondAdults.filter((p) => p.kind === k)
+                return list.length ? (
+                  <optgroup key={k} label={k === 'COACH' ? 'Ready coaches' : 'Our team'}>
+                    {list.map((p) => (
+                      <option key={p.userId} value={p.userId}>{p.name}</option>
+                    ))}
+                  </optgroup>
+                ) : null
+              })}
+            </select>
+          )}
+        </div>
       )}
 
       <button

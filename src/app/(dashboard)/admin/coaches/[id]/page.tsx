@@ -6,6 +6,8 @@ import { loadCoachPathCard } from '@/lib/coach-path/admin-data'
 import { CoachPathCard } from '@/components/coach-path/coach-path-card'
 import { staffFeePanel } from '@/lib/coach-fee/server'
 import { CoachFeeStaff } from '@/components/fees/coach-fee-staff'
+import { staffGroupsFor } from '@/lib/groups/second-adult-server'
+import { CoachGroupsStaff } from '@/components/groups/coach-groups-staff'
 
 async function getCoach(coachId: string) {
   return prisma.coachProfile.findUnique({
@@ -56,7 +58,7 @@ export default async function CoachPage({
   if (!coach) {
     notFound()
   }
-  const fee = await staffFeePanel(coach.userId)
+  const [fee, groups] = await Promise.all([staffFeePanel(coach.userId), staffGroupsFor(params.id, coach.userId)])
   const readOnly = !!session.user.isImpersonating
 
   return (
@@ -64,7 +66,7 @@ export default async function CoachPage({
       coach={coach}
       onboardingTasks={tasks}
       pathLabel={path?.stateLabel ?? null}
-      pathCard={path || fee ? <div className="space-y-4">{path && <CoachPathCard d={path} readOnly={readOnly} />}{fee && <CoachFeeStaff fee={fee} readOnly={readOnly} />}</div> : null}
+      pathCard={path || fee || groups.length ? <div className="space-y-4">{path && <CoachPathCard d={path} readOnly={readOnly} />}{fee && <CoachFeeStaff fee={fee} readOnly={readOnly} />}{groups.length > 0 && <CoachGroupsStaff groups={groups} readOnly={readOnly} />}</div> : null}
     />
   )
 }

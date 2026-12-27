@@ -4,23 +4,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // ambassadors who are already theirs. Refused after a NOT_CLEAR background check, and never for
 // someone else's ambassador.
 const { db, state } = vi.hoisted(() => {
-  const state = { bg: null as string | null, own: ['a-own-1', 'a-own-2'], upserts: [] as string[], groupsMade: 0 }
+  const state = { bg: null as string | null, own: ['a-own-1', 'a-own-2'], upserts: [] as string[], groupsMade: 0, hadGroups: 1, minor: [] as string[], readyCoaches: ['u-ready'], admins: ['u-admin'], made: null as null | Record<string, unknown> }
   const any = (): unknown => new Proxy({}, { get: () => vi.fn(async () => ({ id: 'x' })) })
   const db: Record<string, unknown> = {
     coachProfile: {
       findUnique: vi.fn(async (a: { where: { id?: string; userId?: string } }) => (a.where.userId ? { id: 'c1', userId: 'u-coach' } : { id: 'c1', userId: 'u-coach', coachPath: state.bg ? { bgStatus: state.bg } : null })),
+      count: vi.fn(async (a: { where: { userId: string } }) => (state.readyCoaches.includes(a.where.userId) ? 1 : 0)),
+    },
+    user: {
+      findUnique: vi.fn(async (a: { where: { id: string } }) => ({ id: a.where.id, status: 'ACTIVE', role: state.admins.includes(a.where.id) ? 'ADMIN' : 'COACH', extraRoles: [] })),
     },
     ambassador: {
       findMany: vi.fn(async (a: { where: { id: { in: string[] }; coachId: string } }) =>
-        a.where.coachId === 'c1' ? a.where.id.in.filter((id) => state.own.includes(id)).map((id) => ({ id, userId: `u-${id}`, dateOfBirth: null, parentUserId: null, parentEmail: null })) : []),
+        a.where.coachId === 'c1' ? a.where.id.in.filter((id) => state.own.includes(id)).map((id) => ({ id, userId: `u-${id}`, dateOfBirth: state.minor.includes(id) ? new Date('2013-01-01') : null, parentUserId: null, parentEmail: null })) : []),
     },
     ambassadorGroup: {
+      count: vi.fn(async () => state.hadGroups),
       findUnique: vi.fn(async () => ({ id: 'g1', coachId: 'c1', channelId: null, coach: { id: 'c1', userId: 'u-coach' } })),
       findUniqueOrThrow: vi.fn(async () => ({ id: 'g1', channelId: null, coach: { userId: 'u-coach' }, members: [], sessions: [] })),
     },
     ambassadorGroupMember: { upsert: vi.fn(async (a: { create: { ambassadorId: string } }) => { state.upserts.push(a.create.ambassadorId); return {} }) },
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => {
-      const tx = new Proxy({}, { get: (_t, model) => (model === 'ambassadorGroup' ? { create: vi.fn(async () => { state.groupsMade++; return { id: 'g-new' } }) } : any()) })
+      const tx = new Proxy({}, { get: (_t, model) => (model === 'ambassadorGroup' ? { create: vi.fn(async (a: { data: Record<string, unknown> }) => { state.groupsMade++; state.made = a.data; return { id: 'g-new' } }) } : any()) })
       return fn(tx)
     }),
   }
@@ -34,7 +39,7 @@ import { addGroupMembers, createGroup } from './ambassador-groups'
 
 const form = (ambassadorIds: string[]) => ({ name: 'Tuesday group', meetingWeekday: 2, meetingTime: '18:00', timezone: 'America/Chicago', durationMin: 60, startDate: '2027-01-05', weeks: 2, ambassadorIds })
 
-beforeEach(() => { state.bg = null; state.upserts.length = 0; state.groupsMade = 0 })
+beforeEach(() => { state.bg = null; state.upserts.length = 0; state.groupsMade = 0; state.hadGroups = 1; state.minor = []; state.made = null })
 
 describe('groups while catching up', () => {
   it('a catching-up coach (no path row, not Ready) starts a group with their own ambassadors', async () => {
@@ -61,5 +66,34 @@ describe('groups while catching up', () => {
     expect(await addGroupMembers('g1', ['a-own-1'])).toEqual({ error: expect.stringMatching(/on hold/) })
     expect(state.groupsMade).toBe(0)
     expect(state.upserts).toEqual([])
+  })
+})
+
+describe('second adult on a new group (part 3)', () => {
+  it("a coach's first group needs one: refused without, nothing written", async () => {
+    state.hadGroups = 0
+    expect(await createGroup(form(['a-own-1']))).toEqual({ error: 'Choose a second adult for this group.' })
+    expect(state.groupsMade).toBe(0)
+  })
+  it('a group with an under-18 needs one, even for a coach who had groups', async () => {
+    state.minor = ['a-own-1']
+    expect(await createGroup(form(['a-own-1']))).toEqual({ error: 'Choose a second adult for this group.' })
+    expect(state.groupsMade).toBe(0)
+  })
+  it('optional for other new groups', async () => {
+    expect(await createGroup(form(['a-own-2']))).toMatchObject({ success: true })
+    expect(state.made).toMatchObject({ secondAdultUserId: null })
+  })
+  it('a Ready coach or an admin is saved on the group', async () => {
+    state.hadGroups = 0
+    expect(await createGroup({ ...form(['a-own-1']), secondAdultUserId: 'u-ready' })).toMatchObject({ success: true })
+    expect(state.made).toMatchObject({ secondAdultUserId: 'u-ready' })
+    expect(await createGroup({ ...form(['a-own-1']), secondAdultUserId: 'u-admin' })).toMatchObject({ success: true })
+  })
+  it('the server refuses a coach who is not Ready, and the group’s own coach', async () => {
+    state.minor = ['a-own-1']
+    expect(await createGroup({ ...form(['a-own-1']), secondAdultUserId: 'u-not-ready' })).toEqual({ error: expect.stringMatching(/can’t be the second adult/) })
+    expect(await createGroup({ ...form(['a-own-1']), secondAdultUserId: 'u-coach' })).toEqual({ error: expect.stringMatching(/can’t be the second adult/) })
+    expect(state.groupsMade).toBe(0)
   })
 })

@@ -58,6 +58,7 @@ model User {
   messageThreads       MessageThread[]      @relation("ThreadParticipants")
   passwordResetTokens  PasswordResetToken[]
   createdDiscountCodes DiscountCode[]       @relation("DiscountCodeCreatedBy")
+  secondAdultGroups    AmbassadorGroup[]        @relation("GroupSecondAdult")
   associateProfile     AssociateProfile?
   timeEntries          TimeEntry[]
   timeEntryEdits       TimeEntryChange[]    @relation("TimeEntryEditor")
@@ -3771,6 +3772,11 @@ model AmbassadorGroup {
   channelId String? @unique // CollaborationChannel for the group chat
   isActive  Boolean @default(true)
 
+  // Second adult (coach path part 3): a Ready coach or an admin, never the group's own coach. In the chat and the
+  // calendar only (no register, no editing). Their login deleted: back to null, the group carries on.
+  secondAdultUserId String?
+  secondAdult       User?   @relation("GroupSecondAdult", fields: [secondAdultUserId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -3779,6 +3785,7 @@ model AmbassadorGroup {
   portfolio PortfolioSubmission[]
 
   @@index([coachId])
+  @@index([secondAdultUserId])
   @@map("ambassador_groups")
 }
 
