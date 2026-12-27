@@ -1,4 +1,5 @@
 import { headers } from 'next/headers'
+import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { Sidebar } from '@/components/dashboard/sidebar'
@@ -36,7 +37,7 @@ export default async function DashboardLayout({
 
   // Sidebar: business tools that are on for this person (two small queries, started now so they run
   // alongside the lookups below), and whether an ambassador or coach still has onboarding to do.
-  // A coach's onboarding is done once they are an active coach (the same rule that sends them to it from "/").
+  // A coach's "Coach path" link shows until they are Ready (coach path, Release 2), whatever their old status.
   const featuresPromise: Promise<string[] | undefined> =
     role === 'ADMIN' || role === 'COACH' || role === 'AMBASSADOR'
       ? getEnabledFeaturesForRole(role, session.user.id)
@@ -45,9 +46,7 @@ export default async function DashboardLayout({
     role === 'AMBASSADOR' && session.user.ambassadorId
       ? ambassadorOnboardingDone(session.user.ambassadorId).then((done) => !done, () => true)
       : role === 'COACH' && session.user.coachId
-        ? prisma.coachProfile
-            .findUnique({ where: { id: session.user.coachId }, select: { coachStatus: true } })
-            .then((c) => c?.coachStatus !== 'ACTIVE_COACH', () => true)
+        ? coachMayTakeYoungPeople(session.user.coachId).then((ready) => !ready, () => true)
         : Promise.resolve(false)
   // Sidebar "Event plans": only while event planning is on; coaches and ambassadors also need to be on a plan.
   const eventPlansPromise: Promise<boolean> =

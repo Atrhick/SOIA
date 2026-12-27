@@ -1,5 +1,6 @@
 'use server'
 
+import { coursePlaceholderProblems } from '@/lib/coach-path/boxes'
 import { revalidatePath } from 'next/cache'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
@@ -341,6 +342,18 @@ export async function publishCourse(courseId: string) {
     )
     if (!hasContent) {
       return { error: 'Course must have at least one content block before publishing' }
+    }
+
+    // Never publish a course that still has [placeholder] text for an author to fill in (Coach Ready has
+    // "[name and phone]" until the safety contact is named). Markdown links and pictures don't count.
+    const blanks = coursePlaceholderProblems(
+      [...course.modules].sort((a, b) => a.sortOrder - b.sortOrder).map((m) => ({
+        title: m.title,
+        lessons: [...m.lessons].sort((a, b) => a.sortOrder - b.sortOrder).map((l) => ({ title: l.title, blocks: l.contentBlocks.map((b) => ({ type: b.type, title: b.title, content: b.content })) })),
+      }))
+    )
+    if (blanks.length) {
+      return { error: `This course still has text to fill in, so it can't be published yet: ${blanks.slice(0, 5).join('; ')}${blanks.length > 5 ? `; and ${blanks.length - 5} more` : ''}` }
     }
 
     await prisma.lMSCourse.update({

@@ -10,6 +10,7 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { alertNotClear, refreshCoachReady } from '@/lib/coach-path/server'
 import { overrideProblem, type CoachPathFacts } from '@/lib/coach-path/core'
+import { COACH_PATH_FEATURE } from '@/lib/coach-path/coach-ready'
 
 type Result = { ok: true; message: string } | { ok: false; error: string }
 
@@ -121,4 +122,30 @@ export async function setReadyOverride(coachId: unknown, input: unknown): Promis
   }
   await prisma.coachPath.update({ where: { coachId: id.data }, data: { readyOverrideAt: null, readyOverrideById: null, readyOverrideReason: null } })
   return done(id.data, me.id, 'COACH_PATH_OVERRIDE_OFF', {}, 'Override removed.')
+}
+
+/**
+ * Release 2: which LMS course is Coach Ready (FeatureConfig COACH_PATH, settings.courseId), or none. Choosing a
+ * draft is fine: the coach's box stays "Coming soon" until the course is published for coaches with quiz questions.
+ * Choosing never publishes or changes the course.
+ */
+export async function setCoachReadyCourse(courseId: unknown): Promise<Result> {
+  const me = await admin(); if ('error' in me) return { ok: false, error: me.error.replace('record coach steps', 'change this') }
+  const p = z.string().trim().max(64).nullable().safeParse(courseId === '' ? null : courseId)
+  if (!p.success) return { ok: false, error: 'Pick a course.' }
+  if (p.data) {
+    const c = await prisma.lMSCourse.findUnique({ where: { id: p.data }, select: { id: true } })
+    if (!c) return { ok: false, error: 'That course no longer exists.' }
+  }
+  const row = await prisma.featureConfig.findUnique({ where: { feature: COACH_PATH_FEATURE }, select: { settings: true } })
+  const settings = { ...((row?.settings as Record<string, unknown> | null) ?? {}), courseId: p.data }
+  await prisma.featureConfig.upsert({
+    where: { feature: COACH_PATH_FEATURE },
+    create: { feature: COACH_PATH_FEATURE, isEnabled: true, enabledForCoaches: true, enabledForAmbassadors: false, settings },
+    update: { settings },
+  })
+  await prisma.auditLog.create({ data: { userId: me.id, action: 'COACH_PATH_COURSE_SET', entityType: 'FeatureConfig', entityId: COACH_PATH_FEATURE, details: JSON.stringify({ courseId: p.data }) } })
+  revalidatePath('/admin/coach-path')
+  revalidatePath('/coach/onboarding')
+  return { ok: true, message: p.data ? 'Coach Ready course saved.' : 'Coach Ready course cleared.' }
 }

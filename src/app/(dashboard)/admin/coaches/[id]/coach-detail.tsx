@@ -13,7 +13,6 @@ import {
   updateCoach,
   updateCoachUserStatus,
   updateCoachOnboardingStatus,
-  updateOnboardingTaskByAdmin,
   resetCoachPassword,
 } from '@/lib/actions/coaches'
 import {
@@ -88,14 +87,6 @@ export function CoachDetail({ coach, onboardingTasks, pathLabel, pathCard }: Coa
     coach.onboardingProgress.map((p) => [p.taskId, p])
   )
 
-  // Calculate onboarding completion
-  const requiredTasks = onboardingTasks.filter((t) => t.isRequired)
-  const completedRequired = requiredTasks.filter(
-    (t) => progressMap.get(t.id)?.status === 'APPROVED'
-  ).length
-  const completionPercentage = requiredTasks.length > 0
-    ? (completedRequired / requiredTasks.length) * 100
-    : 0
 
   const handleUpdateProfile = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -139,18 +130,6 @@ export function CoachDetail({ coach, onboardingTasks, pathLabel, pathCard }: Coa
       router.refresh()
     }
     setIsLoading(false)
-  }
-
-  const handleTaskStatusChange = async (
-    taskId: string,
-    status: 'NOT_STARTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED'
-  ) => {
-    const result = await updateOnboardingTaskByAdmin(coach.id, taskId, status)
-    if (result.error) {
-      setError(result.error)
-    } else {
-      router.refresh()
-    }
   }
 
   const handleResetPassword = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -239,7 +218,7 @@ export function CoachDetail({ coach, onboardingTasks, pathLabel, pathCard }: Coa
               : 'border-transparent text-gray-500 hover:text-gray-700'
           }`}
         >
-          Onboarding
+          Earlier checklist
         </button>
         <button
           onClick={() => setActiveTab('security')}
@@ -397,9 +376,9 @@ export function CoachDetail({ coach, onboardingTasks, pathLabel, pathCard }: Coa
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <CardTitle>Onboarding Progress</CardTitle>
+                  <CardTitle>Earlier checklist</CardTitle>
                   <CardDescription>
-                    {completedRequired} of {requiredTasks.length} required tasks completed
+                    No longer used for Ready (see the Coach path card). Kept as a record; nothing here can be changed.
                   </CardDescription>
                 </div>
                 <select
@@ -413,8 +392,6 @@ export function CoachDetail({ coach, onboardingTasks, pathLabel, pathCard }: Coa
               </div>
             </CardHeader>
             <CardContent>
-              <Progress value={completionPercentage} showLabel className="mb-6" />
-
               <div className="space-y-3">
                 {onboardingTasks.map((task) => {
                   const progress = progressMap.get(task.id)
@@ -435,26 +412,13 @@ export function CoachDetail({ coach, onboardingTasks, pathLabel, pathCard }: Coa
                         )}
                         <div>
                           <p className="font-medium text-sm">{task.label}</p>
-                          {task.isRequired && (
-                            <Badge variant="secondary" className="text-xs">Required</Badge>
-                          )}
                         </div>
                       </div>
-                      <select
-                        value={status}
-                        onChange={(e) =>
-                          handleTaskStatusChange(
-                            task.id,
-                            e.target.value as 'NOT_STARTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED'
-                          )
-                        }
-                        className="text-sm border rounded px-2 py-1"
-                      >
-                        <option value="NOT_STARTED">Not Started</option>
-                        <option value="IN_PROGRESS">In Progress</option>
-                        <option value="SUBMITTED">Submitted</option>
-                        <option value="APPROVED">Approved</option>
-                      </select>
+                      <span className="text-sm text-gray-700 text-right">
+                        {status === 'APPROVED' ? 'Approved' : status === 'SUBMITTED' ? 'Submitted' : status === 'IN_PROGRESS' ? 'In progress' : 'Not started'}
+                        {progress?.completedAt ? ` · ${new Date(progress.completedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}
+                        {!task.isActive ? <span className="block text-xs text-gray-500">Step switched off earlier</span> : null}
+                      </span>
                     </div>
                   )
                 })}

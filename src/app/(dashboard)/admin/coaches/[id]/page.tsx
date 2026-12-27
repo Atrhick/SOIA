@@ -2,7 +2,6 @@ import { redirect, notFound } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { CoachDetail } from './coach-detail'
-import { LIVE_COACH_TASK_WHERE } from '@/lib/coach-path/core'
 import { loadCoachPathCard } from '@/lib/coach-path/admin-data'
 import { CoachPathCard } from '@/components/coach-path/coach-path-card'
 
@@ -27,9 +26,10 @@ async function getCoach(coachId: string) {
   })
 }
 
-async function getOnboardingTasks() {
+// Earlier checklist (read-only since the coach path): every step this coach has a row for, plus the active ones.
+async function getOnboardingTasks(coachId: string) {
   return prisma.onboardingTask.findMany({
-    where: LIVE_COACH_TASK_WHERE,
+    where: { OR: [{ isActive: true }, { progress: { some: { coachId } } }] },
     orderBy: { sortOrder: 'asc' },
   })
 }
@@ -47,7 +47,7 @@ export default async function CoachPage({
 
   const [coach, tasks, path] = await Promise.all([
     getCoach(params.id),
-    getOnboardingTasks(),
+    getOnboardingTasks(params.id),
     loadCoachPathCard(params.id),
   ])
 

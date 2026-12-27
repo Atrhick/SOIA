@@ -2,7 +2,9 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { auth } from '@/lib/auth'
-import { loadCoachPathOverview } from '@/lib/coach-path/admin-data'
+import { loadCoachPathOverview, loadCourseChoices, loadEarlierChecklistCounts } from '@/lib/coach-path/admin-data'
+import { loadCoachReadyCourse } from '@/lib/coach-path/coach-ready'
+import { CoachReadyCoursePicker } from '@/components/coach-path/coach-ready-course-picker'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,7 +27,7 @@ function Stat({ label, value, warn, href }: { label: string; value: number; warn
 export default async function CoachPathPage() {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') redirect('/login')
-  const o = await loadCoachPathOverview()
+  const [o, course, courses, earlier] = await Promise.all([loadCoachPathOverview(), loadCoachReadyCourse(), loadCourseChoices(), loadEarlierChecklistCounts()])
   const c = o.counts
   return (
     <div className="space-y-6">
@@ -101,6 +103,18 @@ export default async function CoachPathPage() {
         </section>
       )}
 
+      <section aria-labelledby="course-h" className={card}>
+        <h2 id="course-h" className="text-lg font-semibold text-gray-900">Coach Ready course</h2>
+        <p className="text-sm text-gray-700">
+          {!course
+            ? 'No course chosen. Coaches see "Coming soon" in their Coach Ready box.'
+            : course.open
+              ? `Open to coaches: ${course.title} (${course.quizQuestions} quiz questions). A coach passes when every question has been answered right by them at least once.`
+              : `Chosen: ${course.title}. Coaches still see "Coming soon" because ${course.status !== 'PUBLISHED' ? 'it is not published' : course.quizQuestions === 0 ? 'it has no quiz questions' : 'it is not open to coaches'}.`}
+        </p>
+        <CoachReadyCoursePicker current={course?.id ?? null} courses={courses} disabled={!!session.user.isImpersonating} />
+      </section>
+
       <section aria-labelledby="list-h" className={card}>
         <h2 id="list-h" className="text-lg font-semibold text-gray-900">Coaches</h2>
         <p className="text-sm text-gray-600">Catching-up coaches with under-18s first. Open a coach to record their steps.</p>
@@ -122,6 +136,26 @@ export default async function CoachPathPage() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section aria-labelledby="earlier-h" className={card}>
+        <h2 id="earlier-h" className="text-lg font-semibold text-gray-900">Earlier checklist (no longer used for Ready)</h2>
+        <p className="text-sm text-gray-600">Counts only. Every past tick is kept; coaches no longer see these steps.</p>
+        <div className="relative mt-3 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-gray-600">
+              <tr><th className="py-1 pr-3 font-medium">Step</th><th className="py-1 pr-3 font-medium">Approved</th><th className="py-1 pr-3 font-medium">Submitted</th><th className="py-1 pr-3 font-medium">In progress</th><th className="py-1 font-medium">Not started</th></tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 text-gray-800">
+              {earlier.map((t) => (
+                <tr key={t.id}>
+                  <td className="py-1 pr-3">{t.label}{t.isActive ? '' : <span className="text-gray-500"> (was already switched off)</span>}</td>
+                  <td className="py-1 pr-3">{t.approved}</td><td className="py-1 pr-3">{t.submitted}</td><td className="py-1 pr-3">{t.inProgress}</td><td className="py-1">{t.notStarted}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   )

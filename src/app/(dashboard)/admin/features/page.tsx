@@ -20,7 +20,8 @@ export default async function AdminFeaturesPage() {
     )
   }
 
-  const serializedConfigs = result.configs.map((config) => ({
+  // COACH_PATH only stores the Coach Ready course choice (Admin > Coach path); it is not a feature to switch.
+  const serializedConfigs = result.configs.filter((config) => config.feature !== 'COACH_PATH').map((config) => ({
     id: config.id,
     feature: config.feature,
     isEnabled: config.isEnabled,

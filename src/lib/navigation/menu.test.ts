@@ -91,7 +91,7 @@ describe('labels and groups as approved', () => {
 
   it('coach', () => {
     expect(shape('COACH')).toEqual({
-      top: ['Home', 'Onboarding', 'My tasks', 'Timesheet', 'Events', 'Event plans'],
+      top: ['Home', 'Coach path', 'My tasks', 'Timesheet', 'Events', 'Event plans'],
       groups: [
         ['Coaching', ['Ambassadors', 'Weekly groups', 'Portfolio reviews', 'Course progress']],
         ['Invites', ['Invite someone', 'Follow-ups', 'Results', 'Discovery calls', 'Referrals', 'Invite profile', 'Playbook']],
@@ -120,7 +120,8 @@ describe('labels and groups as approved', () => {
     const tail = (href: string) => href.replace(/^\/(coach|ambassador)/, '')
     const coach = new Map(allLinks(menuFor('COACH')).map((l) => [tail(l.href), l.label]))
     // Portfolio differs on purpose: coaches review their ambassadors' work, ambassadors keep their own.
-    const shared = allLinks(menuFor('AMBASSADOR')).filter((l) => coach.has(tail(l.href)) && tail(l.href) !== '/portfolio')
+    // Onboarding too: coaches have the three-step "Coach path" (2026-12-26), ambassadors keep their checklist.
+    const shared = allLinks(menuFor('AMBASSADOR')).filter((l) => coach.has(tail(l.href)) && !['/portfolio', '/onboarding'].includes(tail(l.href)))
     expect(shared.length).toBeGreaterThan(10)
     for (const l of shared) expect(l.label, l.href).toBe(coach.get(tail(l.href)))
   })

@@ -1,0 +1,70 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const st = vi.hoisted(() => ({
+  settings: { courseId: 'cr' } as Record<string, unknown> | null,
+  course: { id: 'cr', title: 'Coach Ready', status: 'PUBLISHED', allowedRoles: ['COACH'] } as Record<string, unknown> | null,
+  passedAt: null as Date | null,
+  progress: [] as { contentBlockId: string; state: unknown }[],
+  writes: [] as unknown[],
+  refreshed: [] as string[],
+}))
+const q = (id: string) => ({ id, text: `Q ${id}`, why: '', lookBack: '', options: [{ id: `${id}1`, text: 'right', why: '', correct: true }, { id: `${id}2`, text: 'wrong', why: '', correct: false }] })
+vi.mock('@/lib/prisma', () => ({
+  default: {
+    featureConfig: { findUnique: vi.fn(async () => (st.settings ? { settings: st.settings } : null)) },
+    lMSCourse: { findUnique: vi.fn(async () => st.course) },
+    lMSContentBlock: { findMany: vi.fn(async () => [{ id: 'b1', content: { questions: [q('a'), q('b')] } }, { id: 'b2', content: { questions: [q('c')] } }]) },
+    lMSQuizProgress: { findMany: vi.fn(async () => st.progress) },
+    coachProfile: { findUnique: vi.fn(async () => ({ id: 'coach1', coachPath: { coachReadyPassedAt: st.passedAt } })) },
+    coachPath: {
+      upsert: vi.fn(async (a: unknown) => { st.writes.push(['upsert', a]) }),
+      updateMany: vi.fn(async (a: { data: { coachReadyPassedAt: Date } }) => { st.writes.push(['updateMany', a]); st.passedAt = a.data.coachReadyPassedAt; return { count: 1 } }),
+    },
+    auditLog: { create: vi.fn(async () => ({})) },
+  },
+}))
+vi.mock('./server', () => ({ refreshCoachReady: vi.fn(async (id: string) => { st.refreshed.push(id); return 'SAME' }) }))
+
+import { checkCoachReadyPass } from './coach-ready'
+
+const qs = (best: Record<string, boolean>, revealed: Record<string, boolean> = {}) => ({
+  round: 1, rounds: 1, finishedAt: null,
+  questions: Object.fromEntries(Object.keys(best).map((k) => [k, { firstTry: best[k], best: best[k], tries: 1, roundFirst: best[k], roundDone: true, revealed: !!revealed[k], roundMisses: 0, picked: [] }])),
+})
+
+beforeEach(() => {
+  st.settings = { courseId: 'cr' }
+  st.course = { id: 'cr', title: 'Coach Ready', status: 'PUBLISHED', allowedRoles: ['COACH'] }
+  st.passedAt = null; st.progress = []; st.writes = []; st.refreshed = []
+})
+
+describe('checkCoachReadyPass', () => {
+  it('every question right in every quiz: writes the pass once and recomputes Ready', async () => {
+    st.progress = [{ contentBlockId: 'b1', state: qs({ a: true, b: true }) }, { contentBlockId: 'b2', state: qs({ c: true }) }]
+    expect(await checkCoachReadyPass('u1')).toBe(true)
+    expect(st.passedAt).toBeInstanceOf(Date)
+    expect(st.refreshed).toEqual(['coach1'])
+    st.writes = []
+    expect(await checkCoachReadyPass('u1')).toBe(true)
+    expect(st.writes).toEqual([])
+  })
+  it('an answer shown after two misses does not count', async () => {
+    st.progress = [{ contentBlockId: 'b1', state: qs({ a: true, b: false }, { b: true }) }, { contentBlockId: 'b2', state: qs({ c: true }) }]
+    expect(await checkCoachReadyPass('u1')).toBe(false)
+    expect(st.writes).toEqual([])
+  })
+  it('a quiz not started yet: not passed', async () => {
+    st.progress = [{ contentBlockId: 'b1', state: qs({ a: true, b: true }) }]
+    expect(await checkCoachReadyPass('u1')).toBe(false)
+  })
+  it('no course chosen, a draft, or not for coaches: nothing happens', async () => {
+    st.progress = [{ contentBlockId: 'b1', state: qs({ a: true, b: true }) }, { contentBlockId: 'b2', state: qs({ c: true }) }]
+    st.settings = null
+    expect(await checkCoachReadyPass('u1')).toBe(false)
+    st.settings = { courseId: 'cr' }; st.course = { ...st.course!, status: 'DRAFT' }
+    expect(await checkCoachReadyPass('u1')).toBe(false)
+    st.course = { ...st.course!, status: 'PUBLISHED', allowedRoles: ['AMBASSADOR'] }
+    expect(await checkCoachReadyPass('u1')).toBe(false)
+    expect(st.writes).toEqual([])
+  })
+})

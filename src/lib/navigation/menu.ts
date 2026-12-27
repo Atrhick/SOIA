@@ -208,7 +208,7 @@ const ADMIN_MENU: RoleMenu = {
 const COACH_MENU: RoleMenu = {
   top: [
     { href: '/coach', label: 'Home', icon: Home },
-    { href: '/coach/onboarding', label: 'Onboarding', icon: CheckSquare, onlyWhileOnboarding: true },
+    { href: '/coach/onboarding', label: 'Coach path', icon: CheckSquare, onlyWhileOnboarding: true },
     { href: '/coach/tasks', label: 'My tasks', icon: ListChecks, feature: 'PROJECT_MANAGEMENT' },
     { href: '/coach/time', label: 'Timesheet', icon: Clock, feature: 'TIME_CLOCK' },
     { href: '/coach/events', label: 'Events', icon: Calendar },

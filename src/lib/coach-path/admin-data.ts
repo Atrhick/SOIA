@@ -193,3 +193,23 @@ export async function loadCoachPathOverview(now = new Date()): Promise<CoachPath
     rows: sortForAdmin(rows),
   }
 }
+
+/**
+ * Release 2: the old coach checklist, as counts only (no names). Every step, including inactive ones, with how
+ * many coaches are at each status. Nothing here is used for Ready any more; rows are kept, never deleted.
+ */
+export interface EarlierStepCount { id: string; label: string; isActive: boolean; approved: number; submitted: number; inProgress: number; notStarted: number }
+export async function loadEarlierChecklistCounts(): Promise<EarlierStepCount[]> {
+  const [tasks, groups] = await Promise.all([
+    prisma.onboardingTask.findMany({ orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }], select: { id: true, label: true, isActive: true } }),
+    prisma.coachOnboardingProgress.groupBy({ by: ['taskId', 'status'], _count: { _all: true } }),
+  ])
+  const n = (taskId: string, status: string) => groups.find((g) => g.taskId === taskId && g.status === status)?._count._all ?? 0
+  return tasks.map((t) => ({ ...t, approved: n(t.id, 'APPROVED'), submitted: n(t.id, 'SUBMITTED'), inProgress: n(t.id, 'IN_PROGRESS'), notStarted: n(t.id, 'NOT_STARTED') }))
+}
+
+/** Courses an admin can choose as Coach Ready (any status; the coach's box opens only once it is published). */
+export async function loadCourseChoices(): Promise<{ id: string; title: string; status: string; forCoaches: boolean }[]> {
+  const rows = await prisma.lMSCourse.findMany({ where: { status: { not: 'ARCHIVED' } }, orderBy: { title: 'asc' }, select: { id: true, title: true, status: true, allowedRoles: true } })
+  return rows.map((r) => ({ id: r.id, title: r.title, status: r.status, forCoaches: r.allowedRoles.includes('COACH') }))
+}
