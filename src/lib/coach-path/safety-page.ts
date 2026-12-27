@@ -33,16 +33,16 @@ Every coach agrees to the same rules. They're here so you know them too, whether
 If a coach breaks one, it's not your fault, and you won't be in trouble for telling us.
 
 ## A coach may never
-- Be alone with you. Another approved adult is always there, in the room or on the call. If you're under 18, the other adult on a call can be your parent.
-- Give you a ride alone. If your ride falls through, they'll call home and wait with you and another adult.
-- Message you privately. They write where other people are included. They don't use disappearing messages or personal social media.
-- Ask you to keep a secret.
-- Date you, or say or do anything sexual. This is true at any age, even if you're over 18.
-- Keep touching you when you don't want it. You decide about hugs. You can always say no.
-- Give you special gifts, or lend you money. A small treat for the whole group is fine.
-- Offer you alcohol, tobacco or drugs.
-- Take or share your photo without a yes. If you're under 18, a parent says yes too.
-- Hire you, sell to you or take your business idea. A coach may offer their own program if our team has approved it and it's listed in the app. You never have to join. If you're under 18, your parent decides.
+- **Be alone with you.** Another approved adult is always there, in the room or on the call. If you're under 18, the other adult on a call can be your parent.
+- **Give you a ride alone.** If your ride falls through, they'll call home and wait with you and another adult.
+- **Message you privately.** They write where other people are included. They don't use disappearing messages or personal social media.
+- **Ask you to keep a secret.**
+- **Date you, or say or do anything sexual.** This is true at any age, even if you're over 18.
+- **Keep touching you when you don't want it.** You decide about hugs. You can always say no.
+- **Give you special gifts, or lend you money.** A small treat for the whole group is fine.
+- **Offer you alcohol, tobacco or drugs.**
+- **Take or share your photo without a yes.** If you're under 18, a parent says yes too.
+- **Hire you, sell to you or take your business idea.** A coach may offer their own program if our team has approved it and it's listed in the app. You never have to join. If you're under 18, your parent decides.
 There's one exception. If you're in danger, a coach will do what it takes to help you, even if that means answering a private message.
 
 ## If something feels wrong
@@ -105,6 +105,9 @@ export function publishProblems(p: Pick<SafetyPage, 'text' | 'contactName' | 'co
   if (!phoneLooksReal(p.backupPhone)) out.push("Add the backup contact's phone number.")
   if (p.contactPhone.trim() && digits(p.contactPhone) === digits(p.backupPhone)) out.push('The backup needs a different phone number from the safety contact.')
   if (!p.text.trim().startsWith('# ')) out.push('The text needs a title line starting with "# ".')
+  // The text must still show both people (QA: removing the "Tell our safety contact" line left nobody to call).
+  const named: [keyof typeof SAFETY_TOKENS, string][] = [['contactName', "safety contact's name"], ['contactPhone', "safety contact's phone"], ['backupName', "backup contact's name"], ['backupPhone', "backup contact's phone"]]
+  for (const [k, what] of named) if (!p.text.includes(SAFETY_TOKENS[k])) out.push(`The text no longer shows the ${what}. Put ${SAFETY_TOKENS[k]} back.`)
   const left = p.text.match(/\[[^\]\n]{1,40}\]/)
   if (left) out.push(`The text still has ${left[0]} in it. Replace it with the real words.`)
   return out
@@ -143,8 +146,32 @@ export function parseSafetyText(text: string): SafetyBlock[] {
   return out
 }
 
-/** A piece of a line: plain text, or a phone number (tap to call; sms when it also takes texts). */
-export type SafetySegment = { text: string; tel?: string; sms?: string }
+/** A piece of a line: plain text, or a phone number (tap to call; sms when it also takes texts); bold from **...**. */
+export type SafetySegment = { text: string; tel?: string; sms?: string; bold?: boolean }
+
+/** **bold** (rendered as text, never HTML) then phone numbers, in one pass over a line. Unpaired ** stays as typed. */
+export function inlineSegments(line: string, extraPhones: string[] = []): SafetySegment[] {
+  const out: SafetySegment[] = []
+  line.split(/(\*\*[^*\n]+?\*\*)/).forEach((part) => {
+    if (!part) return
+    const isBold = /^\*\*[^*\n]+?\*\*$/.test(part)
+    for (const seg of phoneSegments(isBold ? part.slice(2, -2) : part, extraPhones)) out.push(isBold ? { ...seg, bold: true } : seg)
+  })
+  return out
+}
+
+/** Text labels for the numbers that take texts (button after the line). */
+export const TEXT_LABELS: Record<string, string> = { 'sms:988': 'Text 988', 'sms:8004224453': 'Text GO to Childhelp' }
+
+/** The "Need to tell someone now?" card under the title, built from the four fields only (never the editable text). */
+export function quickCallButtons(p: Pick<SafetyPage, 'contactName' | 'contactPhone' | 'backupName' | 'backupPhone'>): { label: string; number: string; tel: string | null }[] {
+  const tel = (n: string) => (phoneLooksReal(n) ? `tel:${n.trim().startsWith('+') ? '+' : ''}${digits(n)}` : null)
+  return [
+    { label: 'In danger? Call 911', number: '911', tel: 'tel:911' },
+    { label: `Call ${p.contactName.trim() || '[name]'}, our safety contact`, number: p.contactPhone.trim() || '[phone]', tel: tel(p.contactPhone) },
+    { label: `Call ${p.backupName.trim() || '[backup name]'}, our backup`, number: p.backupPhone.trim() || '[phone]', tel: tel(p.backupPhone) },
+  ]
+}
 
 /** Numbers that also take texts: 988 (Suicide and Crisis Lifeline) and Childhelp (text GO). */
 const TEXT_LINES: Record<string, string> = { '988': 'sms:988', '8004224453': 'sms:8004224453' }

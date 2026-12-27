@@ -96,7 +96,7 @@ export function SafetyEditor({ initial, publishedAt, publishedBy, viewingAs }: {
       <section className={card} aria-labelledby="text-h">
         <h2 id="text-h" className="text-lg font-semibold text-gray-900">The text</h2>
         <p className="mt-1 text-sm text-gray-600">
-          A line starting &ldquo;# &rdquo; is the title, &ldquo;## &rdquo; a heading, &ldquo;- &rdquo; a bullet, &ldquo;1. &rdquo; a numbered step. {SAFETY_TOKENS.contactName}, {SAFETY_TOKENS.contactPhone}, {SAFETY_TOKENS.backupName} and {SAFETY_TOKENS.backupPhone} are filled in from the boxes above.
+          A line starting &ldquo;# &rdquo; is the title, &ldquo;## &rdquo; a heading, &ldquo;- &rdquo; a bullet, &ldquo;1. &rdquo; a numbered step, and **words** are bold. {SAFETY_TOKENS.contactName}, {SAFETY_TOKENS.contactPhone}, {SAFETY_TOKENS.backupName} and {SAFETY_TOKENS.backupPhone} are filled in from the boxes above and must stay in the text. The &ldquo;Need to tell someone now?&rdquo; buttons under the title come from the boxes.
         </p>
         <label className="sr-only" htmlFor="safety-text">The text</label>
         <textarea id="safety-text" className={`${input} min-h-[28rem] font-mono text-sm`} value={f.text} onChange={set('text')} maxLength={12000} />

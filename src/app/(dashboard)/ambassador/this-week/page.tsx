@@ -1,5 +1,6 @@
 import { MEETINGS_ON_HOLD_LINE, groupOnHold } from '@/lib/groups/on-hold'
 import Link from 'next/link'
+import { SafetyHint } from '@/components/coach-path/safety-hint'
 import { redirect } from 'next/navigation'
 import { CalendarPlus, Check, BookOpen, Users, FileText, Lightbulb, Send } from 'lucide-react'
 import { auth } from '@/lib/auth'
@@ -45,6 +46,7 @@ export default async function AmbassadorThisWeekPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-bold text-gray-900">This week</h1>
+        <SafetyHint />
         <div className="rounded-xl border bg-white p-5">
           <p className="text-gray-700">
             You are not in a group yet. Your coach will add you to one soon, and then your week will show up here.
@@ -125,6 +127,7 @@ export default async function AmbassadorThisWeekPage() {
           {group.name} · {live ? `Week ${weekNo} of ${group.weeks}` : before ? `Starts ${formatMeeting(group.startDate, group.timezone)}` : 'Your weeks are finished'}
         </p>
         {adults && <p className="text-sm text-gray-600">{adults}</p>}
+        <SafetyHint />
       </div>
 
       {nextMeeting && (

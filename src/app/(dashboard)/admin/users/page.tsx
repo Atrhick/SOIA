@@ -3,24 +3,32 @@ import { auth } from '@/lib/auth'
 import { getAllUsers } from '@/lib/actions/users'
 import { getAllFeatureConfigs } from '@/lib/actions/feature-config'
 import prisma from '@/lib/prisma'
+import { notSetUpReason } from '@/lib/users/not-set-up'
 import { UsersAdminClient } from './users-admin-client'
 
-export default async function AdminUsersPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function AdminUsersPage({ searchParams }: { searchParams: { q?: string; show?: string } }) {
   const session = await auth()
 
   if (!session || session.user.role !== 'ADMIN') {
     redirect('/login')
   }
 
-  const [usersResult, featuresResult, lastSeen] = await Promise.all([
+  const [usersResult, featuresResult, lastSeen, logins] = await Promise.all([
     getAllUsers(),
     getAllFeatureConfigs(),
     // "Last active" column (kept out of getAllUsers so that shared action stays as it is).
     prisma.user.findMany({ where: { lastSeenAt: { not: null } }, select: { id: true, lastSeenAt: true } }),
+    // "Not set up": active logins sign-in refuses because no role they hold has its profile (QA 2026-12-27).
+    prisma.user.findMany({ where: { status: 'ACTIVE' }, select: { id: true, status: true, role: true, extraRoles: true, coachProfile: { select: { id: true } }, ambassadorProfile: { select: { id: true } } } }),
   ])
 
   const seen = new Map(lastSeen.map((u) => [u.id, u.lastSeenAt?.toISOString() ?? null]))
-  const users = (usersResult.users || []).map((u) => ({ ...u, lastSeenAt: seen.get(u.id) ?? null }))
+  const notSetUp = new Map(
+    logins
+      .map((u) => [u.id, notSetUpReason({ status: u.status, role: u.role, extraRoles: u.extraRoles as string[], coachId: u.coachProfile?.id ?? null, ambassadorId: u.ambassadorProfile?.id ?? null })] as const)
+      .filter((e): e is readonly [string, string] => !!e[1]),
+  )
+  const users = (usersResult.users || []).map((u) => ({ ...u, lastSeenAt: seen.get(u.id) ?? null, notSetUp: notSetUp.get(u.id) ?? null }))
   const features = featuresResult.configs || []
 
   return (
@@ -29,6 +37,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: {
       features={features}
       currentUserId={session.user.id}
       initialQuery={(searchParams.q ?? '').slice(0, 200)}
+      initialNotSetUp={searchParams.show === 'not-set-up'}
     />
   )
 }

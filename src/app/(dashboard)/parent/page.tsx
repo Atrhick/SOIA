@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SafetyHint } from '@/components/coach-path/safety-hint'
 import { redirect } from 'next/navigation'
 import { Mail } from 'lucide-react'
 import { auth } from '@/lib/auth'
@@ -80,6 +81,7 @@ export default async function ParentHomePage() {
           Here you can see how your child is connected in the program: who their coach is, which group they meet with, and when
           they meet next.
         </p>
+        <SafetyHint />
       </div>
 
       {children.length === 0 ? (
