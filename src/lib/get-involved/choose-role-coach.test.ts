@@ -68,3 +68,10 @@ describe('placeholder coach questions (QA fix 5)', () => {
     expect(moves[0].data.joinLinkSentAt).toBeNull()
   })
 })
+
+describe('one join reminder per person, ever (QA)', () => {
+  it('a role change never clears joinReminderSentAt', async () => {
+    await chooseRole(tx, 'p1', 'COACH', 'host1', [])
+    expect('joinReminderSentAt' in moves[0].data).toBe(false)
+  })
+})

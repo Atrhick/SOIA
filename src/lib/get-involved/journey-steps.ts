@@ -71,8 +71,8 @@ export async function sendCoachJoinLink(prospectId: string): Promise<{ ok: true 
     // Coach roles are adults only, so this goes to the prospect alone; the result is checked so the host is told.
     const r = await sendEmail({ to: p.email, ...coachJoinEmail({ firstName: p.firstName, roleLabel: cfg.label, url: journeyLink(token, 'join'), prospectId: p.id }) })
     if (!r.sent) return { ok: false, error: 'The email could not be sent.' }
-    // Starts the one reminder's clock again (a resend gets its own reminder 3 days later).
-    await prisma.prospect.updateMany({ where: { id: p.id, roleTermsAcceptedAt: null }, data: { joinLinkSentAt: new Date(), joinReminderSentAt: null } })
+    // The reminder's clock runs from the latest link; joinReminderSentAt is never cleared (one reminder per person, ever).
+    await prisma.prospect.updateMany({ where: { id: p.id, roleTermsAcceptedAt: null }, data: { joinLinkSentAt: new Date() } })
     return { ok: true }
   } catch (e) {
     console.error('[GET-INVOLVED] coach join email failed', e)

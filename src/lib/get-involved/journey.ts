@@ -198,7 +198,7 @@ export async function chooseRole(tx: Prisma.TransactionClient, prospectId: strin
       journeyRole: role, journeyRoleChosenAt: new Date(), journeyRoleChosenById: byUserId,
       roleConfigSnapshot: roleConfigSnapshot(config) as Prisma.InputJsonValue,
       assessmentAnswers: typed ? (typed as unknown as Prisma.InputJsonValue) : Prisma.DbNull, assessmentSentAt: null, assessmentSubmittedAt: typed ? new Date() : null, assessmentReminderSentAt: null,
-      orientationWatchedAt: null, orientationRemindAt: null, orientationReminderSentAt: null, orientationCheckAnswer: null, joinLinkSentAt: null, joinReminderSentAt: null,
+      orientationWatchedAt: null, orientationRemindAt: null, orientationReminderSentAt: null, orientationCheckAnswer: null, joinLinkSentAt: null,
     },
   })
   if (!moved) {
