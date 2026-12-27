@@ -42,7 +42,7 @@ import { sendEmail } from '@/lib/email'
 import { clientIp, rateLimited } from '@/lib/get-involved/server'
 import { primeEmailFooter } from '@/lib/get-involved/emails/footer-settings'
 import { appUrl } from '@/lib/get-involved/emails'
-import { AGE_NEEDED, CONFIRM_DAYS, UNDER_18_SELF, VISIBLE_LEAD_WHERE, confirmStillValid, leadAwaitingParent } from '@/lib/program-signup-age'
+import { AGE_NEEDED, CONFIRM_DAYS, UNDER_18_SELF, VISIBLE_LEAD_WHERE, confirmStillValid, leadAwaitingParent, stepForExistingLead } from '@/lib/program-signup-age'
 import { codeMatches, confirmCode, leadIdFromCode } from '@/lib/program-signup-confirm'
 import { parentConfirmEmail } from '@/lib/program-signup-email'
 import { notifyProgramPage } from '@/lib/program-info/notify'
@@ -1002,7 +1002,7 @@ export async function deleteProgram(programId: string) {
 
   const program = await prisma.coachProgram.findUnique({
     where: { id: programId },
-    select: { id: true, slug: true, name: true, _count: { select: { leads: { where: VISIBLE_LEAD_WHERE }, groupPages: true } } },
+    select: { id: true, slug: true, name: true, _count: { select: { leads: true, groupPages: true } } },
   })
   if (!program) return { error: 'Program not found' }
   // Group pages would be left behind as standalone pages (onDelete SetNull), some of them live.
@@ -1307,12 +1307,38 @@ export async function registerInterest(slug: string, data: unknown, honeypot?: s
     where: { programId_email: { programId: program.id, email } },
     select: { id: true, token: true, audience: true, guardianConfirmedAt: true, registeredAt: true, children: true },
   })
-  if (existing && leadAwaitingParent(existing) && confirmStillValid(existing.registeredAt)) {
-    // Still waiting for the parent's tap: send the same link again (it only ever goes to this address).
-    // At most once per 10 minutes per address, so the form can't be used to flood someone's inbox.
-    if (rateLimited(`pl-confirm:${existing.id}`, 1, 10 * 60_000)) return { success: true, checkEmail: true as const, email }
-    await sendParentConfirm(program, existing.id, existing.token, email, (existing.children as unknown as ProgramChild[] | null) ?? [])
-    return { success: true, checkEmail: true as const, email }
+  const step = existing ? stepForExistingLead(existing, parsed.data.audience) : null
+  if (existing && step && step !== 'ALREADY_REGISTERED') {
+    // A child sign-up still waiting for the parent (see stepForExistingLead). Always save the newest details.
+    // Every write is guarded on the old token and "not confirmed", so a parent tapping at the same moment wins.
+    const details = {
+      fullName: parsed.data.fullName.trim(),
+      profession: parsed.data.profession.trim(),
+      phone,
+      audience: parsed.data.audience,
+      children: forChildren ? (children as unknown as object) : Prisma.DbNull,
+      familyStage: forChildren ? ('NEW' as const) : null,
+    }
+    const guard = { id: existing.id, token: existing.token, guardianConfirmedAt: null }
+    // The email (never the save) is limited to once per 10 minutes per lead, so the form can't flood an inbox.
+    const mayEmail = () => !rateLimited(`pl-confirm:${existing.id}`, 1, 10 * 60_000)
+    if (step === 'UPDATE_AND_RESEND') {
+      const r = await prisma.programLead.updateMany({ where: guard, data: details })
+      if (!r.count) return { success: true, alreadyRegistered: true as const }
+      if (mayEmail()) await sendParentConfirm(program, existing.id, existing.token, email, children)
+      return { success: true, checkEmail: true as const, email }
+    }
+    // RESTART or ADULT_REPLACES: a new token, so the old confirm link (signed over the old token) is dead.
+    const freshToken = `pl_${crypto.randomBytes(24).toString('hex')}`
+    const r = await prisma.programLead.updateMany({ where: guard, data: { ...details, token: freshToken, registeredAt: new Date() } })
+    if (!r.count) return { success: true, alreadyRegistered: true as const }
+    if (step === 'RESTART') {
+      if (mayEmail()) await sendParentConfirm(program, existing.id, freshToken, email, children)
+      return { success: true, checkEmail: true as const, email }
+    }
+    await programLeadBookkeeping(program, { leadId: existing.id, fullName: details.fullName, email, phone, profession: details.profession, children: [] })
+    revalidateLeadPages()
+    return { success: true, token: freshToken }
   }
   if (existing) {
     // Deliberately does NOT return the existing token. Doing so would mean
