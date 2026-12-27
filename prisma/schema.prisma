@@ -4540,6 +4540,9 @@ model AmbassadorParentConsent {
   signature    String?
   relationship String?
   declinedAt   DateTime?
+  /// Set when an admin's edit makes them 18 or over before the parent said yes (QA 2026-12-27): the request
+  /// no longer blocks sign-in or approval, the link says it's no longer needed. A new request clears it.
+  closedAt     DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

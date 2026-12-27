@@ -24,6 +24,8 @@ export const SCHEMA_PROBES: Probe[] = [
   // Parent consent (bfaf21e): ambassador_parent_consents, read by every ambassador sign-in, and
   // NotificationType.PARENT_CONSENT.
   () => prisma.ambassadorParentConsent.findFirst({ select: { id: true, tokenHash: true, requestedAt: true, givenAt: true, declinedAt: true } }),
+  // A request closed because they're 18 or over (QA 2026-12-27), read by every ambassador sign-in.
+  () => prisma.ambassadorParentConsent.findFirst({ select: { id: true, closedAt: true } }),
   () => prisma.adminNotification.findFirst({ where: { type: 'PARENT_CONSENT' }, select: { id: true } }),
   // Release A (privacy fixes): admin-only interview notes.
   () => prisma.ambassadorOnboardingProgress.findFirst({ select: { id: true, adminNotes: true } }),

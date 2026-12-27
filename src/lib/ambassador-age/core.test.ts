@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageCrossing, ageGroupLine, approvalAgeRefusal, validYmd } from './core'
+import { ageCrossing, ageGroupLine, approvalAgeRefusal, parentAskNeeded, validYmd } from './core'
 
 const now = new Date('2026-12-27T12:00:00Z')
 const dob = (y: number, md = "06-01") => new Date(`${y}-${md}T12:00:00Z`)
@@ -45,4 +45,18 @@ describe('ageCrossing', () => {
     expect(ageCrossing(true, dob(2008, '12-27'), now)).toBe('TO_ADULT') // 18 today
   })
   it('label', () => expect(ageGroupLine('AGE_18_24')).toBe('Age group: 18 to 24'))
+})
+
+describe('parentAskNeeded (Edit shows the parent fields)', () => {
+  const base = { minor: true, parentalConsentGiven: false, parentEmail: null as string | null, consent: null as null | 'WAITING' | 'EXPIRED' | 'GIVEN' | 'DECLINED' | 'CLOSED' }
+  it('under 18, no parent: yes', () => expect(parentAskNeeded(base)).toBe(true))
+  it('adults never', () => expect(parentAskNeeded({ ...base, minor: false })).toBe(false))
+  it('parent on file but never asked, or only a closed request: yes', () => {
+    expect(parentAskNeeded({ ...base, parentEmail: 'p@example.com' })).toBe(true)
+    expect(parentAskNeeded({ ...base, parentEmail: 'p@example.com', consent: 'CLOSED' })).toBe(true)
+  })
+  it('a waiting/expired request (Send again), a yes or a no: no', () => {
+    for (const consent of ['WAITING', 'EXPIRED', 'GIVEN', 'DECLINED'] as const) expect(parentAskNeeded({ ...base, parentEmail: 'p@example.com', consent })).toBe(false)
+    expect(parentAskNeeded({ ...base, parentalConsentGiven: true })).toBe(false)
+  })
 })

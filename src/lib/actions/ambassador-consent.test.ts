@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The parent's buttons and the admin's "Send again", against a small in-memory table.
 
-type Row = { id: string; ambassadorId: string; tokenHash: string | null; requestedAt: Date; givenAt: Date | null; declinedAt: Date | null; signature: string | null; relationship: string | null; sendCount: number }
+type Row = { id: string; ambassadorId: string; tokenHash: string | null; requestedAt: Date; givenAt: Date | null; declinedAt: Date | null; closedAt?: Date | null; signature: string | null; relationship: string | null; sendCount: number }
 const { state, db, session, mailbox } = vi.hoisted(() => {
   const state = { rows: [] as Row[], amb: { parentalConsentGiven: false, parentalConsentDate: null as Date | null }, writes: 0 }
   const match = (r: Row, w: Record<string, unknown>) => Object.entries(w).every(([k, v]) => (r as Record<string, unknown>)[k] === v)
@@ -16,7 +16,7 @@ const { state, db, session, mailbox } = vi.hoisted(() => {
       state.writes++
       const r = state.rows.find((x) => x.ambassadorId === where.ambassadorId)
       if (r) { const { sendCount, ...rest } = update; Object.assign(r, rest); r.sendCount += sendCount ? 1 : 0; return r }
-      const n = { id: 'pc1', givenAt: null, declinedAt: null, signature: null, relationship: null, sendCount: 1, ...create } as Row; state.rows.push(n); return n
+      const n = { id: 'pc1', givenAt: null, declinedAt: null, closedAt: null, signature: null, relationship: null, sendCount: 1, ...create } as Row; state.rows.push(n); return n
     },
   }
   const db = {

@@ -76,7 +76,7 @@ export default async function AdminAmbassadorsPage({ searchParams }: { searchPar
   // Parent consent for under-18s made with the form since 2026-12-25 (the link's token never leaves the server).
   const consentRows = await prisma.ambassadorParentConsent.findMany({
     where: { ambassadorId: { in: rows.map((r) => r.id) } },
-    select: { ambassadorId: true, requestedAt: true, givenAt: true, declinedAt: true },
+    select: { ambassadorId: true, requestedAt: true, givenAt: true, declinedAt: true, closedAt: true },
   })
   // The parent's last "no" (kept in the audit log), so an asked-again row still shows it.
   const noes = consentRows.length

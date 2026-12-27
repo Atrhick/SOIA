@@ -93,7 +93,7 @@ interface AdminAmbassadorTableProps {
   /** Shown when the list is empty (e.g. a search found no one). */
   emptyText?: string
   /** Parent consent by ambassador id, only for under-18s made with this form since 2026-12-25. */
-  consents?: Record<string, { state: 'WAITING' | 'EXPIRED' | 'GIVEN' | 'DECLINED'; label: string; noOn: string | null }>
+  consents?: Record<string, { state: 'WAITING' | 'EXPIRED' | 'GIVEN' | 'DECLINED' | 'CLOSED'; label: string; noOn: string | null }>
 }
 
 function calculateAgeFromDate(dateString: string): number | null {
@@ -553,6 +553,7 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
         <EditAmbassadorDialog
           key={editing.id}
           ambassador={editing}
+          consentState={consents[editing.id]?.state ?? null}
           coaches={coaches}
           onClose={() => setEditingId(null)}
         />
@@ -619,10 +620,10 @@ export function AdminAmbassadorTable({ ambassadors, coaches, features, emptyText
                   </Badge>
                   {consents[ambassador.id] && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                      <span className={`rounded-full px-2 py-0.5 font-medium ${consents[ambassador.id].state === 'GIVEN' ? 'bg-green-50 text-green-800' : consents[ambassador.id].state === 'DECLINED' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
+                      <span className={`rounded-full px-2 py-0.5 font-medium ${consents[ambassador.id].state === 'GIVEN' || consents[ambassador.id].state === 'CLOSED' ? 'bg-green-50 text-green-800' : consents[ambassador.id].state === 'DECLINED' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
                         {consents[ambassador.id].label}
                       </span>
-                      {consents[ambassador.id].state !== 'GIVEN' && askAgainId !== ambassador.id && (
+                      {consents[ambassador.id].state !== 'GIVEN' && consents[ambassador.id].state !== 'CLOSED' && askAgainId !== ambassador.id && (
                         <button type="button"
                           onClick={() => (consents[ambassador.id].state === 'DECLINED' ? setAskAgainId(ambassador.id) : sendAgain(ambassador.id, ambassador.firstName))}
                           disabled={resendingId === ambassador.id}

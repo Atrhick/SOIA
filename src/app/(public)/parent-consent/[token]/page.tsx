@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { consentState } from '@/lib/ambassador-consent/core'
+import { CONSENT_CLOSED_LINE, consentState } from '@/lib/ambassador-consent/core'
 import { loadConsentPage } from '@/lib/ambassador-consent/server'
 import { ParentConsentClient } from './parent-consent-client'
 
@@ -10,6 +10,14 @@ export const metadata: Metadata = { title: 'Parent consent | NowTransformed', ro
 export default async function ParentConsentPage({ params }: { params: { token: string } }) {
   const row = await loadConsentPage(params.token)
   const state = row ? consentState(row, new Date()) : null
+  if (state === 'CLOSED') {
+    return (
+      <div className="max-w-lg mx-auto bg-white border border-gray-200 rounded-2xl p-8 text-center">
+        <h1 className="text-2xl font-bold text-gray-900">No longer needed</h1>
+        <p className="mt-3 text-gray-600">{CONSENT_CLOSED_LINE}</p>
+      </div>
+    )
+  }
   if (!row || state === 'DECLINED' || state === 'EXPIRED') {
     return (
       <div className="max-w-lg mx-auto bg-white border border-gray-200 rounded-2xl p-8 text-center">

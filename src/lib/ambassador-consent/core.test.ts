@@ -71,3 +71,24 @@ describe('parent consent rules', () => {
     expect(hashConsentToken(t)).toBe(hashConsentToken(t))
   })
 })
+
+describe('a request closed because they are 18 or over (QA 2026-12-27)', () => {
+  const now = new Date('2026-12-27T12:00:00Z')
+  const closed = { tokenHash: 'h', requestedAt: new Date('2026-12-26T12:00:00Z'), givenAt: null, declinedAt: null, closedAt: new Date('2026-12-27T10:00:00Z') }
+  it('blocks neither sign-in nor approval, also after a no', () => {
+    expect(consentBlocksSignIn(closed)).toBe(false)
+    expect(approvalBlocked(closed, 'Kai')).toBeNull()
+    expect(consentBlocksSignIn({ ...closed, declinedAt: new Date() })).toBe(false)
+    expect(approvalBlocked({ ...closed, declinedAt: new Date() }, 'Kai')).toBeNull()
+  })
+  it('the link can neither agree nor decline; Send again is refused; the state and label say closed', () => {
+    expect(confirmOutcome(closed, now)).toBe('CLOSED')
+    expect(declineOutcome(closed, now)).toBe('CLOSED')
+    expect(canResend(closed, now)).toMatchObject({ ok: false })
+    expect(consentState(closed, now)).toBe('CLOSED')
+    expect(consentLabel(closed, now, () => 'Dec 27, 2026')).toContain('No parent consent needed')
+  })
+  it('a yes stays a yes', () => {
+    expect(consentState({ ...closed, givenAt: new Date() }, now)).toBe('GIVEN')
+  })
+})

@@ -15,7 +15,7 @@ export async function openConsentRequest(tx: Prisma.TransactionClient, ambassado
   await tx.ambassadorParentConsent.upsert({
     where: { ambassadorId },
     create: { ambassadorId, tokenHash: hashConsentToken(token), requestedAt: now },
-    update: { tokenHash: hashConsentToken(token), requestedAt: now, declinedAt: null, sendCount: { increment: 1 } },
+    update: { tokenHash: hashConsentToken(token), requestedAt: now, declinedAt: null, closedAt: null, sendCount: { increment: 1 } },
   })
   return token
 }
@@ -42,7 +42,7 @@ export async function loadConsentPage(token: string) {
   return prisma.ambassadorParentConsent.findUnique({
     where: { tokenHash: hashConsentToken(token) },
     select: {
-      requestedAt: true, givenAt: true, declinedAt: true, tokenHash: true,
+      requestedAt: true, givenAt: true, declinedAt: true, closedAt: true, tokenHash: true,
       ambassador: { select: { firstName: true, parentFirstName: true, parentLastName: true, parentRelationship: true, coach: { select: { firstName: true, lastName: true } } } },
     },
   })

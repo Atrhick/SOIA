@@ -110,7 +110,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
 
         const include = {
-          ambassadorProfile: { select: { id: true, parentConsent: { select: { givenAt: true } } } },
+          ambassadorProfile: { select: { id: true, parentConsent: { select: { givenAt: true, closedAt: true } } } },
           coachProfile: { select: { id: true } },
         } as const
         // Exact match first; otherwise ignore letter case, but only when exactly one account matches.

@@ -5,6 +5,7 @@
  * isMinor() itself is unchanged: an unknown age still reads as an adult until staff clear the "No date of birth" list.
  */
 import { ageOn } from '@/lib/messaging/guardians'
+import type { ConsentState } from '@/lib/ambassador-consent/core'
 
 export type AgeBand = 'UNDER_18' | 'AGE_18_24' | 'AGE_25_55' | 'AGE_56_PLUS'
 
@@ -50,4 +51,15 @@ export function ageCrossingQuestion(name: string, direction: 'TO_MINOR' | 'TO_AD
   return direction === 'TO_ADULT'
     ? `This makes ${name} 18 or over (${change}). They'll be treated as an adult: no parent step and the adult message rules. Confirm to save.`
     : `This makes ${name} under 18 (${change}). Their parent will be asked to agree, and until they do, ${name} can't sign in. Confirm to save.`
+}
+
+/**
+ * Whether Edit shows the parent fields (and asks the parent on save) for someone under 18 with no parent's answer:
+ * no parent email on file, or no request yet (or only a closed one). A waiting or expired request has "Send again"
+ * on the list instead; a yes or a no is an answer.
+ */
+export function parentAskNeeded(f: { minor: boolean; parentalConsentGiven: boolean; parentEmail: string | null; consent: ConsentState | null }): boolean {
+  if (!f.minor || f.parentalConsentGiven) return false
+  if (f.consent === 'GIVEN' || f.consent === 'DECLINED') return false
+  return !f.parentEmail?.trim() || f.consent === null || f.consent === 'CLOSED'
 }

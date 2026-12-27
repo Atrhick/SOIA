@@ -2,8 +2,10 @@
 
 import { forgetLogin } from '@/lib/login-status'
 import { emailParentLink, openConsentRequest } from '@/lib/ambassador-consent/server'
-import { isMinor } from '@/lib/messaging/guardians'
-import { ageCrossing, ageCrossingQuestion, approvalAgeRefusal, validYmd } from '@/lib/ambassador-age/core'
+import { ageOn, isMinor } from '@/lib/messaging/guardians'
+import { ageCrossing, ageCrossingQuestion, approvalAgeRefusal, parentAskNeeded, validYmd } from '@/lib/ambassador-age/core'
+import { closesOnAdult, consentState } from '@/lib/ambassador-consent/core'
+import crypto from 'crypto'
 import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { approvalBlocked } from '@/lib/ambassador-consent/core'
 import { revalidatePath } from 'next/cache'
@@ -217,7 +219,7 @@ export async function updateAmbassadorStatus(
       where: { id: ambassadorId },
       select: {
         firstName: true, dateOfBirth: true, parentalConsentGiven: true,
-        parentConsent: { select: { givenAt: true, declinedAt: true } },
+        parentConsent: { select: { givenAt: true, declinedAt: true, closedAt: true } },
         user: { select: { journeyProspect: { select: { ageRange: true } } } },
       },
     })
@@ -263,6 +265,9 @@ export async function updateAmbassadorStatus(
 // Admin edit of an ambassador's details. Unlike the coach-side
 // `updateAmbassador`, this can reach any ambassador, reassign the coach, and
 // keeps the login email (User.email) in step with the profile email.
+/** SHA-256 of a lowercased email, for the age-change audit row (no address in the log). */
+const emailHash = (e: string) => crypto.createHash('sha256').update(e.trim().toLowerCase()).digest('hex')
+
 const adminAmbassadorSchema = z.object({
   firstName: z.string().trim().min(1, 'First name is required'),
   lastName: z.string().trim().min(1, 'Last name is required'),
@@ -291,6 +296,8 @@ const adminAmbassadorSchema = z.object({
   parentRelationship: z.string().trim().max(60).optional(),
   /** '1' once the admin has confirmed a change across 18. */
   confirmAgeChange: z.string().optional(),
+  /** '1' when Edit showed the parent fields for someone already under 18 (send the request on save). */
+  sendParentRequest: z.string().optional(),
 })
 
 export async function adminUpdateAmbassador(ambassadorId: string, formData: FormData) {
@@ -325,6 +332,7 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
     parentPhone: field('parentPhone'),
     parentRelationship: field('parentRelationship'),
     confirmAgeChange: field('confirmAgeChange'),
+    sendParentRequest: field('sendParentRequest'),
   })
   if (!validated.success) {
     return { error: validated.error.issues[0]?.message || 'Validation failed' }
@@ -333,7 +341,7 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
 
   const ambassador = await prisma.ambassador.findUnique({
     where: { id: ambassadorId },
-    include: { user: { select: { id: true, email: true } }, parentConsent: { select: { givenAt: true } } },
+    include: { user: { select: { id: true, email: true } }, parentConsent: { select: { tokenHash: true, requestedAt: true, givenAt: true, declinedAt: true, closedAt: true } } },
   })
   if (!ambassador) {
     return { error: 'Ambassador not found' }
@@ -360,16 +368,40 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
   const crossing = dobChanged && dateOfBirth ? ageCrossing(isMinor({ ...ambassador, userId: ambassador.userId ?? "" }), dateOfBirth) : null
   const name = data.firstName || ambassador.firstName
   const parentOnFile = !!ambassador.parentEmail?.trim()
-  const newParent = crossing === 'TO_MINOR' && !parentOnFile
-  if (newParent) {
+  const row = ambassador.parentConsent
+  const now = new Date()
+  // Already under 18 (no crossing) with no parent's yes: Edit shows the parent fields and asks on save (QA).
+  const wasMinor = isMinor({ ...ambassador, userId: ambassador.userId ?? '' })
+  const minorAfter = dateOfBirth ? ageOn(dateOfBirth, now) < 18 : wasMinor
+  const askable = !crossing && parentAskNeeded({ minor: minorAfter, parentalConsentGiven: ambassador.parentalConsentGiven, parentEmail: ambassador.parentEmail, consent: row ? consentState(row, now) : null })
+  const parentInForm = !!(data.parentFirstName || data.parentLastName || data.parentEmail || data.parentPhone || data.parentRelationship)
+  const mustAsk = crossing === 'TO_MINOR' && !parentOnFile
+  const mayAsk = askable && data.sendParentRequest === '1' && parentInForm
+  const writeParent = (mustAsk || mayAsk) && parentInForm
+  if (mustAsk || mayAsk) {
     if (!data.parentFirstName || !data.parentEmail || !data.parentRelationship) {
-      return { error: `${name} would be under 18, so add their parent's first name, email and relationship, then save again.`, needParent: true }
+      return { error: `${name} ${mustAsk ? 'would be' : 'is'} under 18, so add their parent's first name, email and relationship, then save again.`, needParent: true }
     }
     if (data.parentEmail.toLowerCase() === (data.email || ambassador.email || '').toLowerCase()) {
       return { error: "The parent's email must be different from the ambassador's.", needParent: true }
     }
   }
-  const startConsent = crossing === 'TO_MINOR' && !ambassador.parentConsent?.givenAt
+  const startConsent = (crossing === 'TO_MINOR' && !row?.givenAt) || mayAsk
+  // A move to 18 or over closes a request the parent never said yes to (a no stays on record); it stops blocking
+  // sign-in and approval, and the link says it's no longer needed.
+  const closeConsent = crossing === 'TO_ADULT' && closesOnAdult(row)
+  // If the earlier move to under 18 (this same mistake) added the parent, and they're unchanged, take them off.
+  let dropParent = false
+  if (crossing === 'TO_ADULT' && parentOnFile && !ambassador.parentUserId && !row?.givenAt) {
+    const last = await prisma.auditLog.findFirst({
+      where: { action: 'AMBASSADOR_AGE_CHANGED', entityType: 'Ambassador', entityId: ambassadorId },
+      orderBy: { createdAt: 'desc' }, select: { details: true },
+    })
+    try {
+      const d = last?.details ? JSON.parse(last.details) : null
+      dropParent = d?.direction === 'TO_MINOR' && d?.parentAdded === true && d?.parentEmailHash === emailHash(ambassador.parentEmail!)
+    } catch { dropParent = false }
+  }
   if (crossing && data.confirmAgeChange !== '1') {
     return { error: ageCrossingQuestion(name, crossing, ymd(ambassador.dateOfBirth), ymd(dateOfBirth)!), confirmAge: crossing }
   }
@@ -414,10 +446,11 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
     country: data.country || null,
     notes: data.notes || null,
     coachId: data.coachId,
-    ...(newParent
+    ...(writeParent
       ? { parentFirstName: data.parentFirstName!, parentLastName: data.parentLastName || null, parentEmail: data.parentEmail!.toLowerCase(), parentPhone: data.parentPhone || null, parentRelationship: data.parentRelationship! }
       : {}),
     ...(startConsent ? { parentalConsentGiven: false, parentalConsentDate: null } : {}),
+    ...(dropParent ? { parentFirstName: null, parentLastName: null, parentEmail: null, parentPhone: null, parentRelationship: null } : {}),
   }
 
   // Record which fields changed (names only, so the audit log holds no PII).
@@ -429,7 +462,7 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
     }
     return (before ?? null) !== (after ?? null)
   })
-  if (changed.length === 0) {
+  if (changed.length === 0 && !startConsent && !closeConsent) {
     return { success: true }
   }
 
@@ -441,11 +474,30 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
         await tx.auditLog.create({
           data: {
             userId: session.user.id, action: 'AMBASSADOR_AGE_CHANGED', entityType: 'Ambassador', entityId: ambassadorId,
-            details: JSON.stringify({ direction: crossing, from: ymd(ambassador.dateOfBirth), to: ymd(dateOfBirth), consentStarted: startConsent }),
+            details: JSON.stringify({
+              direction: crossing, from: ymd(ambassador.dateOfBirth), to: ymd(dateOfBirth), consentStarted: startConsent,
+              consentClosed: closeConsent, parentRemoved: dropParent,
+              // Lets a quick correction take off a parent this edit added (hash only, no address in the log).
+              ...(writeParent ? { parentAdded: true, parentEmailHash: emailHash(data.parentEmail!) } : {}),
+            }),
           },
         })
       }
-      if (startConsent) consentToken = await openConsentRequest(tx, ambassadorId)
+      if (closeConsent) {
+        await tx.ambassadorParentConsent.updateMany({ where: { ambassadorId, givenAt: null, closedAt: null }, data: { closedAt: now } })
+        await tx.auditLog.create({
+          data: {
+            userId: session.user.id, action: 'PARENT_CONSENT_CLOSED', entityType: 'Ambassador', entityId: ambassadorId,
+            details: JSON.stringify({ reason: 'AGE_CHANGED_TO_ADULT', parentHadSaidNo: !!row?.declinedAt, at: now.toISOString() }),
+          },
+        })
+      }
+      if (startConsent) {
+        consentToken = await openConsentRequest(tx, ambassadorId)
+        if (mayAsk) {
+          await tx.auditLog.create({ data: { userId: session.user.id, action: 'PARENT_CONSENT_REQUESTED', entityType: 'Ambassador', entityId: ambassadorId, details: JSON.stringify({ from: 'ADMIN_EDIT' }) } })
+        }
+      }
 
       if (loginEmailChanges && email) {
         await tx.user.update({ where: { id: ambassador.user!.id }, data: { email } })
@@ -457,10 +509,11 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
           action: 'ADMIN_UPDATE_AMBASSADOR',
           entityType: 'Ambassador',
           entityId: ambassadorId,
-          details: `Updated: ${changed.join(', ')}${loginEmailChanges ? ' (login email changed)' : ''}`,
+          details: `Updated: ${changed.join(', ') || 'nothing'}${loginEmailChanges ? ' (login email changed)' : ''}`,
         },
       })
     })
+    if (closeConsent) forgetLogin(ambassador.userId ?? '')
 
     if (consentToken) {
       const mail = await emailParentLink(ambassadorId, consentToken)
