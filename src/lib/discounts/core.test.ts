@@ -2,7 +2,7 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 import {
   CARD_MIN_CENTS, CODE_ALPHABET, CODE_NOT_WORKING, REFUND_RULE_LINE, codeEditProblem, codeRefusal, coachFeeShowing, countsTowardLimit,
-  chicagoEndOfDay, chicagoYmd, discountFor, discountWords, dollars, generateCode, normalizeCode, priceAfter, refundRuleForStaff, staffCodeProblem,
+  chicagoEndOfDay, chicagoYmd, coveredRestCents, discountFor, discountWords, dollars, generateCode, normalizeCode, priceAfter, refundRuleForStaff, staffCodeProblem,
   type CodeFacts, type UseFacts,
 } from './core'
 import { INVO_CARD_MINIMUM_CENTS } from '@/lib/payments/invo'
@@ -217,5 +217,17 @@ describe('code end dates: end of day in Chicago (QA 4)', () => {
   })
   it('late evening in Chicago is still that day (the 90-day default uses the Chicago date)', () => {
     expect(chicagoYmd(new Date('2027-03-01T05:30:00Z'))).toBe('2027-02-28')
+  })
+})
+
+describe('the "we cover anything under $2.99" note (QA on f990a8e)', () => {
+  it('only when nothing is left to pay and the leftover is between 0 and the card minimum', () => {
+    expect(coveredRestCents(9900, 0, 9800)).toBe(100)
+    expect(coveredRestCents(9900, 0, 9900)).toBe(0)
+    expect(coveredRestCents(9900, 0, 9900 - 299)).toBe(0)
+    expect(coveredRestCents(9900, 299, 9601)).toBe(0)
+  })
+  it('a corrected code (row still at $9.90 to pay) never shows the note', () => {
+    expect(coveredRestCents(9900, 990, 990)).toBe(0)
   })
 })

@@ -93,6 +93,16 @@ export function priceAfter(listCents: number, codeCents: number): Price {
   return { listCents: list, discountCents: list - due, dueCents: due, coveredRestCents: rest }
 }
 
+/**
+ * The "we cover anything under $2.99" note: only when nothing is left to pay and what the code alone would
+ * have left is more than 0 and under the card minimum. Otherwise 0 (no note). Shared by Join and the fee card.
+ */
+export function coveredRestCents(listCents: number, dueCents: number, codeOffCents: number): number {
+  if (dueCents !== 0) return 0
+  const rest = Math.round(listCents) - Math.round(codeOffCents)
+  return rest > 0 && rest < CARD_MIN_CENTS ? rest : 0
+}
+
 export const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`
 
 // ---------- who may use a code ----------

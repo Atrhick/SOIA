@@ -16,7 +16,7 @@ import { prospectRoleConfig } from '@/lib/get-involved/roles'
 import { notifyAdmins } from '@/lib/get-involved/server'
 import { meetUsDone, type CoachPathFacts } from '@/lib/coach-path/core'
 import { onlinePaymentAvailableFor } from '@/lib/payments'
-import { COACH_FEE_REMINDER_DAYS, coachFeeShowing, discountFor, dollars, refundRuleForStaff } from '@/lib/discounts/core'
+import { COACH_FEE_REMINDER_DAYS, coachFeeShowing, coveredRestCents, discountFor, dollars, refundRuleForStaff } from '@/lib/discounts/core'
 import { listCentsOf, settleDiscount, lockPayment } from '@/lib/discounts/server'
 import { coachFeeReceiptEmail, coachFeeReminderEmail } from './emails'
 
@@ -112,7 +112,7 @@ export async function loadCoachFee(userId: string, coachProfileId: string | null
     listCents: list,
     discountCents: row.discountCents ?? 0,
     dueCents: due,
-    coveredRestCents: use ? Math.max(0, list - codeOff - due) : 0,
+    coveredRestCents: use ? coveredRestCents(list, due, codeOff) : 0,
     code: use?.code.code ?? null,
     givenByStaff: !!use && use.code.givenToProspectId === row.prospectId,
     online: onlinePaymentAvailableFor('ONE_TIME'),

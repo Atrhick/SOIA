@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { billingLabel, coachFeeAfterJoinCents, formatDollars, journeyPosition, paysAtJoin, priceLabel, stagePath } from '@/lib/get-involved/core'
 import prisma from '@/lib/prisma'
-import { discountFor, REFUND_RULE_LINE } from '@/lib/discounts/core'
+import { coveredRestCents, discountFor, REFUND_RULE_LINE } from '@/lib/discounts/core'
 import { listCentsOf } from '@/lib/discounts/server'
 import { noteWaitingForTerms, termsNotReady, TERMS_NOT_READY } from '@/lib/get-involved/terms-ready'
 import { journeyFactsFor, journeyLinkUsable, prospectForJourney } from '@/lib/get-involved/journey'
@@ -85,7 +85,7 @@ export default async function JoinPage({ params, searchParams }: { params: { tok
       kind: 'payment', ...base,
       amount: formatDollars(dueCents), billing: billingLabel(cfg.billing),
       list: formatDollars(listCents), discount: listCents - dueCents > 0 ? formatDollars(listCents - dueCents) : null, dueCents,
-      coveredRest: held && listCents - codeOffCents - dueCents > 0 ? formatDollars(listCents - codeOffCents - dueCents) : null,
+      coveredRest: held && coveredRestCents(listCents, dueCents, codeOffCents) > 0 ? formatDollars(coveredRestCents(listCents, dueCents, codeOffCents)) : null,
       code: held?.code.code ?? null, givenByTeam: !!held && held.code.givenToProspectId === p.id,
       // Codes: one-time fees only, adults only.
       codesAllowed: cfg.billing === 'ONE_TIME' && p.ageRange !== 'UNDER_18' && pay?.status === 'PENDING',
