@@ -1,5 +1,6 @@
 'use server'
 
+import { forgetLogin } from '@/lib/login-status'
 import { revalidatePath } from 'next/cache'
 import { sendWelcomeInvite } from '@/lib/welcome-invite'
 import { auth } from '@/lib/auth'
@@ -198,6 +199,7 @@ export async function deleteCoach(coachId: string) {
     // Deleting the User cascades to the CoachProfile and everything hanging
     // off it, so this is one statement rather than a manual teardown.
     await prisma.user.delete({ where: { id: coach.userId } })
+    forgetLogin(coach.userId)
 
     await prisma.auditLog.create({
       data: {
@@ -319,6 +321,7 @@ export async function updateCoachUserStatus(
       where: { id: coachProfile.userId },
       data: { status },
     })
+    forgetLogin(coachProfile.userId)
 
     // Log the action
     await prisma.auditLog.create({

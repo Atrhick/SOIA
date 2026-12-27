@@ -1,5 +1,6 @@
 'use server'
 
+import { forgetLogin } from '@/lib/login-status'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
@@ -185,6 +186,7 @@ export async function updateUserRole(userId: string, newRole: string) {
 
     // A main role can't also be an extra one.
     const current = await prisma.user.findUnique({ where: { id: userId }, select: { extraRoles: true } })
+    forgetLogin(userId)
     const user = await prisma.user.update({
       where: { id: userId },
       data: { role: newRole as typeof validRoles[number], extraRoles: (current?.extraRoles ?? []).filter((r) => r !== newRole) },
@@ -237,6 +239,7 @@ export async function deleteUser(userId: string) {
       if (blocked) return blocked
       // Delete user (cascading deletes should handle related records)
       await tx.user.delete({ where: { id: userId } })
+      forgetLogin(userId)
       return null
     })
     if (refused) return { error: refused }
@@ -522,6 +525,7 @@ export async function setUserRoles(input: z.infer<typeof setRolesSchema>) {
         })
       }
       await tx.user.update({ where: { id: userId }, data: { role: split.role, extraRoles: split.extraRoles } })
+      forgetLogin(userId)
       await tx.auditLog.create({
         data: {
           userId: session.user.id,

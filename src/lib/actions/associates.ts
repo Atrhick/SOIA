@@ -1,5 +1,6 @@
 'use server'
 
+import { forgetLogin } from '@/lib/login-status'
 import crypto from 'crypto'
 import bcrypt from 'bcryptjs'
 import { auth } from '@/lib/auth'
@@ -275,6 +276,7 @@ export async function setAssociateStatus(associateId: string, active: boolean) {
       data: { status: active ? 'ACTIVE' : 'SUSPENDED' },
     }),
   ])
+  forgetLogin(profile.userId)
 
   await audit(ctx.session.user.id, active ? 'ACTIVATE_ASSOCIATE' : 'DEACTIVATE_ASSOCIATE', associateId, {})
   revalidatePath('/admin/associates')
@@ -293,6 +295,7 @@ export async function deleteAssociate(associateId: string) {
 
   // AssociateProfile cascades from User, so deleting the user removes both.
   await prisma.user.delete({ where: { id: profile.userId } })
+  forgetLogin(profile.userId)
 
   await audit(ctx.session.user.id, 'DELETE_ASSOCIATE', associateId, {
     name: `${profile.firstName} ${profile.lastName}`,
