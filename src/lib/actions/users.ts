@@ -133,11 +133,15 @@ export async function createUser(formData: FormData) {
     // Email them a one-time link to set their own password. After the user is
     // created, so a mail failure can never roll back the account - the admin
     // still has the password they typed as a fallback.
-    const invite = await sendWelcomeInvite(
-      user.id,
-      validated.data.firstName || '',
-      validated.data.role.toLowerCase()
-    )
+    // An ambassador made here has no ambassador profile yet, so the link would lead nowhere: hold the email until a
+    // coach adds them as an ambassador (QA 2026-12-27). The form says so.
+    const invite = validated.data.role === 'AMBASSADOR'
+      ? { sent: false, error: undefined }
+      : await sendWelcomeInvite(
+          user.id,
+          validated.data.firstName || '',
+          validated.data.role.toLowerCase()
+        )
 
     revalidatePath('/admin/users')
     return {
