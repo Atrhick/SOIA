@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { auth } from '@/lib/auth'
 import { loadCoachPathOverview, loadCourseChoices, loadEarlierChecklistCounts } from '@/lib/coach-path/admin-data'
 import { loadCoachReadyCourse } from '@/lib/coach-path/coach-ready'
+import { loadSafetyPage } from '@/lib/coach-path/safety-page-server'
 import { CoachReadyCoursePicker } from '@/components/coach-path/coach-ready-course-picker'
 import { groupsMissingSecondAdult } from '@/lib/groups/second-adult-server'
 import { checkInOverview, type CheckInRow } from '@/lib/groups/check-in-server'
@@ -31,7 +32,7 @@ function Stat({ label, value, warn, href }: { label: string; value: number; warn
 export default async function CoachPathPage() {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') redirect('/login')
-  const [o, course, courses, earlier, noSecond, ci] = await Promise.all([loadCoachPathOverview(), loadCoachReadyCourse(), loadCourseChoices(), loadEarlierChecklistCounts(), groupsMissingSecondAdult(), checkInOverview()])
+  const [o, course, courses, earlier, noSecond, ci, safety] = await Promise.all([loadCoachPathOverview(), loadCoachReadyCourse(), loadCourseChoices(), loadEarlierChecklistCounts(), groupsMissingSecondAdult(), checkInOverview(), loadSafetyPage()])
   const readOnly = !!session.user.isImpersonating
   const c = o.counts
   return (
@@ -180,6 +181,14 @@ export default async function CoachPathPage() {
               : `Chosen: ${course.title}. Coaches still see "Coming soon" because ${course.status !== 'PUBLISHED' ? 'it is not published' : course.quizQuestions === 0 ? 'it has no quiz questions' : 'it is not open to coaches'}.`}
         </p>
         <CoachReadyCoursePicker current={course?.id ?? null} courses={courses} disabled={!!session.user.isImpersonating} />
+      </section>
+
+      <section aria-labelledby="safety-h" className={card}>
+        <h2 id="safety-h" className="text-lg font-semibold text-gray-900">Safety page</h2>
+        <p className="text-sm text-gray-700">
+          {safety.publishedAt ? 'Published. Ambassadors, parents and coaches see "Who to tell" in their menu.' : 'Not published. Nobody but admins can see it. It needs the safety contact and a backup, each with a phone number, and Pervis\'s approval.'}
+        </p>
+        <Link href="/admin/coach-path/safety" className="mt-2 inline-block text-sm font-semibold text-primary-700 underline">Edit the safety page</Link>
       </section>
 
       <section aria-labelledby="list-h" className={card}>

@@ -1,3 +1,4 @@
+import { publishedSafetyPage } from '@/lib/coach-path/safety-page-server'
 import { headers } from 'next/headers'
 import { coachPathLinkWanted } from '@/lib/coach-path/coach-ready'
 import { redirect } from 'next/navigation'
@@ -145,17 +146,19 @@ export default async function DashboardLayout({
   // Admins have Running costs under System; anyone else sees it only when granted the feature.
   const showRunningCosts = role !== 'ADMIN' && (await canViewRunningCosts({ id: session.user.id, role }))
 
-  const [enabledFeatures, showOnboarding, showEventPlans, hideInvites] = await Promise.all([
+  const [enabledFeatures, showOnboarding, showEventPlans, hideInvites, showSafetyPage] = await Promise.all([
     featuresPromise.catch(() => undefined),
     onboardingOpenPromise,
     eventPlansPromise,
     role === 'AMBASSADOR' ? invitePageOff(session.user.id).catch(() => false) : Promise.resolve(false),
+    // Release 3: "Who to tell" only once the safety page is published.
+    role === 'COACH' || role === 'AMBASSADOR' || role === 'PARENT' ? publishedSafetyPage().then(Boolean).catch(() => false) : Promise.resolve(false),
   ])
 
   return (
     <MobileNavProvider>
     <div className="min-h-screen bg-gray-50">
-      <Sidebar role={role} showRunningCosts={showRunningCosts} enabledFeatures={enabledFeatures} showOnboarding={showOnboarding} showEventPlans={showEventPlans} hideInvites={hideInvites} badges={Object.keys(badges).length ? badges : undefined} />
+      <Sidebar role={role} showRunningCosts={showRunningCosts} enabledFeatures={enabledFeatures} showOnboarding={showOnboarding} showEventPlans={showEventPlans} hideInvites={hideInvites} showSafetyPage={showSafetyPage} badges={Object.keys(badges).length ? badges : undefined} />
       <Header user={{
         email: viewingEmail ?? session.user.email,
         role: session.user.role,

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { ChevronDown, Home, Inbox, Mail, X } from 'lucide-react'
+import { ChevronDown, Home, Inbox, Mail, ShieldCheck, X } from 'lucide-react'
 import { ASSOCIATE_LABELS, isAssociateRole, type AssociateRole } from '@/lib/roles'
 import { useMobileNav } from '@/components/dashboard/mobile-nav'
 import {
@@ -40,6 +40,8 @@ interface SidebarProps {
   showEventPlans?: boolean
   /** Release B: hide the Invites group (invite page off). */
   hideInvites?: boolean
+  /** Release 3: the safety page is published, so "Who to tell" shows (coach, ambassador, parent). */
+  showSafetyPage?: boolean
 }
 
 // Parents: their home (their child's details) and the conversations they were added to.
@@ -157,7 +159,7 @@ function NavGroup({
   )
 }
 
-export function Sidebar({ role, badges, showRunningCosts = false, enabledFeatures, showOnboarding = true, showEventPlans = false, hideInvites = false }: SidebarProps) {
+export function Sidebar({ role, badges, showRunningCosts = false, enabledFeatures, showOnboarding = true, showEventPlans = false, hideInvites = false, showSafetyPage = false }: SidebarProps) {
   const pathname = usePathname()
   const mobileNav = useMobileNav()
 
@@ -199,9 +201,10 @@ export function Sidebar({ role, badges, showRunningCosts = false, enabledFeature
         showOnboarding,
         showEventPlans,
         hideInvites,
+        showSafetyPage,
         extraGroups: showRunningCosts && role !== 'ADMIN' ? [RUNNING_COSTS_GROUP] : [],
       }),
-    [menuRole, featureKey, showOnboarding, showEventPlans, hideInvites, showRunningCosts, role]
+    [menuRole, featureKey, showOnboarding, showEventPlans, hideInvites, showSafetyPage, showRunningCosts, role]
   )
 
   const current = activeHref(menu, pathname, basePath)
@@ -324,7 +327,7 @@ export function Sidebar({ role, badges, showRunningCosts = false, enabledFeature
           {role === 'SUB_ADMIN'
             ? renderFlatNav(subAdminLinks)
             : role === 'PARENT'
-              ? renderFlatNav(parentLinks)
+              ? renderFlatNav(showSafetyPage ? [...parentLinks, { href: '/safety', label: 'Who to tell', icon: ShieldCheck }] : parentLinks)
               : renderMenu()}
         </nav>
 

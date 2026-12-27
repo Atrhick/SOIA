@@ -102,6 +102,13 @@ function revalidateCollaboration() {
 
 // ============ CHANNELS ============
 
+/** An archived channel (deleteChannel) is kept exactly as it was: nothing in it is edited, deleted or removed. */
+const ARCHIVED_CHANNEL = 'This channel was deleted, so its messages can no longer be changed.'
+async function channelArchived(channelId: string): Promise<boolean> {
+  const c = await prisma.collaborationChannel.findUnique({ where: { id: channelId }, select: { archivedAt: true } })
+  return !!c?.archivedAt
+}
+
 export async function getChannels() {
   const session = await auth()
   if (!session) {
@@ -525,6 +532,7 @@ export async function deletePost(postId: string) {
     if (!post) {
       return { error: 'Post not found' }
     }
+    if (await channelArchived(post.channelId)) return { error: ARCHIVED_CHANNEL }
 
     // Only admin or author can delete
     if (session.user.role !== 'ADMIN' && post.authorId !== session.user.id) {
@@ -1620,6 +1628,8 @@ export async function removeAttachment(attachmentId: string) {
     if (!attachment) {
       return { error: 'Attachment not found' }
     }
+    const attChannel = attachment.post?.channelId ?? (attachment.reply ? (await prisma.channelPost.findUnique({ where: { id: attachment.reply.postId }, select: { channelId: true } }))?.channelId : null)
+    if (attChannel && (await channelArchived(attChannel))) return { error: ARCHIVED_CHANNEL }
 
     // Only author or admin can remove
     const authorId = attachment.post?.authorId || attachment.reply?.authorId
@@ -1810,6 +1820,7 @@ export async function updatePost(postId: string, content: string) {
     if (post.deletedAt) {
       return { error: DELETED_MESSAGE }
     }
+    if (await channelArchived(post.channelId)) return { error: ARCHIVED_CHANNEL }
 
     // Only author or admin can edit
     if (post.authorId !== session.user.id && session.user.role !== 'ADMIN') {
@@ -1872,6 +1883,7 @@ export async function updateReply(replyId: string, content: string) {
     if (!reply) {
       return { error: 'Reply not found' }
     }
+    if (await channelArchived(reply.post.channelId)) return { error: ARCHIVED_CHANNEL }
 
     // Only author or admin can edit
     if (reply.authorId !== session.user.id && session.user.role !== 'ADMIN') {

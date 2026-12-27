@@ -11,6 +11,7 @@ import prisma from '@/lib/prisma'
 import { alertNotClear, refreshCoachReady } from '@/lib/coach-path/server'
 import { overrideProblem, type CoachPathFacts } from '@/lib/coach-path/core'
 import { COACH_PATH_FEATURE } from '@/lib/coach-path/coach-ready'
+import { updateCoachPathSettings } from '@/lib/coach-path/safety-page-server'
 import { dropNotClearSecondAdult, failedLine } from '@/lib/groups/sync-server'
 
 type Result = { ok: true; message: string } | { ok: false; error: string }
@@ -149,13 +150,8 @@ export async function setCoachReadyCourse(courseId: unknown): Promise<Result> {
     const c = await prisma.lMSCourse.findUnique({ where: { id: p.data }, select: { id: true } })
     if (!c) return { ok: false, error: 'That course no longer exists.' }
   }
-  const row = await prisma.featureConfig.findUnique({ where: { feature: COACH_PATH_FEATURE }, select: { settings: true } })
-  const settings = { ...((row?.settings as Record<string, unknown> | null) ?? {}), courseId: p.data }
-  await prisma.featureConfig.upsert({
-    where: { feature: COACH_PATH_FEATURE },
-    create: { feature: COACH_PATH_FEATURE, isEnabled: true, enabledForCoaches: true, enabledForAmbassadors: false, settings },
-    update: { settings },
-  })
+  // Under the settings row lock, so the safety page kept in the same settings is never overwritten.
+  await updateCoachPathSettings((settings) => ({ ...settings, courseId: p.data }))
   await prisma.auditLog.create({ data: { userId: me.id, action: 'COACH_PATH_COURSE_SET', entityType: 'FeatureConfig', entityId: COACH_PATH_FEATURE, details: JSON.stringify({ courseId: p.data }) } })
   revalidatePath('/admin/coach-path')
   revalidatePath('/coach/onboarding')

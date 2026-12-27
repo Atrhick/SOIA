@@ -21,8 +21,8 @@ const HOME = { ADMIN: '/admin', COACH: '/coach', AMBASSADOR: '/ambassador' } as 
 // Links added after round 8 (2026-12-09). Everything else must be in the old menus.
 const ADDED_AFTER_R8 = {
   ADMIN: ['/admin/coach-path', '/admin/plans', '/admin/discount-codes'],
-  COACH: ['/coach/plans'],
-  AMBASSADOR: ['/ambassador/plans'],
+  COACH: ['/coach/plans', '/safety'],
+  AMBASSADOR: ['/ambassador/plans', '/safety'],
 } as const
 
 describe('round 8 menus keep every old link', () => {
@@ -50,10 +50,10 @@ describe('round 8 menus keep every old link', () => {
     })
   }
 
-  it('link counts: the old 38 / 29 / 22 plus Event plans (and admin Coach path, Discount codes)', () => {
+  it('link counts: the old 38 / 29 / 22 plus Event plans, Who to tell (and admin Coach path, Discount codes)', () => {
     expect(allLinks(menuFor('ADMIN'))).toHaveLength(41)
-    expect(allLinks(menuFor('COACH'))).toHaveLength(30)
-    expect(allLinks(menuFor('AMBASSADOR'))).toHaveLength(23)
+    expect(allLinks(menuFor('COACH'))).toHaveLength(31)
+    expect(allLinks(menuFor('AMBASSADOR'))).toHaveLength(24)
     expect(OLD_MENUS.ADMIN).toHaveLength(38)
     expect(OLD_MENUS.COACH).toHaveLength(29)
     expect(OLD_MENUS.AMBASSADOR).toHaveLength(22)
@@ -99,7 +99,7 @@ describe('labels and groups as approved', () => {
         ['Learning', ['Courses', 'Knowledge base', 'Surveys & quizzes']],
         ['Messages', ['Direct messages', 'Channels', 'Files']],
       ],
-      footer: ['Get help'],
+      footer: ['Get help', 'Who to tell'],
     })
   })
 
@@ -112,7 +112,7 @@ describe('labels and groups as approved', () => {
         ['Business', ['Business idea', 'Program pages']],
         ['Messages', ['Direct messages', 'Channels']],
       ],
-      footer: ['Profile', 'Get help'],
+      footer: ['Profile', 'Get help', 'Who to tell'],
     })
   })
 
@@ -274,5 +274,14 @@ describe('invite page off (Release B)', () => {
     expect(off.groups.some((g) => g.id === 'invites')).toBe(false)
     expect(off.groups.length).toBe(on.groups.length - 1)
     expect(allLinks(off).some((l) => l.href.includes('one-a-day') || l.href.includes('my-team') || l.href.includes('invite-profile'))).toBe(false)
+  })
+})
+
+describe('Who to tell (safety page, Release 3)', () => {
+  it('hidden until the page is published', () => {
+    for (const role of ['COACH', 'AMBASSADOR'] as const) {
+      expect(allLinks(visibleMenu(menuFor(role), { showOnboarding: true })).map((l) => l.href)).not.toContain('/safety')
+      expect(allLinks(visibleMenu(menuFor(role), { showOnboarding: true, showSafetyPage: true })).map((l) => l.href)).toContain('/safety')
+    }
   })
 })

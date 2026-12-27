@@ -313,6 +313,9 @@ export const PAUSE_POLICY: Record<string, Partial<Record<PauseClass, string[]>>>
   'src/lib/actions/site-pages.ts': {
     allowed: ['getSitePage', 'getSitePages', 'updateSitePage'],
   },
+  'src/lib/actions/safety-page.ts': {
+    staff: ['publishSafetyPage', 'saveSafetyPage', 'unpublishSafetyPage'],
+  },
   'src/lib/actions/sponsored-seat.ts': {
     blocked: ['offerSponsoredSeat', 'resendPartnerCode'],
     allowed: ['undoSponsoredSeatOffer'],

@@ -151,3 +151,21 @@ describe('direct messages and channels are never lost (QA on cb93ab8)', () => {
     expect(db.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'CHANNEL_ARCHIVED', entityId: 'c1' }) })
   })
 })
+
+describe('an archived channel stays exactly as it was (QA on 945b241)', () => {
+  it('no edit, reply edit, delete or attachment removal', async () => {
+    as('coach', 'COACH')
+    const LINE = 'This channel was deleted, so its messages can no longer be changed.'
+    db.collaborationChannel.findUnique.mockResolvedValue({ archivedAt: new Date() })
+    db.channelPost.findUnique.mockResolvedValue({ ...POST })
+    db.channelPostReply.findUnique.mockResolvedValue({ id: 'r1', authorId: 'coach', postId: 'p1', content: 'x', post: { channelId: 'c1', deletedAt: null } })
+    db.postAttachment.findUnique.mockResolvedValue({ id: 'a1', post: { authorId: 'coach', channelId: 'c1' }, reply: null })
+    expect(await updatePost('p1', 'KEEPME changed')).toEqual({ error: LINE })
+    expect(await updateReply('r1', 'KEEPME changed')).toEqual({ error: LINE })
+    expect(await deletePost('p1')).toEqual({ error: LINE })
+    expect(await removeAttachment('a1')).toEqual({ error: LINE })
+    expect(db.channelPost.updateMany).not.toHaveBeenCalled()
+    expect(db.channelPostReply.updateMany).not.toHaveBeenCalled()
+    expect(db.postAttachment.updateMany).not.toHaveBeenCalled()
+  })
+})
