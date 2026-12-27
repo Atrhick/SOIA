@@ -11,7 +11,7 @@ import prisma from '@/lib/prisma'
 import { alertNotClear, refreshCoachReady } from '@/lib/coach-path/server'
 import { overrideProblem, type CoachPathFacts } from '@/lib/coach-path/core'
 import { COACH_PATH_FEATURE } from '@/lib/coach-path/coach-ready'
-import { dropNotClearSecondAdult } from '@/lib/groups/sync-server'
+import { dropNotClearSecondAdult, failedLine } from '@/lib/groups/sync-server'
 
 type Result = { ok: true; message: string } | { ok: false; error: string }
 
@@ -91,7 +91,15 @@ export async function recordBackgroundCheck(coachId: unknown, input: unknown): P
     await alertNotClear(id.data, wasReady).catch((e) => console.error('[COACH-PATH] not-clear alert failed', e))
     // Second adult in anyone's group: out of the chat and future invites at once, admins told (the groups carry on).
     const c = await prisma.coachProfile.findUnique({ where: { id: id.data }, select: { userId: true, firstName: true, lastName: true } })
-    if (c) await dropNotClearSecondAdult(c.userId, `${c.firstName} ${c.lastName}`.trim()).catch((e) => console.error('[COACH-PATH] second adult removal failed', e))
+    if (c) {
+      const drop = await dropNotClearSecondAdult(c.userId, `${c.firstName} ${c.lastName}`.trim()).catch((e) => {
+        console.error('[COACH-PATH] second adult removal failed', e)
+        return { removed: [] as string[], failed: ['their groups (we could not check which)'] }
+      })
+      // The admin who saved the check sees it too, not just "Background check saved."
+      if (drop.failed.length && r.ok) return { ...r, message: `${r.message} ${failedLine(drop.failed)}` }
+      if (drop.removed.length && r.ok) return { ...r, message: `${r.message} We took them out as second adult of: ${drop.removed.join(', ')}.` }
+    }
   }
   return r
 }

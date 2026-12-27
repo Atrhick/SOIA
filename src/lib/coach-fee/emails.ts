@@ -24,6 +24,8 @@ export function coachFeeReceiptEmail(p: { firstName: string; roleLabel: string; 
        ${receiptLinesHtml({ ...p, covered })}
        ${covered ? '' : `<p style="${SMALL}">${esc(REFUND_RULE_LINE)}</p>`}`,
       { label: 'Open my coach path', url: appUrl('/coach/onboarding') },
+      '',
+      { audience: 'team' },
     ),
   }
 }
@@ -37,6 +39,7 @@ export function coachFeeReminderEmail(p: { firstName: string; roleLabel: string;
        <p style="${SMALL}">${esc(REFUND_RULE_LINE)}</p>`,
       { label: 'Open my coach path', url: appUrl('/coach/onboarding') },
       `<p style="${SMALL}">This is the only reminder we'll send about it.</p>`,
+      { audience: 'team' },
     ),
   }
 }

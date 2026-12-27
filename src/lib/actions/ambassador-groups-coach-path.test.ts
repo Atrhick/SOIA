@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // ambassadors who are already theirs. Refused after a NOT_CLEAR background check, and never for
 // someone else's ambassador.
 const { db, state } = vi.hoisted(() => {
-  const state = { bg: null as string | null, own: ['a-own-1', 'a-own-2'], upserts: [] as string[], groupsMade: 0, hadGroups: 1, minor: [] as string[], readyCoaches: ['u-ready'], admins: ['u-admin'], made: null as null | Record<string, unknown> }
+  const state = { bg: null as string | null, own: ['a-own-1', 'a-own-2'], upserts: [] as string[], groupsMade: 0, hadGroups: 1, minor: [] as string[], readyCoaches: ['u-ready'], admins: ['u-admin'], made: null as null | Record<string, unknown>, groupSecond: null as string | null, role: 'COACH', changes: [] as unknown[], notices: [] as unknown[], updates: [] as unknown[], notClear: [] as string[] }
   const any = (): unknown => new Proxy({}, { get: () => vi.fn(async () => ({ id: 'x' })) })
   const db: Record<string, unknown> = {
     coachProfile: {
@@ -13,6 +13,7 @@ const { db, state } = vi.hoisted(() => {
     },
     user: {
       findUnique: vi.fn(async (a: { where: { id: string } }) => ({ id: a.where.id, status: 'ACTIVE', role: state.admins.includes(a.where.id) ? 'ADMIN' : 'COACH', extraRoles: [] })),
+      count: vi.fn(async (a: { where: { id: string } }) => (state.notClear.includes(a.where.id) ? 1 : 0)),
     },
     ambassador: {
       findMany: vi.fn(async (a: { where: { id: { in: string[] }; coachId: string } }) =>
@@ -20,10 +21,14 @@ const { db, state } = vi.hoisted(() => {
     },
     ambassadorGroup: {
       count: vi.fn(async () => state.hadGroups),
-      findUnique: vi.fn(async () => ({ id: 'g1', coachId: 'c1', channelId: null, coach: { id: 'c1', userId: 'u-coach' } })),
+      findUnique: vi.fn(async () => ({ id: 'g1', coachId: 'c1', channelId: null, secondAdultUserId: state.groupSecond, coach: { id: 'c1', userId: 'u-coach' } })),
+      update: vi.fn(async (a: unknown) => { state.updates.push(a); return {} }),
       findUniqueOrThrow: vi.fn(async () => ({ id: 'g1', channelId: null, coach: { userId: 'u-coach' }, members: [], sessions: [] })),
     },
-    ambassadorGroupMember: { upsert: vi.fn(async (a: { create: { ambassadorId: string } }) => { state.upserts.push(a.create.ambassadorId); return {} }) },
+    auditLog: { create: vi.fn(async () => ({})) },
+    ambassadorGroupMember: {
+      findMany: vi.fn(async () => state.own.map((id) => ({ ambassador: { id, userId: `u-${id}`, dateOfBirth: state.minor.includes(id) ? new Date('2013-01-01') : null, parentUserId: null, parentEmail: null } }))),
+      upsert: vi.fn(async (a: { create: { ambassadorId: string } }) => { state.upserts.push(a.create.ambassadorId); return {} }) },
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => {
       const tx = new Proxy({}, { get: (_t, model) => (model === 'ambassadorGroup' ? { create: vi.fn(async (a: { data: Record<string, unknown> }) => { state.groupsMade++; state.made = a.data; return { id: 'g-new' } }) } : any()) })
       return fn(tx)
@@ -32,14 +37,20 @@ const { db, state } = vi.hoisted(() => {
   return { db, state }
 })
 vi.mock('@/lib/prisma', () => ({ prisma: db, default: db }))
-vi.mock('@/lib/auth', () => ({ auth: vi.fn(async () => ({ user: { id: 'u-coach', role: 'COACH' } })) }))
+vi.mock('@/lib/auth', () => ({ auth: vi.fn(async () => (state.role === 'ADMIN' ? { user: { id: 'u-admin', role: 'ADMIN' } } : { user: { id: 'u-coach', role: 'COACH' } })) }))
+vi.mock('@/lib/groups/second-adult-notify', () => ({ notifySecondAdult: vi.fn(async (...a: unknown[]) => { state.notices.push(a) }) }))
+vi.mock('@/lib/groups/sync-server', async (orig) => ({
+  ...(await orig<typeof import('@/lib/groups/sync-server')>()),
+  syncGroupMembership: vi.fn(async () => {}),
+  changeSecondAdult: vi.fn(async (...a: unknown[]) => { state.changes.push(a); return true }),
+}))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
-import { addGroupMembers, createGroup } from './ambassador-groups'
+import { addGroupMembers, archiveGroup, createGroup, setGroupSecondAdult } from './ambassador-groups'
 
 const form = (ambassadorIds: string[]) => ({ name: 'Tuesday group', meetingWeekday: 2, meetingTime: '18:00', timezone: 'America/Chicago', durationMin: 60, startDate: '2027-01-05', weeks: 2, ambassadorIds })
 
-beforeEach(() => { state.bg = null; state.upserts.length = 0; state.groupsMade = 0; state.hadGroups = 1; state.minor = []; state.made = null })
+beforeEach(() => { state.bg = null; state.upserts.length = 0; state.groupsMade = 0; state.hadGroups = 1; state.minor = []; state.made = null; state.groupSecond = null; state.role = 'COACH'; state.changes = []; state.notices = []; state.updates = []; state.notClear = [] })
 
 describe('groups while catching up', () => {
   it('a catching-up coach (no path row, not Ready) starts a group with their own ambassadors', async () => {
@@ -95,5 +106,46 @@ describe('second adult on a new group (part 3)', () => {
     expect(await createGroup({ ...form(['a-own-1']), secondAdultUserId: 'u-not-ready' })).toEqual({ error: expect.stringMatching(/can’t be the second adult/) })
     expect(await createGroup({ ...form(['a-own-1']), secondAdultUserId: 'u-coach' })).toEqual({ error: expect.stringMatching(/can’t be the second adult/) })
     expect(state.groupsMade).toBe(0)
+  })
+})
+
+describe('second adult after creation (QA on ea5ed90)', () => {
+  it('adding an under-18 to a group with no second adult is refused, nothing written', async () => {
+    state.minor = ['a-own-1']
+    expect(await addGroupMembers('g1', ['a-own-1'])).toEqual({ error: 'Choose a second adult first. Anyone under 18 always has two adults in their group.' })
+    expect(state.upserts).toEqual([])
+  })
+  it('allowed once the group has one; adults always allowed', async () => {
+    state.minor = ['a-own-1']
+    state.groupSecond = 'u-ready'
+    expect(await addGroupMembers('g1', ['a-own-1'])).toMatchObject({ success: true })
+    state.groupSecond = null
+    expect(await addGroupMembers('g1', ['a-own-2'])).toMatchObject({ success: true })
+  })
+  it('bringing back an archived group with an under-18 needs a second adult first', async () => {
+    state.minor = ['a-own-1']
+    expect(await archiveGroup('g1', false)).toEqual({ error: expect.stringMatching(/Choose a second adult first/) })
+    expect(state.updates).toEqual([])
+    state.groupSecond = 'u-ready'
+    expect(await archiveGroup('g1', false)).toMatchObject({ success: true })
+  })
+  it('the coach chooses one while there is none, and the chosen person is told', async () => {
+    expect(await setGroupSecondAdult('g1', 'u-ready')).toMatchObject({ success: true })
+    expect(state.changes).toEqual([['g1', null, 'u-ready']])
+    expect(state.notices).toEqual([['g1', 'u-ready', null, true]])
+  })
+  it('once one is set, only admins change it; the old one is told too', async () => {
+    state.groupSecond = 'u-ready'
+    expect(await setGroupSecondAdult('g1', 'u-admin')).toEqual({ error: expect.stringMatching(/Only the admin team/) })
+    expect(state.changes).toEqual([])
+    state.role = 'ADMIN'
+    expect(await setGroupSecondAdult('g1', 'u-admin')).toMatchObject({ success: true })
+    expect(state.notices).toEqual([['g1', 'u-admin', 'u-ready', false]])
+  })
+  it('a NOT_CLEAR admin is refused', async () => {
+    state.role = 'ADMIN'
+    state.notClear = ['u-admin']
+    expect(await setGroupSecondAdult('g1', 'u-admin')).toEqual({ error: expect.stringMatching(/can’t be the second adult/) })
+    expect(state.changes).toEqual([])
   })
 })

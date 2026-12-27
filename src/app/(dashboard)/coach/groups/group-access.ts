@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 
-/** For coach group pages: the group's own coach, or an admin. Anyone else goes to /login. */
+/** For coach group pages: the group's own coach, or an admin. Another coach (a second adult, say) goes to /coach/groups; anyone else to /login. */
 export async function requireGroupPageAccess(groupId: string) {
   const session = await auth()
   if (!session?.user) redirect('/login')
@@ -13,7 +13,7 @@ export async function requireGroupPageAccess(groupId: string) {
   })
   if (!group) redirect('/coach/groups')
   const isAdmin = role === 'ADMIN' || role === 'SUB_ADMIN'
-  if (!isAdmin && !(role === 'COACH' && group.coach.userId === session.user.id)) redirect('/login')
+  if (!isAdmin && !(role === 'COACH' && group.coach.userId === session.user.id)) redirect(role === 'COACH' ? '/coach/groups' : '/login')
   return { session, group }
 }
 

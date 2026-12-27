@@ -6,9 +6,10 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { buildWeeklySchedule, isValidTimeZone, parseHHMM } from '@/lib/groups/schedule'
 import { chatUserIds } from '@/lib/groups/members'
-import { ambSelect, calendarUserIds, syncGroupMembership } from '@/lib/groups/sync-server'
+import { ambSelect, calendarUserIds, changeSecondAdult, syncGroupMembership } from '@/lib/groups/sync-server'
+import { notifySecondAdult } from '@/lib/groups/second-adult-notify'
 import { checkSecondAdult, coachHadGroup } from '@/lib/groups/second-adult-server'
-import { SECOND_ADULT_NEEDED, secondAdultRequired } from '@/lib/groups/second-adult'
+import { SECOND_ADULT_NEEDED, secondAdultRequired, under18NeedsSecond } from '@/lib/groups/second-adult'
 import { isMinor } from '@/lib/messaging/guardians'
 import { coachMayRunGroups } from '@/lib/coach-path/server'
 import { GROUPS_ON_HOLD_ADMIN, GROUPS_ON_HOLD_COACH } from '@/lib/coach-path/core'
@@ -182,6 +183,7 @@ export async function createGroup(
       { timeout: 30000 },
     )
     revalidateGroups(groupId)
+    if (secondAdultUserId) await notifySecondAdult(groupId, secondAdultUserId, null, actor.session.user.role === 'COACH')
     return { success: true, groupId }
   } catch (error) {
     console.error('createGroup failed:', error)
@@ -252,6 +254,12 @@ export async function archiveGroup(groupId: string, archived = true): Promise<Re
   const g = await getManagedGroup(groupId)
   if ('error' in g) return { error: g.error ?? 'Something went wrong.' }
   if (g.session.user.isImpersonating) return { error: 'You cannot archive a group while viewing as someone else.' }
+  if (!archived && !g.group.secondAdultUserId) {
+    // Bringing a group back: an under-18 in it needs a second adult first.
+    const members = await prisma.ambassadorGroupMember.findMany({ where: { groupId, leftAt: null }, select: { ambassador: { select: ambSelect } } })
+    const refusal = under18NeedsSecond({ anyUnder18: members.some((m) => isMinor({ ...m.ambassador, userId: m.ambassador.userId ?? '' })), hasSecondAdult: false })
+    if (refusal) return { error: refusal }
+  }
   await prisma.ambassadorGroup.update({ where: { id: groupId }, data: { isActive: !archived } })
   revalidateGroups(groupId)
   return { success: true }
@@ -270,8 +278,11 @@ export async function addGroupMembers(groupId: string, ambassadorIds: string[]):
   const unique = Array.from(new Set(ids.data))
   // Coach path: members are always the coach's own ambassadors (checked below); refused after a NOT_CLEAR check.
   if (!(await coachMayRunGroups(g.group.coachId))) return { error: g.session.user.role === 'COACH' ? GROUPS_ON_HOLD_COACH : GROUPS_ON_HOLD_ADMIN }
-  const found = await prisma.ambassador.findMany({ where: { id: { in: unique }, coachId: g.group.coachId }, select: { id: true } })
+  const found = await prisma.ambassador.findMany({ where: { id: { in: unique }, coachId: g.group.coachId }, select: ambSelect })
   if (found.length !== unique.length) return { error: 'You can only add your own ambassadors.' }
+  // Anyone under 18 always has two adults: no under-18 joins a group with no second adult (current members carry on).
+  const refusal = under18NeedsSecond({ anyUnder18: found.some((a) => isMinor({ ...a, userId: a.userId ?? '' })), hasSecondAdult: !!g.group.secondAdultUserId })
+  if (refusal) return { error: refusal }
   try {
     for (const a of found) {
       await prisma.ambassadorGroupMember.upsert({
@@ -338,31 +349,37 @@ export async function markAttendance(input: z.input<typeof attendanceSchema>): P
 }
 
 /**
- * Admins only: choose, change or clear a group's second adult. The old one leaves the chat and future invites,
- * the new one joins. Checked on the server: a Ready coach or an admin, never the group's own coach.
+ * Choose, change or clear a group's second adult. Admins (ADMIN) any time; the group's own coach only while it
+ * has none (once one is set, only admins change it). The old one leaves the chat and future invites, the new one
+ * joins, in ONE transaction with the change. Checked on the server: a Ready coach or an admin, never the group's
+ * own coach, never NOT_CLEAR. The new one gets a notice and an email; the old one a notice.
  */
 export async function setGroupSecondAdult(groupId: string, userId: string | null): Promise<Result> {
   const g = await getManagedGroup(groupId)
   if ('error' in g) return { error: g.error ?? 'Something went wrong.' }
-  if (g.session.user.role !== 'ADMIN') return { error: 'Only the admin team can change the second adult.' }
   if (g.session.user.isImpersonating) return { error: 'You cannot change this while viewing as someone else.' }
+  const role = g.session.user.role as string
   const next = typeof userId === 'string' && userId ? userId : null
   const old = g.group.secondAdultUserId
+  const isOwnCoach = role === 'COACH' && g.group.coach.userId === g.session.user.id
+  if (role !== 'ADMIN' && !(isOwnCoach && !old && next)) {
+    return { error: isOwnCoach ? 'Only the admin team can change the second adult once one is chosen.' : 'Only the admin team can change the second adult.' }
+  }
   if (next === old) return { success: true }
   if (next) {
     const problem = await checkSecondAdult(next, g.group.coach.userId)
     if (problem) return { error: problem }
   }
   try {
-    const r = await prisma.ambassadorGroup.updateMany({ where: { id: groupId, secondAdultUserId: old }, data: { secondAdultUserId: next } })
-    if (!r.count) return { error: 'Someone else just changed this. Please reload the page.' }
-    await syncMembership(groupId, old ? [old] : [])
-    await prisma.auditLog.create({ data: { userId: g.session.user.id, action: 'GROUP_SECOND_ADULT', entityType: 'AmbassadorGroup', entityId: groupId, details: JSON.stringify({ from: old, to: next }) } }).catch(() => {})
-    revalidateGroups(groupId)
-    revalidatePath('/admin/coach-path')
-    return { success: true }
+    if (!(await changeSecondAdult(groupId, old, next))) return { error: 'Someone else just changed this. Please reload the page.' }
   } catch (error) {
     console.error('setGroupSecondAdult failed:', error)
-    return { error: 'Could not save that. Please try again.' }
+    return { error: 'Could not save that. Nothing was changed. Please try again.' }
   }
+  await prisma.auditLog.create({ data: { userId: g.session.user.id, action: 'GROUP_SECOND_ADULT', entityType: 'AmbassadorGroup', entityId: groupId, details: JSON.stringify({ from: old, to: next }) } }).catch(() => {})
+  await notifySecondAdult(groupId, next, old, isOwnCoach)
+  revalidateGroups(groupId)
+  revalidatePath('/admin/coach-path')
+  revalidatePath(`/admin/coaches/${g.group.coachId}`)
+  return { success: true }
 }

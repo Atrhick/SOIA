@@ -4,11 +4,15 @@ import { CalendarPlus, ClipboardCheck, ArrowLeft, ListChecks } from 'lucide-reac
 import { requireGroupPageAccess, formatMeeting } from '../group-access'
 import { WEEKDAYS } from '@/lib/groups/weekdays'
 import { GroupDetailClient } from './group-detail-client'
-import { adultName } from '@/lib/groups/second-adult-server'
+import { adultName, eligibleSecondAdults } from '@/lib/groups/second-adult-server'
+import { SecondAdultPicker } from '@/components/groups/second-adult-picker'
 
 export default async function GroupDetailPage({ params }: { params: { id: string } }) {
-  const { group } = await requireGroupPageAccess(params.id)
+  const { group, session } = await requireGroupPageAccess(params.id)
   const secondName = await adultName(group.secondAdultUserId)
+  // The group's own coach chooses one while there is none; after that only admins change it (coach record).
+  const coachMayPick = !group.secondAdultUserId && session.user.role === 'COACH' && !session.user.isImpersonating
+  const pickOptions = coachMayPick ? await eligibleSecondAdults(group.coach.userId) : []
 
   const [members, coachAmbassadors, sessions] = await Promise.all([
     prisma.ambassadorGroupMember.findMany({
@@ -73,8 +77,9 @@ export default async function GroupDetailPage({ params }: { params: { id: string
       <section className="space-y-3 rounded-xl border bg-white p-4">
         <h2 className="text-lg font-semibold text-gray-900">Second adult</h2>
         <p className="text-gray-700">
-          {secondName ? `${secondName} joins the group chat and the meetings.` : 'No second adult yet.'}
+          {secondName ? `${secondName} joins the group chat and the meetings.` : 'No second adult yet. Anyone under 18 can join this group once it has one.'}
         </p>
+        {coachMayPick && (pickOptions.length ? <SecondAdultPicker groupId={group.id} current={null} options={pickOptions} forCoach /> : <p className="text-sm text-gray-600">Nobody can be picked yet. Please get in touch with the team.</p>)}
       </section>
 
       <section className="rounded-xl border bg-white p-4">

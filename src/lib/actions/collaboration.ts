@@ -1378,13 +1378,40 @@ export async function getMentionableUsers(channelId: string) {
     // Safeguarding: an under-18's email goes only to admins and their current coach, never to the other
     // adults in a shared (e.g. event plan team) channel.
     const minorEmails = await minorEmailSubjects(users.map((u) => u.id))
+    // Emails in this list go only to admins, to a weekly group's own coach (in that group's chat) and to a coach
+    // for their own ambassadors; everyone else sees names only (QA 2026-12-27: a group's second adult and other
+    // adults must not collect parents' or ambassadors' addresses).
+    const viewerIsAdmin = session.user.role === 'ADMIN'
+    const group = viewerIsAdmin ? null : await prisma.ambassadorGroup.findFirst({ where: { channelId }, select: { coach: { select: { userId: true } } } })
+    const viewerIsGroupCoach = !!group && group.coach.userId === session.user.id
+    const coachOf = new Map<string, string | null>()
+    if (!viewerIsAdmin && !viewerIsGroupCoach && session.user.role === 'COACH') {
+      const ambs = await prisma.ambassador.findMany({ where: { userId: { in: memberIds } }, select: { userId: true, coach: { select: { userId: true } } } })
+      for (const a of ambs) if (a.userId) coachOf.set(a.userId, a.coach?.userId ?? null)
+    }
+    const mayGetEmail = (id: string) => viewerIsAdmin || viewerIsGroupCoach || coachOf.get(id) === session.user.id
+    // A parent with no profile name shows by the name on their child's record, else "<child>'s parent", never an email.
+    const parentIds = users.filter((u) => u.role === 'PARENT').map((u) => u.id)
+    const parentName = new Map<string, string>()
+    if (parentIds.length) {
+      const kids = await prisma.ambassador.findMany({
+        where: { parentUserId: { in: parentIds } },
+        select: { parentUserId: true, userId: true, firstName: true, parentFirstName: true, parentLastName: true },
+        orderBy: { firstName: 'asc' },
+      })
+      for (const k of kids.sort((x, y) => Number(memberIds.includes(y.userId ?? '')) - Number(memberIds.includes(x.userId ?? '')))) {
+        if (!k.parentUserId || parentName.has(k.parentUserId)) continue
+        const own = `${k.parentFirstName ?? ''} ${k.parentLastName ?? ''}`.trim()
+        parentName.set(k.parentUserId, own || `${k.firstName}'s parent`)
+      }
+    }
 
     return {
       users: users.map(u => ({
         id: u.id,
-        email: dmEmail(u, viewer, u.id === session.user.id, minorEmails),
+        email: u.id === session.user.id || mayGetEmail(u.id) ? dmEmail(u, viewer, u.id === session.user.id, minorEmails) : '',
         role: u.role,
-        name: dmDisplayName(u, viewer),
+        name: u.role === 'PARENT' && parentName.has(u.id) ? parentName.get(u.id)! : u.role === 'PARENT' ? dmDisplayName({ ...u, email: '' }, viewer) || 'A parent' : dmDisplayName(u, viewer),
       }))
     }
   } catch (error) {

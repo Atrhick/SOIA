@@ -191,7 +191,7 @@ export function GroupForm({
           </label>
           <p className="mb-2 text-sm text-gray-600">
             {!hadGroupBefore
-              ? 'Your first group runs beside someone who has done it before.'
+              ? 'Your first group always has a second adult beside you.'
               : anyUnder18
                 ? 'A group with anyone under 18 always has two adults.'
                 : 'Someone to run the group with you.'}{' '}

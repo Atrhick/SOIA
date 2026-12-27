@@ -9,6 +9,8 @@ export interface StaffGroupRow {
   under18: boolean
   secondAdultUserId: string | null
   secondAdultName: string | null
+  /** Set when the second adult no longer covers the group (login off, check not clear). */
+  gap: string | null
   options: SecondAdultOption[]
 }
 
@@ -26,8 +28,8 @@ export function CoachGroupsStaff({ groups, readOnly }: { groups: StaffGroupRow[]
                 {' '}· {g.members} member{g.members === 1 ? '' : 's'}{g.under18 ? ' · has an under-18' : ''}{g.isActive ? '' : ' · archived'}
               </span>
             </p>
-            <p className={`text-sm ${!g.secondAdultName && g.under18 && g.isActive ? 'font-semibold text-amber-800' : 'text-gray-700'}`}>
-              Second adult: {g.secondAdultName ?? 'none yet'}
+            <p className={`text-sm ${(!g.secondAdultName || g.gap) && g.under18 && g.isActive ? 'font-semibold text-amber-800' : 'text-gray-700'}`}>
+              Second adult: {g.secondAdultName ?? 'none yet'}{g.gap ? ` (${g.gap})` : ''}
             </p>
             {!readOnly && g.isActive && <SecondAdultPicker groupId={g.id} current={g.secondAdultUserId} options={g.options} />}
           </li>
