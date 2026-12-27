@@ -283,10 +283,38 @@ export interface RoleConfig {
 
 const ADULT: AgeRangeValue[] = ['AGE_18_24', 'AGE_25_55', 'AGE_56_PLUS']
 
+/**
+ * The coach call questions (approved by the owner 2026-12-26): the default for the three coach roles. The host
+ * asks them on the discovery call and types the answers. Each has a "Listen for" hint that only the host sees,
+ * only while the text is still this default (coachQuestionHint); it is never saved or shown to the prospect.
+ */
+export const COACH_CALL_QUESTIONS: { text: string; hint: string }[] = [
+  {
+    text: 'When you were starting out, what did someone do for you, or what do you wish they had done? How would you do that for a young person?',
+    hint: 'They talk about the young person, not only about themselves.',
+  },
+  {
+    text: 'Tell me about a commitment you kept even when life got busy. How did you do it?',
+    hint: 'A real example, and how they got around what was in the way.',
+  },
+  {
+    text: 'A young person in your group texts you late one night: \u201cCan I tell you something? Please don\u2019t tell anyone.\u201d What do you write back, and what do you do next?',
+    hint: "They're kind, they don't promise to keep a secret, and they bring in another adult.",
+  },
+]
+const COACH_ROLES_DEFAULT: GetInvolvedRoleValue[] = ['COACH', 'COACH_SERVICE_PROVIDER', 'RESOURCE_CENTER_OWNER']
+
+/** The host-only "Listen for" line for a coach call question, while its text is still the default. */
+export function coachQuestionHint(text: string): string | null {
+  return COACH_CALL_QUESTIONS.find((q) => q.text === text.trim())?.hint ?? null
+}
+
 function makeDefault(role: GetInvolvedRoleValue, label: string, whoFor: string, ageRanges: AgeRangeValue[], priceCents: number, billing: RoleBillingValue, priceNote: string | null = null): RoleConfig {
   return {
     role, label, whoFor, ageRanges, active: true, priceCents, priceNote, billing,
-    questions: [1, 2, 3].map((n) => ({ text: `[${label} question ${n}: being rewritten]`, type: 'SHORT_TEXT' as const, choices: [] })),
+    questions: COACH_ROLES_DEFAULT.includes(role)
+      ? COACH_CALL_QUESTIONS.map((q) => ({ text: q.text, type: 'SHORT_TEXT' as const, choices: [] }))
+      : [1, 2, 3].map((n) => ({ text: `[${label} question ${n}: being rewritten]`, type: 'SHORT_TEXT' as const, choices: [] })),
     orientationUrl: null,
     orientationMinutes: role === 'COACH' ? 40 : null,
     orientationPoints: ['[Key point 1 about the role]', '[Key point 2 about the role]', '[Key point 3 about the role]'],
@@ -397,6 +425,9 @@ export function parseQuestions(json: unknown, fallback: AssessmentQuestion[]): A
     const q = arr[i] as Record<string, unknown> | undefined
     const fb = fallback[i] ?? { text: `[Question ${i + 1}]`, type: 'SHORT_TEXT' as const, choices: [] }
     if (!q || typeof q !== 'object' || !str(q.text).trim()) return { ...fb, choices: [...fb.choices] }
+    // A saved question still in [bracket] text takes the default when the default is really written
+    // (the coach call questions), so live rows pick it up without retyping. A written question is never replaced.
+    if (/\[[^\]\n]{2,}\]/.test(str(q.text)) && !/\[[^\]\n]{2,}\]/.test(fb.text)) return { ...fb, choices: [...fb.choices] }
     const type = (['SHORT_TEXT', 'CHOICE', 'SCALE_1_5'] as const).find((t) => t === q.type) ?? 'SHORT_TEXT'
     const choices = type === 'CHOICE' && Array.isArray(q.choices) ? q.choices.map((c) => str(c, 200).trim()).filter(Boolean).slice(0, 8) : []
     // A choice question needs at least two options; otherwise treat it as short text.
@@ -645,6 +676,18 @@ export function isCoachRole(role: string | null | undefined): boolean {
 export function statusAfterRoleChosen(role: GetInvolvedRoleValue): 'ASSESSMENT_PENDING' | 'DONATION_HANDOFF' | 'ORIENTATION_COMPLETED' {
   return role === 'SPONSOR' ? 'DONATION_HANDOFF' : isCoachRole(role) ? 'ORIENTATION_COMPLETED' : 'ASSESSMENT_PENDING'
 }
+
+/**
+ * The coach questions the host asks on the call: the role's questions minus any still in [bracket] text
+ * (not written yet). Empty = none to ask; the host sees a note instead and no answer is required.
+ */
+export function coachQuestionsToAsk(questions: { text: string }[]): string[] {
+  return questions.map((q) => q.text).filter((t) => t.trim() && !/\[[^\]\n]{2,}\]/.test(t))
+}
+export const COACH_QUESTIONS_MISSING = "The coach questions haven't been written yet. An admin can add them in Role Settings."
+
+/** One friendly reminder this many days after the coach's link to Join went out, if they haven't joined. */
+export const COACH_JOIN_REMINDER_DAYS = 3
 
 /** The host's typed answers for a coach role: one per question, 1 to 2000 characters each. */
 export const COACH_ANSWER_MAX = 2000

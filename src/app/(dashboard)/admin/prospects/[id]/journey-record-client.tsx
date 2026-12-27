@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Check, Copy, Loader2 } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { addProspectNote, assignCoachAndCreateLogin, changeProspectRole, markProspectNotAFit, resendAssessmentQuestions, sendBookingLink } from '@/lib/actions/journey-admin'
+import { addProspectNote, assignCoachAndCreateLogin, changeProspectRole, markProspectNotAFit, resendAssessmentQuestions, resendCoachJoinLink, sendBookingLink } from '@/lib/actions/journey-admin'
 import type { ActivityItem, RecordData, StepItem } from './record-data'
 import { ADMIN_TZ, adminClock } from './admin-time'
 
@@ -26,7 +26,7 @@ function fmt(isoStr: string, withTime = true) {
   return withTime ? `${day} ${time}` : day
 }
 
-type Dlg = null | 'booking' | 'resend' | 'role' | 'notfit'
+type Dlg = null | 'booking' | 'resend' | 'resendJoin' | 'role' | 'notfit'
 
 export function JourneyRecordClient({ record: r, readOnly }: { record: RecordData; readOnly: boolean }) {
   const [dlg, setDlg] = useState<Dlg>(null)
@@ -78,6 +78,7 @@ export function JourneyRecordClient({ record: r, readOnly }: { record: RecordDat
           <div className="flex flex-wrap gap-2 lg:justify-end lg:shrink-0">
             {r.can.sendBooking && <button type="button" onClick={() => setDlg('booking')} className={`h-10 px-4 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 bg-primary-700 text-white hover:bg-primary-800 ${FOCUS}`}>Send booking link</button>}
             {r.can.resend && <button type="button" onClick={() => setDlg('resend')} className={`${BTN_OUTLINE} border-primary-300 text-primary-800 hover:bg-primary-50`}>Resend questions</button>}
+            {r.can.resendJoin && <button type="button" onClick={() => setDlg('resendJoin')} className={`${BTN_OUTLINE} border-primary-300 text-primary-800 hover:bg-primary-50`}>Resend the link to join</button>}
             {r.can.changeRole && r.roleOptions.length > 0 && (
               <button type="button" onClick={() => setDlg('role')} className={`${BTN_OUTLINE} border-primary-300 text-primary-800 hover:bg-primary-50`}>{r.role ? 'Change role' : 'Choose role'}</button>
             )}
@@ -116,6 +117,7 @@ export function JourneyRecordClient({ record: r, readOnly }: { record: RecordDat
 
       {dlg === 'booking' && <BookingDialog r={r} onClose={() => setDlg(null)} onDone={done} />}
       {dlg === 'resend' &&<ResendDialog r={r} onClose={() => setDlg(null)} onDone={done} />}
+      {dlg === 'resendJoin' && <ResendJoinDialog r={r} onClose={() => setDlg(null)} onDone={done} />}
       {dlg === 'role' && <RoleDialog r={r} onClose={() => setDlg(null)} onDone={done} />}
       {dlg === 'notfit' && <NotFitDialog r={r} onClose={() => setDlg(null)} onDone={done} />}
     </div>
@@ -474,6 +476,18 @@ function ResendDialog({ r, onClose, onDone }: DlgProps) {
       <form onSubmit={submit} className="space-y-3">
         {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
         <Footer busy={busy} onClose={onClose} label="Send the questions" />
+      </form>
+    </Shell>
+  )
+}
+
+function ResendJoinDialog({ r, onClose, onDone }: DlgProps) {
+  const { busy, err, submit } = useSubmit(() => resendCoachJoinLink(r.id), onDone)
+  return (
+    <Shell title="Resend the link to join?" onClose={onClose} description={<>We&apos;ll email {r.email} the link to join as {r.roleLabel} again. It works for 14 days, and any older link stops working.</>}>
+      <form onSubmit={submit} className="space-y-3">
+        {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
+        <Footer busy={busy} onClose={onClose} label="Send the link" />
       </form>
     </Shell>
   )

@@ -20,9 +20,10 @@ export async function sendAssessmentInviteAfterCall(prospectId: string, _hostUse
 }
 
 /** Coach roles: the link to Join instead of the questions (coach path, Release 2). Never throws. */
-export async function sendCoachJoinLinkAfterCall(prospectId: string): Promise<void> {
+export async function sendCoachJoinLinkAfterCall(prospectId: string): Promise<boolean> {
   const r = await sendCoachJoinLink(prospectId)
   if (!r.ok) console.error('[GET-INVOLVED] coach join link after call not sent:', r.error)
+  return r.ok
 }
 
 /** Sponsor / donor: send the giving page (the role's handoffUrl, else /journey/[token]/give). Never throws. */

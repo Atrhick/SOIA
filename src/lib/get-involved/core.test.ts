@@ -189,7 +189,7 @@ describe('role defaults', () => {
 
 describe('stored settings', () => {
   it('merges a row over the defaults and always gives 3 questions', () => {
-    const cfg = roleConfigFromRow('COACH', { label: 'Coach', priceCents: 12000, billing: 'ONE_TIME', priceNote: null, questions: [{ text: 'Why?', type: 'CHOICE', choices: ['a'] }], ageRanges: ['AGE_25_55', 'BAD'] })
+    const cfg = roleConfigFromRow('SERVICE_PROVIDER', { label: 'Coach', priceCents: 12000, billing: 'ONE_TIME', priceNote: null, questions: [{ text: 'Why?', type: 'CHOICE', choices: ['a'] }], ageRanges: ['AGE_25_55', 'BAD'] })
     expect(cfg.priceCents).toBe(12000)
     expect(cfg.ageRanges).toEqual(['AGE_25_55'])
     expect(cfg.questions).toHaveLength(3)
@@ -197,6 +197,19 @@ describe('stored settings', () => {
     expect(cfg.questions[1].text).toContain('being rewritten')
     expect(cfg.saved).toBe(true)
     expect(roleConfigFromRow('COACH', null).saved).toBe(false)
+  })
+  it('coach roles default to the approved call questions; saved [bracket] text takes them, written text stays', async () => {
+    const { COACH_CALL_QUESTIONS, coachQuestionHint } = await import('./core')
+    for (const role of ['COACH', 'COACH_SERVICE_PROVIDER', 'RESOURCE_CENTER_OWNER'] as const) {
+      expect(roleConfigFromRow(role, null).questions.map((q) => q.text)).toEqual(COACH_CALL_QUESTIONS.map((q) => q.text))
+    }
+    const saved = roleConfigFromRow('COACH', { questions: [{ text: '[Coach question 1: being rewritten]', type: 'SHORT_TEXT' }, { text: 'Our own question?', type: 'SHORT_TEXT' }, { text: '[Coach question 3: being rewritten]', type: 'SHORT_TEXT' }] })
+    expect(saved.questions.map((q) => q.text)).toEqual([COACH_CALL_QUESTIONS[0].text, 'Our own question?', COACH_CALL_QUESTIONS[2].text])
+    expect(COACH_CALL_QUESTIONS[2].text).toContain('\u201cCan I tell you something? Please don\u2019t tell anyone.\u201d')
+    expect(coachQuestionHint(COACH_CALL_QUESTIONS[2].text)).toBe("They're kind, they don't promise to keep a secret, and they bring in another adult.")
+    expect(coachQuestionHint('Our own question?')).toBeNull()
+    // Other roles keep their placeholders (still hidden from the host by coachQuestionsToAsk).
+    expect(roleConfigFromRow('SERVICE_PROVIDER', null).questions[0].text).toContain('being rewritten')
   })
   it('round-trips through a snapshot', () => {
     const snap = roleConfigSnapshot(DEFAULT_ROLE_CONFIGS.BUSINESS_AFFILIATE)
@@ -358,5 +371,15 @@ describe('coach roles (coach path, Release 2): no assessment email, no orientati
     expect(coachAnswerErrors(3, ['a', 'b'])).toMatch(/each coach question/)
     expect(coachAnswerErrors(3, null)).toMatch(/each coach question/)
     expect(coachAnswerErrors(1, ['x'.repeat(2001)])).toMatch(/2,000/)
+  })
+})
+
+describe('coach questions the host asks (QA fix 5)', () => {
+  it('drops questions still in [bracket] text; none left = nothing to ask', async () => {
+    const { coachQuestionsToAsk, COACH_QUESTIONS_MISSING } = await import('./core')
+    expect(coachQuestionsToAsk([{ text: '[Coach question 1: being rewritten]' }, { text: 'Why coach?' }, { text: '  ' }])).toEqual(['Why coach?'])
+    expect(coachQuestionsToAsk([{ text: '[Coach question 1: being rewritten]' }, { text: '[Q2 to write]' }])).toEqual([])
+    expect((await import('./core')).coachAnswerErrors(0, [])).toBeNull()
+    expect(COACH_QUESTIONS_MISSING).toBe("The coach questions haven't been written yet. An admin can add them in Role Settings.")
   })
 })

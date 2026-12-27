@@ -5,7 +5,7 @@
 import prisma from '@/lib/prisma'
 import {
   ASSESSMENT_REMINDER_DAYS, JourneyStage, STAGE_LABELS, StoredAnswer, ageRangeLabel, canAnswerAssessment, canChooseRole, canMarkNotAFit,
-  isGetInvolvedRole, isPaidRole, journeyPosition, journeyStages, priceLabel, roleLabel, rolesForAge, stagePath, LINK_VALID_DAYS,
+  isCoachRole, isGetInvolvedRole, isPaidRole, journeyPosition, journeyStages, priceLabel, roleLabel, rolesForAge, stagePath, LINK_VALID_DAYS,
   waitingForCoach,
 } from '@/lib/get-involved/core'
 import { journeyFactsFor, journeyLinkUsable } from '@/lib/get-involved/journey'
@@ -58,7 +58,7 @@ export interface RecordData {
   payment: { status: string; amount: number; method: string; paidAt: string | null; billing: string | null; failure: string | null } | null
   login: { joinedAt: string | null; email: string | null } | null
   link: { url: string; label: string; expiresAt: string | null; usable: boolean } | null
-  can: { sendBooking: boolean; sendBookingBlocked: string | null; resend: boolean; changeRole: boolean; changeRoleBlockedReason: string | null; notAFit: boolean; assignCoach: boolean }
+  can: { sendBooking: boolean; sendBookingBlocked: string | null; resend: boolean; resendJoin: boolean; changeRole: boolean; changeRoleBlockedReason: string | null; notAFit: boolean; assignCoach: boolean }
   /** Active coaches, only filled when can.assignCoach. */
   coachOptions: { id: string; name: string }[]
   roleOptions: { value: string; label: string; price: string }[]
@@ -179,6 +179,7 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
   if (p.nudge1SentAt) activity.push({ at: p.nudge1SentAt.toISOString(), text: 'Reminder to book a call (day 2).', by: 'automatic', kind: 'email' })
   if (p.nudge2SentAt) activity.push({ at: p.nudge2SentAt.toISOString(), text: 'Last reminder to book a call (day 7).', by: 'automatic', kind: 'email' })
   if (p.parentConsentRequestedAt) activity.push({ at: p.parentConsentRequestedAt.toISOString(), text: `Parent consent email sent${p.parentEmail ? ` to ${p.parentEmail}` : ''}.`, by: 'automatic', kind: 'email' })
+  if (p.joinLinkSentAt) activity.push({ at: p.joinLinkSentAt.toISOString(), text: `Link to join emailed.${p.joinReminderSentAt ? ' Reminder sent.' : ''}`, by: null, kind: 'email' })
   if (p.assessmentSentAt) activity.push({ at: p.assessmentSentAt.toISOString(), text: `${cfg?.label ?? 'Role'} assessment emailed.${p.assessmentSubmittedAt ? '' : ' Not answered yet.'}`, by: null, kind: 'email' })
   if (p.assessmentReminderSentAt) activity.push({ at: p.assessmentReminderSentAt.toISOString(), text: 'Assessment reminder sent.', by: 'automatic', kind: 'email' })
   if (p.orientationReminderSentAt) activity.push({ at: p.orientationReminderSentAt.toISOString(), text: 'Orientation reminder sent.', by: 'automatic', kind: 'email' })
@@ -271,6 +272,8 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
       sendBooking: p.status === 'FORM_SUBMITTED' && !p.discoveryCalls.some((c) => c.status === 'BOOKED'),
       sendBookingBlocked: p.emailOptOutAt ? 'They asked us to stop emailing them. Reach them by phone or text instead.' : null,
       resend: canAnswerAssessment(p.status) && isGetInvolvedRole(p.journeyRole) && p.journeyRole !== 'SPONSOR',
+      // Coach roles waiting to join (coach path, Release 2): the link to Join can be sent again.
+      resendJoin: p.status === 'ORIENTATION_COMPLETED' && isCoachRole(p.journeyRole) && !termsAccepted && !p.userId,
       changeRole,
       changeRoleBlockedReason: p.status === 'DISCOVERY_BOOKED' ? 'Record the call on the Discovery Calls page first.' : termsAccepted ? 'They have accepted the terms, so the role is fixed.' : null,
       notAFit: canMarkNotAFit(p.status),

@@ -10,7 +10,7 @@ import { revalidatePath } from 'next/cache'
 import type { Session } from 'next-auth'
 import prisma from '@/lib/prisma'
 import { auth } from '@/lib/auth'
-import { GET_INVOLVED_ROLES, canAnswerAssessment, canChooseRole, canMarkNotAFit, isGetInvolvedRole } from '@/lib/get-involved/core'
+import { GET_INVOLVED_ROLES, canAnswerAssessment, canChooseRole, canMarkNotAFit, isCoachRole, isGetInvolvedRole } from '@/lib/get-involved/core'
 import { afterNotAFitEmails, chooseRole, markNotAFit } from '@/lib/get-involved/journey'
 import { prospectRoleConfig } from '@/lib/get-involved/roles'
 import { sendAssessmentInvite, sendCoachJoinLink } from '@/lib/get-involved/journey-steps'
@@ -44,7 +44,7 @@ async function journeyProspect(id: string) {
     where: { id },
     select: {
       id: true, firstName: true, lastName: true, email: true, ageRange: true, parentEmail: true, invitedById: true,
-      status: true, journeyToken: true, journeyRole: true, roleConfigSnapshot: true, roleTermsAcceptedAt: true, assessmentSentAt: true,
+      status: true, journeyToken: true, journeyRole: true, roleConfigSnapshot: true, roleTermsAcceptedAt: true, assessmentSentAt: true, joinLinkSentAt: true, userId: true, emailOptOutAt: true,
     },
   })
 }
@@ -72,6 +72,28 @@ export async function resendAssessmentQuestions(prospectId: string): Promise<Res
   if (!sent.ok) return { error: `${sent.error} Please try again.` }
   refresh(p.id)
   return { success: true, message: `Questions sent to ${p.email}${p.ageRange === 'UNDER_18' && p.parentEmail ? ' and their parent' : ''}.` }
+}
+
+/** Coach roles waiting to join: email the link to Join again (fresh 14-day link; older links stop working). */
+export async function resendCoachJoinLink(prospectId: string): Promise<Result> {
+  const g = await requireAdmin()
+  if (!g.session) return { error: g.error }
+  const id = idSchema.safeParse(prospectId)
+  if (!id.success) return { error: 'Prospect not found.' }
+  const p = await journeyProspect(id.data)
+  if (!p || !p.journeyToken) return { error: 'Prospect not found.' }
+  if (p.status !== 'ORIENTATION_COMPLETED' || !isCoachRole(p.journeyRole) || p.roleTermsAcceptedAt || p.userId) {
+    return { error: 'The link to join can only be resent while they are waiting to join as a coach.' }
+  }
+  if (p.joinLinkSentAt && Date.now() - p.joinLinkSentAt.getTime() < 60_000) {
+    return { error: 'The link was sent less than a minute ago. Please wait before sending again.' }
+  }
+  if (p.emailOptOutAt) return { error: 'They asked us to stop emailing them. Reach them by phone or text instead.' }
+  await prisma.auditLog.create({ data: { userId: g.session.user.id, action: 'RESEND_COACH_JOIN_LINK', entityType: 'Prospect', entityId: p.id, details: JSON.stringify({ role: p.journeyRole }) } })
+  const sent = await sendCoachJoinLink(p.id)
+  if (!sent.ok) return { error: 'The email did not go out. Please try again in a minute.' }
+  refresh(p.id)
+  return { success: true, message: `Link to join sent to ${p.email}. It works for 14 days; older links no longer work.` }
 }
 
 /** Email them a fresh link to pick a call time (only while they still need to book). */
@@ -147,7 +169,7 @@ export async function changeProspectRole(prospectId: string, input: z.input<type
     sent = (await sendAssessmentInvite(p.id)).ok
   }
   refresh(p.id)
-  if (!sent) return { success: true, message: `Role ${p.journeyRole ? 'changed' : 'set'} to ${r.config.label}, but the email could not be sent.${r.status === 'ORIENTATION_COMPLETED' ? '' : ' Use "Resend questions" to try again.'}` }
+  if (!sent) return { success: true, message: `Role ${p.journeyRole ? 'changed' : 'set'} to ${r.config.label}, but the email could not be sent. Use ${r.status === 'ORIENTATION_COMPLETED' ? '"Resend the link to join"' : '"Resend questions"'} to try again.` }
   const verb = p.journeyRole ? 'Role changed to' : 'Role set to'
   return { success: true, message: `${verb} ${r.config.label}. ${r.status === 'DONATION_HANDOFF' ? 'The donation link' : r.status === 'ORIENTATION_COMPLETED' ? 'The link to join' : 'The new questions'} went to ${p.email}.` }
 }

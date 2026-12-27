@@ -11,7 +11,7 @@ import prisma from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import type { Session } from 'next-auth'
 import { sendEmail } from '@/lib/email'
-import { AgeRangeValue, CALL_MINUTES, GetInvolvedRoleValue, MAX_NO_SHOWS, coachAnswerErrors, dayKeyIn, generateSlots, isCoachRole, isDayKey, isGetInvolvedRole, pickHost, rolesForAge } from '@/lib/get-involved/core'
+import { AgeRangeValue, CALL_MINUTES, GetInvolvedRoleValue, MAX_NO_SHOWS, coachAnswerErrors, coachQuestionsToAsk, dayKeyIn, generateSlots, isCoachRole, isDayKey, isGetInvolvedRole, pickHost, rolesForAge } from '@/lib/get-involved/core'
 import { validateCallRecord } from '@/lib/get-involved/call-record'
 import { sendAssessmentInviteAfterCall, sendCoachJoinLinkAfterCall, sendGiveLinkAfterCall, tellInviterRoleChosen } from '@/lib/get-involved/call-outcome'
 import * as mail from '@/lib/get-involved/emails'
@@ -213,19 +213,24 @@ async function allowedRolesFor(ageRange: string | null) {
 }
 
 /** After the transaction: email the next step for the role and tell the inviter. */
-async function afterRoleChosen(p: { id: string; firstName: string; lastName: string; invitedById: string | null }, chosen: { status: string; config: { label: string } }, hostId: string) {
+/** Returns false only when a coach's link to Join could not be emailed (the host is told). */
+async function afterRoleChosen(p: { id: string; firstName: string; lastName: string; invitedById: string | null }, chosen: { status: string; config: { label: string } }, hostId: string): Promise<boolean> {
   const sponsor = chosen.status === 'DONATION_HANDOFF'
   const coach = chosen.status === 'ORIENTATION_COMPLETED'
+  let sent = true
   if (sponsor) await sendGiveLinkAfterCall(p.id)
-  else if (coach) await sendCoachJoinLinkAfterCall(p.id)
+  else if (coach) sent = await sendCoachJoinLinkAfterCall(p.id)
   else await sendAssessmentInviteAfterCall(p.id, hostId)
   await tellInviterRoleChosen(p, chosen.config.label, sponsor, coach)
+  return sent
 }
 
 /** "Saved. We emailed ..." for the chosen role. */
-function roleSavedMessage(firstName: string, chosen: { status: string; config: { label: string } }, minor: boolean): string {
+function roleSavedMessage(firstName: string, chosen: { status: string; config: { label: string } }, minor: boolean, sent = true): string {
   if (chosen.status === 'DONATION_HANDOFF') return `Saved. We sent ${firstName} the giving page.`
-  if (chosen.status === 'ORIENTATION_COMPLETED') return `Saved. We emailed ${firstName} the link to join as ${chosen.config.label}.`
+  if (chosen.status === 'ORIENTATION_COMPLETED') return sent
+    ? `Saved. We emailed ${firstName} the link to join as ${chosen.config.label}.`
+    : `Saved as ${chosen.config.label}, but the email with the link to join didn't go out. An admin can send it again with "Resend the link to join" on their record.`
   return `Saved. We emailed ${firstName} the ${chosen.config.label} questions${minor ? ' and copied their parent' : ''}.`
 }
 
@@ -253,7 +258,7 @@ export async function saveCallRecord(callId: string, input: CallRecordPayload): 
   // Coach roles: the host types the answers to the role's questions here (no assessment email).
   if (d.outcome === 'KEPT' && d.role && isCoachRole(d.role)) {
     const cfg = allowed.find((c) => c.role === d.role)
-    const problem = cfg ? coachAnswerErrors(cfg.questions.length, d.coachAnswers) : null
+    const problem = cfg ? coachAnswerErrors(coachQuestionsToAsk(cfg.questions).length, d.coachAnswers) : null
     if (problem) fieldErrors.coachAnswers = problem
   }
   if (Object.keys(fieldErrors).length) return { error: Object.values(fieldErrors)[0], fieldErrors }
@@ -341,9 +346,9 @@ export async function saveCallRecord(callId: string, input: CallRecordPayload): 
     throw e
   }
   if (chosen?.ok) {
-    await afterRoleChosen(p, chosen, by)
+    const sent = await afterRoleChosen(p, chosen, by)
     refreshCall(call.id, p.id)
-    return { success: true, message: roleSavedMessage(p.firstName, chosen, minor) }
+    return { success: true, message: roleSavedMessage(p.firstName, chosen, minor, sent) }
   }
   await emailInviter(p.invitedById, name, 'had their discovery call')
   refreshCall(call.id, p.id)
@@ -386,7 +391,7 @@ export async function decideAfterCall(callId: string, input: z.input<typeof afte
   const coachRole = isCoachRole(decision)
   if (coachRole) {
     const cfg = (await allowedRolesFor(p.ageRange)).find((c) => c.role === decision)
-    const problem = cfg ? coachAnswerErrors(cfg.questions.length, parsed.data.coachAnswers) : null
+    const problem = cfg ? coachAnswerErrors(coachQuestionsToAsk(cfg.questions).length, parsed.data.coachAnswers) : null
     if (problem) return { error: problem, fieldErrors: { coachAnswers: problem } }
   }
   const chosen = await prisma.$transaction(async (tx) => {
@@ -395,9 +400,9 @@ export async function decideAfterCall(callId: string, input: z.input<typeof afte
     return c
   })
   if (!chosen.ok) return { error: chosen.error }
-  await afterRoleChosen(p, chosen, by)
+  const sent = await afterRoleChosen(p, chosen, by)
   refreshCall(call.id, p.id)
-  return { success: true, message: roleSavedMessage(p.firstName, chosen, p.ageRange === 'UNDER_18') }
+  return { success: true, message: roleSavedMessage(p.firstName, chosen, p.ageRange === 'UNDER_18', sent) }
 }
 
 const staffCancelSchema = z.object({ reason: z.string().trim().max(300).optional().default(''), noParent: z.boolean().optional().default(false) })

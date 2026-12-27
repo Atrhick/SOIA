@@ -5,7 +5,7 @@
 import type { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import {
-  GetInvolvedRoleValue, STAGE_LABELS, ageRangeLabel, canChooseRole, dayKeyIn, isGetInvolvedRole, journeyPosition, journeyStages, priceLabel, rolesForAge, isCoachRole } from '@/lib/get-involved/core'
+  GetInvolvedRoleValue, STAGE_LABELS, ageRangeLabel, canChooseRole, dayKeyIn, isGetInvolvedRole, journeyPosition, journeyStages, priceLabel, rolesForAge, coachQuestionHint, coachQuestionsToAsk, isCoachRole } from '@/lib/get-involved/core'
 import { journeyStateFor } from '@/lib/get-involved/journey'
 import { listRoleConfigs } from '@/lib/get-involved/roles'
 import { userDisplayName } from '@/lib/get-involved/server'
@@ -125,7 +125,7 @@ export async function loadCallRecord(callId: string, opts: { tz: string; admin: 
     inviter: inviter?.full ?? null,
     inviterFirst: inviter?.first ?? null,
     // Coach roles: the host asks the role's questions on the call and types the answers (coach path, Release 2).
-    roles: rolesForAge(configs, p.ageRange).map((c) => ({ role: c.role, label: c.label, price: priceLabel(c), coachQuestions: isCoachRole(c.role) ? c.questions.map((q) => q.text) : null })),
+    roles: rolesForAge(configs, p.ageRange).map((c) => ({ role: c.role, label: c.label, price: priceLabel(c), coachQuestions: isCoachRole(c.role) ? coachQuestionsToAsk(c.questions).map((text) => ({ text, hint: coachQuestionHint(text) })) : null })),
     steps,
     nextStep: pos.nextStep,
     closed: pos.stage === 'CLOSED',

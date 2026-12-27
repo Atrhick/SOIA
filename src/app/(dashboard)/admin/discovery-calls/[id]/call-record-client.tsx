@@ -1,5 +1,6 @@
 'use client'
 
+import { COACH_QUESTIONS_MISSING } from '@/lib/get-involved/core'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -23,7 +24,8 @@ export interface CallRecordData {
   inviter: string | null
   inviterFirst: string | null
   /** coachQuestions: set for coach roles, whose answers the host types here instead of an assessment email. */
-  roles: { role: string; label: string; price: string; coachQuestions: string[] | null }[]
+  /** hint: the host-only "Listen for" line (default questions only); never saved. */
+  roles: { role: string; label: string; price: string; coachQuestions: { text: string; hint: string | null }[] | null }[]
   steps: { label: string; state: 'done' | 'current' | 'todo' }[]
   nextStep: string
   closed: boolean
@@ -354,15 +356,22 @@ function Recorded({ data, onDone }: { data: CallRecordData; onDone: (m: string) 
 }
 
 /** Coach roles: the role's questions, asked on the call, with a box for each answer (no assessment email). */
-function CoachAnswers({ questions, answers, error, onChange, idPrefix = 'coach' }: { questions: string[]; answers: string[]; error?: string; onChange: (i: number, v: string) => void; idPrefix?: string }) {
+function CoachAnswers({ questions, answers, error, onChange, idPrefix = 'coach' }: { questions: { text: string; hint: string | null }[]; answers: string[]; error?: string; onChange: (i: number, v: string) => void; idPrefix?: string }) {
   return (
     <div className="mt-4 space-y-3 rounded-lg border border-primary-200 bg-sky-50 p-3" aria-describedby={error ? `${idPrefix}-err` : undefined}>
-      <p className="text-sm font-semibold text-gray-900">Ask these on the call and type their answers</p>
-      <p className="text-xs text-gray-600">Coaches don&apos;t get an assessment email or an orientation video. Their answers are saved on their record.</p>
+      {questions.length === 0 ? (
+        <p className="text-sm text-gray-700">{COACH_QUESTIONS_MISSING}</p>
+      ) : (
+        <>
+          <p className="text-sm font-semibold text-gray-900">Ask these on the call and type their answers</p>
+          <p className="text-xs text-gray-600">Coaches don&apos;t get an assessment email or an orientation video. Their answers are saved on their record.</p>
+        </>
+      )}
       {questions.map((q, i) => (
         <div key={i}>
-          <label htmlFor={`${idPrefix}-${i}`} className={lbl}>{i + 1}. {q}</label>
-          <textarea id={`${idPrefix}-${i}`} value={answers[i] ?? ''} onChange={(e) => onChange(i, e.target.value)} rows={2} maxLength={2000} className={`${field} py-2.5 resize-y`} />
+          <label htmlFor={`${idPrefix}-${i}`} className={lbl}>{i + 1}. {q.text}</label>
+          {q.hint && <p id={`${idPrefix}-hint-${i}`} className="mb-1 text-xs text-gray-600"><span className="font-semibold">Listen for:</span> {q.hint}</p>}
+          <textarea id={`${idPrefix}-${i}`} aria-describedby={q.hint ? `${idPrefix}-hint-${i}` : undefined} value={answers[i] ?? ''} onChange={(e) => onChange(i, e.target.value)} rows={2} maxLength={2000} className={`${field} py-2.5 resize-y`} />
         </div>
       ))}
       {error && <p id={`${idPrefix}-err`} role="alert" className="text-sm text-red-700">{error}</p>}

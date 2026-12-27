@@ -7,7 +7,7 @@ import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import {
-  GetInvolvedRoleValue, JourneyFacts, JourneyStage, RoleConfig, canChooseRole, canMarkNotAFit, canResendLink, isPaidRole, journeyPosition,
+  GetInvolvedRoleValue, JourneyFacts, JourneyStage, RoleConfig, canChooseRole, canMarkNotAFit, coachQuestionsToAsk, canResendLink, isPaidRole, journeyPosition,
   isCoachRole, linkStillValid, roleConfigSnapshot, rolesForAge, stagePath, statusAfterRoleChosen,
 } from './core'
 import * as mail from './emails'
@@ -179,8 +179,9 @@ export async function chooseRole(tx: Prisma.TransactionClient, prospectId: strin
   const status = statusAfterRoleChosen(role)
   // Coach roles skip the assessment email: the host typed the answers on the call (optional when the role is
   // changed on the record later). Stored like submitted answers so the record shows them the same way.
-  const typed = isCoachRole(role) && coachAnswers?.length
-    ? config.questions.map((q, i) => ({ question: q.text, type: 'SHORT_TEXT' as const, answer: String(coachAnswers[i] ?? '').trim().slice(0, 2000) }))
+  const asked = isCoachRole(role) ? coachQuestionsToAsk(config.questions) : []
+  const typed = asked.length && coachAnswers?.length
+    ? asked.map((question, i) => ({ question, type: 'SHORT_TEXT' as const, answer: String(coachAnswers[i] ?? '').trim().slice(0, 2000) }))
     : null
   const CHANGED = 'Someone else just updated this person. Please reload and try again.'
   // DISCOVERY_BOOKED (recording the call now) passes through DISCOVERY_COMPLETED so history shows the call was kept.
@@ -197,7 +198,7 @@ export async function chooseRole(tx: Prisma.TransactionClient, prospectId: strin
       journeyRole: role, journeyRoleChosenAt: new Date(), journeyRoleChosenById: byUserId,
       roleConfigSnapshot: roleConfigSnapshot(config) as Prisma.InputJsonValue,
       assessmentAnswers: typed ? (typed as unknown as Prisma.InputJsonValue) : Prisma.DbNull, assessmentSentAt: null, assessmentSubmittedAt: typed ? new Date() : null, assessmentReminderSentAt: null,
-      orientationWatchedAt: null, orientationRemindAt: null, orientationReminderSentAt: null, orientationCheckAnswer: null,
+      orientationWatchedAt: null, orientationRemindAt: null, orientationReminderSentAt: null, orientationCheckAnswer: null, joinLinkSentAt: null, joinReminderSentAt: null,
     },
   })
   if (!moved) {

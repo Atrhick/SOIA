@@ -49,3 +49,22 @@ describe('chooseRole for coach roles (coach path, Release 2)', () => {
     expect(moves[0].data.assessmentSubmittedAt).toBeNull()
   })
 })
+
+describe('placeholder coach questions (QA fix 5)', () => {
+  it('stores answers only for the questions that were asked', async () => {
+    const { getRoleConfig } = await import('./roles')
+    vi.mocked(getRoleConfig).mockResolvedValueOnce({ ...DEFAULT_ROLE_CONFIGS.COACH, active: true, ageRanges: ['AGE_25_55'], questions: [
+      { text: '[Coach question 1: being rewritten]', type: 'SHORT_TEXT', choices: [] }, { text: 'Why coach?', type: 'SHORT_TEXT', choices: [] }, { text: '[Q3]', type: 'SHORT_TEXT', choices: [] },
+    ] } as never)
+    await chooseRole(tx, 'p1', 'COACH', 'host1', ['Because'])
+    expect(moves[0].data.assessmentAnswers).toEqual([{ question: 'Why coach?', type: 'SHORT_TEXT', answer: 'Because' }])
+  })
+  it('none written: nothing stored, still straight to Join', async () => {
+    const { getRoleConfig } = await import('./roles')
+    vi.mocked(getRoleConfig).mockResolvedValueOnce({ ...DEFAULT_ROLE_CONFIGS.COACH, active: true, ageRanges: ['AGE_25_55'], questions: [{ text: '[Q1]', type: 'SHORT_TEXT', choices: [] }] } as never)
+    const r = await chooseRole(tx, 'p1', 'COACH', 'host1', [])
+    expect(r).toMatchObject({ ok: true, status: 'ORIENTATION_COMPLETED' })
+    expect(moves[0].data.assessmentSubmittedAt).toBeNull()
+    expect(moves[0].data.joinLinkSentAt).toBeNull()
+  })
+})

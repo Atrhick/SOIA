@@ -2409,6 +2409,9 @@ model Prospect {
   orientationRemindAt       DateTime? // "remind me later" date they picked
   orientationReminderSentAt DateTime?
   orientationCheckAnswer    String?               @db.Text
+  // Coach roles (coach path, Release 2): when the link to Join last went out, and the one reminder 3 days later.
+  joinLinkSentAt            DateTime?
+  joinReminderSentAt        DateTime?
   roleTermsAcceptedAt       DateTime?
   acceptedTermsId           String?
   acceptedTerms             GetInvolvedRoleTerms? @relation(fields: [acceptedTermsId], references: [id], onDelete: Restrict)

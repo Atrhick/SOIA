@@ -35,6 +35,8 @@ export const SCHEMA_PROBES: Probe[] = [
   // its two enums (filtered on) and NotificationType.COACH_PATH.
   () => prisma.coachPath.findFirst({ where: { bgStatus: 'CLEAR', practiceStatus: 'DONE' }, select: { id: true, readyAt: true, readyOverrideAt: true, coachReadyPassedAt: true, ref2At: true, bgDate: true } }),
   () => prisma.adminNotification.findFirst({ where: { type: 'COACH_PATH' }, select: { id: true } }),
+  // Coach path release 2: the coach join link reminder, read by the cron job.
+  () => prisma.prospect.findFirst({ where: { joinReminderSentAt: null }, select: { id: true, joinLinkSentAt: true, joinReminderSentAt: true } }),
 ]
 
 export const CACHE_MS = 60_000
