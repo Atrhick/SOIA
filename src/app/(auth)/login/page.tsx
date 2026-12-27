@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { LOGIN_OFF_CODE, LOGIN_OFF_MESSAGE, takeLoginOffNotice } from '@/lib/login-off'
+import { loginCodeMessage, takeLoginOffNotice } from '@/lib/login-off'
 import { signIn } from 'next-auth/react'
 import { callbackFromLocation } from '@/lib/safe-callback'
 import Link from 'next/link'
@@ -20,7 +20,9 @@ export default function LoginPage() {
   const { status: sessionStatus } = useSession()
   // Signed out because this login was switched off: say so once (the session check leaves a note cookie).
   useEffect(() => {
-    if (sessionStatus === 'unauthenticated' && takeLoginOffNotice()) setError(LOGIN_OFF_MESSAGE)
+    if (sessionStatus !== 'unauthenticated') return
+    const note = takeLoginOffNotice()
+    if (note) setError(note)
   }, [sessionStatus])
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -36,7 +38,7 @@ export default function LoginPage() {
       })
 
       if (result?.error) {
-        setError(result.code === LOGIN_OFF_CODE ? LOGIN_OFF_MESSAGE : result.code === 'parent_consent' ? 'Your parent or guardian needs to confirm by email before you can sign in. Ask them to check their inbox for an email from NowTransformed.' : 'Invalid email or password')
+        setError(loginCodeMessage(result.code) ?? (result.code === 'parent_consent' ? 'Your parent or guardian needs to confirm by email before you can sign in. Ask them to check their inbox for an email from NowTransformed.' : 'Invalid email or password'))
       } else {
         // Back to the link that sent them here (email/push deep links), same-site paths only.
         window.location.assign(callbackFromLocation('/'))

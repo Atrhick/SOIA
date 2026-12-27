@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { JWT } from '@auth/core/jwt'
-import { checkLogin, clearLoginCache, forgetLogin, LOGIN_CHECK_TTL_MS, type LoginFacts } from './login-status'
+import { checkLogin, clearLoginCache, fallbackView, forgetLogin, LOGIN_CHECK_TTL_MS, type LoginFacts } from './login-status'
+import { LOGIN_NOT_SET_UP_MESSAGE, LOGIN_OFF_MESSAGE, loginCodeMessage } from './login-off'
 
 const coach: LoginFacts = { status: 'ACTIVE', role: 'COACH', extraRoles: [], coachId: 'cp1', ambassadorId: null }
 const admin: LoginFacts = { status: 'ACTIVE', role: 'ADMIN', extraRoles: [], coachId: null, ambassadorId: null }
@@ -34,7 +35,7 @@ describe('switched-off logins (QA 2026-12-27)', () => {
   })
   it('a deleted user is out', async () => {
     db.u1 = null
-    expect(await checkLogin(coachToken(), lookup)).toEqual({ off: true, token: null })
+    expect(await checkLogin(coachToken(), lookup)).toEqual({ off: true, token: null, reason: 'OFF' })
   })
   it('one database read per login per minute; none in between', async () => {
     for (let i = 0; i < 20; i++) await checkLogin(coachToken(), lookup, 100 + i * 1000)
@@ -63,7 +64,7 @@ describe('switched-off logins (QA 2026-12-27)', () => {
     expect((await checkLogin(coachToken(), lookup)).token).toMatchObject({ role: 'COACH', coachId: 'cp1' })
     clearLoginCache()
     db.u1 = { ...coach, coachId: null } // coach profile gone
-    expect((await checkLogin(coachToken(), lookup)).off).toBe(true)
+    expect(await checkLogin(coachToken(), lookup)).toEqual({ off: true, token: null, reason: 'NOT_SET_UP' })
   })
 })
 
@@ -87,5 +88,31 @@ describe('view as', () => {
     clearLoginCache()
     db.u1 = { ...coach, role: 'PARENT', coachId: null }
     expect((await checkLogin(viewAs(), lookup)).token).toMatchObject({ id: 'a1', role: 'ADMIN' })
+  })
+})
+
+describe('QA fixes on 15e23e8', () => {
+  it('the cache lives on globalThis, so every bundle copy of this module shares it (forgetLogin reaches actions)', async () => {
+    await checkLogin(coachToken(), lookup, 1)
+    const shared = (globalThis as unknown as { __ntLoginCache?: Map<string, unknown> }).__ntLoginCache
+    expect(shared?.has('u1')).toBe(true)
+    // a second copy of the module (as another route bundle would load it) sees and clears the same Map
+    vi.resetModules()
+    const other = await import('./login-status')
+    other.forgetLogin('u1')
+    expect(shared?.has('u1')).toBe(false)
+  })
+  it('sign-in uses the same role and profile rule: none usable means "not set up"', () => {
+    expect(fallbackView({ ...coach, coachId: null })).toBeNull()
+    expect(fallbackView({ status: 'ACTIVE', role: 'AMBASSADOR', extraRoles: [], coachId: null, ambassadorId: null })).toBeNull()
+    expect(fallbackView({ ...coach, coachId: null, role: 'ADMIN', extraRoles: ['COACH'] })).toMatchObject({ role: 'ADMIN' })
+    expect(fallbackView({ status: 'ACTIVE', role: 'PARENT', extraRoles: [], coachId: null, ambassadorId: null })).toMatchObject({ role: 'PARENT' })
+  })
+  it('the words for each code', () => {
+    expect(loginCodeMessage('switched_off')).toBe(LOGIN_OFF_MESSAGE)
+    expect(loginCodeMessage('not_set_up')).toBe("This login isn't set up yet. Please get in touch with the team.")
+    expect(LOGIN_NOT_SET_UP_MESSAGE).toMatch(/isn't set up yet/)
+    expect(loginCodeMessage('parent_consent')).toBeNull()
+    expect(loginCodeMessage(undefined)).toBeNull()
   })
 })

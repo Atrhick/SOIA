@@ -9,8 +9,8 @@ import type { UserRole } from '@prisma/client'
 import { loadRoleView } from './role-view'
 import { loginLimiter } from './login-rate-limit'
 import { consentBlocksSignIn } from './ambassador-consent/core'
-import { checkLogin, forgetLogin, type LoginFacts } from './login-status'
-import { LOGIN_OFF_CODE, LOGIN_OFF_COOKIE } from './login-off'
+import { checkLogin, fallbackView, forgetLogin, type LoginFacts, type LoginOutReason } from './login-status'
+import { LOGIN_NOT_SET_UP_CODE, LOGIN_OFF_CODE, LOGIN_OFF_COOKIE } from './login-off'
 
 /** Sign-in refused because a parent hasn't confirmed yet; the login pages show a plain message for this code. */
 class ParentConsentPending extends CredentialsSignin {
@@ -20,6 +20,11 @@ class ParentConsentPending extends CredentialsSignin {
 /** Right password, but the login isn't ACTIVE: the login pages say so (QA 2026-12-27). Never told before the password. */
 class LoginSwitchedOff extends CredentialsSignin {
   code = LOGIN_OFF_CODE
+}
+
+/** Right password and ACTIVE, but no role with the profile it needs: "This login isn't set up yet". */
+class LoginNotSetUp extends CredentialsSignin {
+  code = LOGIN_NOT_SET_UP_CODE
 }
 
 /** What checkLogin needs about a login, read fresh from the database. */
@@ -32,10 +37,10 @@ async function loginFacts(userId: string): Promise<LoginFacts | null> {
 }
 
 /** Leave a note for the sign-in page. Works in route handlers and server actions; a page render can't set cookies. */
-async function noteSignedOut(): Promise<void> {
+async function noteSignedOut(reason: LoginOutReason): Promise<void> {
   try {
     const { cookies } = await import('next/headers')
-    cookies().set(LOGIN_OFF_COOKIE, '1', { path: '/', maxAge: 600, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
+    cookies().set(LOGIN_OFF_COOKIE, reason === 'NOT_SET_UP' ? 'setup' : 'off', { path: '/', maxAge: 600, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
   } catch {
     // ignore: the session still ends
   }
@@ -150,6 +155,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           throw new ParentConsentPending()
         }
 
+        // The same role and profile check the session makes (QA 2026-12-27): a coach with no coach profile, or an
+        // ambassador whose profile was removed, would otherwise land back on sign-in with no explanation.
+        const view = fallbackView({ status: user.status, role: user.role, extraRoles: user.extraRoles, coachId: user.coachProfile?.id ?? null, ambassadorId: user.ambassadorProfile?.id ?? null })
+        if (!view) {
+          clearAttempts(email)
+          throw new LoginNotSetUp()
+        }
+
         // Successful login — clear any previous failed attempts
         clearAttempts(email)
         // A fresh sign-in was just checked: drop any cached "switched off" answer for this login.
@@ -163,12 +176,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           // ignore: a failed stamp must not stop the sign-in
         }
 
+        // Their highest role that works: the main one unless its profile is missing.
         return {
           id: user.id,
           email: user.email,
-          role: user.role,
-          ambassadorId: user.ambassadorProfile?.id,
-          coachId: user.coachProfile?.id,
+          role: view.role,
+          ambassadorId: view.ambassadorId,
+          coachId: view.coachId,
         }
       },
     }),
@@ -245,7 +259,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (!user) {
         const r = await checkLogin(token, loginFacts)
         if (r.off) {
-          await noteSignedOut()
+          await noteSignedOut(r.reason)
           return null
         }
         return r.token
