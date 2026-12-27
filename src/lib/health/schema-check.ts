@@ -42,6 +42,10 @@ export const SCHEMA_PROBES: Probe[] = [
   // Pause a coach (Release 3).
   () => prisma.coachPath.findFirst({ where: { pausedAt: null }, select: { id: true, pausedAt: true, pausedById: true, pauseReason: true } }),
   () => prisma.adminNotification.findFirst({ where: { type: 'COACH_PATH' }, select: { id: true } }),
+  // Deleting hides, never erases; earlier text kept on edit (QA 2026-12-27).
+  () => prisma.channelPost.findFirst({ where: { deletedAt: null }, select: { id: true, deletedAt: true, deletedById: true } }),
+  () => prisma.postAttachment.findFirst({ where: { deletedAt: null }, select: { id: true, deletedAt: true, deletedById: true } }),
+  () => prisma.postEdit.findFirst({ select: { id: true, postId: true, replyId: true, previousContent: true, editedById: true, editedAt: true } }),
   // Coach path release 2: the coach join link reminder, read by the cron job.
   () => prisma.prospect.findFirst({ where: { joinReminderSentAt: null }, select: { id: true, joinLinkSentAt: true, joinReminderSentAt: true } }),
   // Fee + discount codes: the four tables, the new payment columns and PaymentMethod.COVERED.

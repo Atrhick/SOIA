@@ -1,5 +1,6 @@
 'use client'
 
+import { MessageText } from '@/components/collaboration/message-text'
 import { useEffect, useState } from 'react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -363,7 +364,7 @@ export function ChannelsClient({
                               Pinned
                             </div>
                           )}
-                          <p className="text-sm whitespace-pre-wrap mt-1">{renderMentions(post.content)}</p>
+                          <MessageText item={post} kind="post" className="text-sm whitespace-pre-wrap mt-1">{renderMentions(post.content)}</MessageText>
                         </div>
                       </div>
                     </div>
@@ -393,7 +394,7 @@ export function ChannelsClient({
                               <span className="text-xs text-gray-500">{formatDate(reply.createdAt)}</span>
                               {reply.isEdited && <span className="text-xs text-gray-500">(edited)</span>}
                             </div>
-                            <p className="text-sm ml-8">{renderMentions(reply.content)}</p>
+                            <MessageText item={reply} kind="reply" className="text-sm ml-8">{renderMentions(reply.content)}</MessageText>
                           </div>
                         ))}
                       </div>

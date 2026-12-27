@@ -1668,12 +1668,17 @@ model ChannelPost {
   channel   CollaborationChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
   authorId  String // User ID
 
-  content  String    @db.Text
-  isPinned Boolean   @default(false)
-  isEdited Boolean   @default(false)
-  editedAt DateTime?
+  content     String    @db.Text
+  isPinned    Boolean   @default(false)
+  isEdited    Boolean   @default(false)
+  editedAt    DateTime?
+  // Deleting hides, never erases (QA 2026-12-27): the thread shows "This message was deleted.", replies stay,
+  // admins can open the text (audited). deletedById = who pressed delete.
+  deletedAt   DateTime?
+  deletedById String?
 
   replies      ChannelPostReply[]
+  edits        PostEdit[]
   reactions    PostReaction[]
   mentions     PostMention[]
   attachments  PostAttachment[]
@@ -1701,11 +1706,28 @@ model ChannelPostReply {
   reactions   PostReaction[]
   mentions    PostMention[]
   attachments PostAttachment[]
+  edits       PostEdit[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@map("channel_post_replies")
+}
+
+/// The text a post or reply had before each edit (QA 2026-12-27). Admins only, audited when opened.
+model PostEdit {
+  id              String            @id @default(cuid())
+  postId          String?
+  post            ChannelPost?      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  replyId         String?
+  reply           ChannelPostReply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  previousContent String            @db.Text
+  editedById      String
+  editedAt        DateTime          @default(now())
+
+  @@index([postId])
+  @@index([replyId])
+  @@map("post_edits")
 }
 
 model SharedDocument {
@@ -1769,13 +1791,16 @@ model PostMention {
 
 // File attachments linking SharedDocument to posts/replies
 model PostAttachment {
-  id         String            @id @default(cuid())
-  postId     String?
-  post       ChannelPost?      @relation(fields: [postId], references: [id], onDelete: Cascade)
-  replyId    String?
-  reply      ChannelPostReply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
-  documentId String
-  document   SharedDocument    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  id          String            @id @default(cuid())
+  postId      String?
+  post        ChannelPost?      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  replyId     String?
+  reply       ChannelPostReply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  documentId  String
+  document    SharedDocument    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  // Removing hides, never erases (QA 2026-12-27).
+  deletedAt   DateTime?
+  deletedById String?
 
   createdAt DateTime @default(now())
 

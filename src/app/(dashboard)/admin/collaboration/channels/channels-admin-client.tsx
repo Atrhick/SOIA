@@ -1,5 +1,6 @@
 'use client'
 
+import { MessageText } from '@/components/collaboration/message-text'
 import { useEffect, useState } from 'react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -339,7 +340,7 @@ export function ChannelsAdminClient({
                             Pinned
                           </div>
                         )}
-                        <p className="text-sm whitespace-pre-wrap">{post.content}</p>
+                        <MessageText item={post} kind="post" className="text-sm whitespace-pre-wrap">{post.content}</MessageText>
                         <p className="text-xs text-gray-500 mt-2">{formatDate(post.createdAt)}</p>
                       </div>
                       <Button
@@ -357,7 +358,7 @@ export function ChannelsAdminClient({
                       <div className="ml-4 mt-3 space-y-2 border-l-2 border-gray-200 pl-4">
                         {post.replies.map((reply) => (
                           <div key={reply.id} className="bg-white p-2 rounded">
-                            <p className="text-sm">{reply.content}</p>
+                            <MessageText item={reply} kind="reply" className="text-sm">{reply.content}</MessageText>
                             <p className="text-xs text-gray-500 mt-1">{formatDate(reply.createdAt)}</p>
                           </div>
                         ))}

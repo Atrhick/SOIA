@@ -7,7 +7,8 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { STAFF_ROLES } from '@/lib/roles'
 import { checkGuardians } from '@/lib/messaging/guardians-server'
-import { markDirectMessageNoticesRead, notifyDirectMessage } from '@/lib/messaging/notify-message'
+import { markDirectMessageNoticesRead, notifyDirectMessage, replaceMessagePreview } from '@/lib/messaging/notify-message'
+import { DELETED_MESSAGE, shownPost } from '@/lib/messaging/deleted-posts'
 import { parentMayMessage, PARENT_MESSAGE_REFUSED } from '@/lib/messaging/parent-contacts'
 import { dmDisplayName, dmEmail, hidesEmails, profileName } from '@/lib/messaging/display-name'
 import { emailViewer, minorEmailSubjects } from '@/lib/messaging/email-privacy-server'
@@ -58,14 +59,17 @@ async function canUseChannelById(user: { id: string; role: string }, channelId: 
 }
 
 /** The channel a post or reply lives in (null if neither exists). A reply must belong to the post when both are given. */
-async function channelOfPostOrReply(postId: string | null, replyId: string | null): Promise<string | null> {
+async function channelOfPostOrReply(postId: string | null, replyId: string | null, opts: { liveOnly?: boolean } = {}): Promise<string | null> {
   if (replyId) {
-    const reply = await prisma.channelPostReply.findUnique({ where: { id: replyId }, select: { postId: true, post: { select: { channelId: true } } } })
+    const reply = await prisma.channelPostReply.findUnique({ where: { id: replyId }, select: { postId: true, post: { select: { channelId: true, deletedAt: true } } } })
     if (!reply || (postId && reply.postId !== postId)) return null
+    if (opts.liveOnly && reply.post.deletedAt) return null
     return reply.post.channelId
   }
   if (postId) {
-    const post = await prisma.channelPost.findUnique({ where: { id: postId }, select: { channelId: true } })
+    const post = await prisma.channelPost.findUnique({ where: { id: postId }, select: { channelId: true, deletedAt: true } })
+    // liveOnly: nothing new (reactions, files, links) is added to a deleted message.
+    if (opts.liveOnly && post?.deletedAt) return null
     return post?.channelId ?? null
   }
   return null
@@ -215,12 +219,14 @@ export async function getChannel(channelId: string) {
         ...channel,
         createdAt: channel.createdAt.toISOString(),
         updatedAt: channel.updatedAt.toISOString(),
-        posts: channel.posts.map(p => ({
+        // Deleted posts keep their place and their replies, with none of their text (deleted-posts.ts).
+        posts: channel.posts.map(shownPost).map(p => ({
           ...p,
           authorName: userMap.get(p.authorId) || 'Unknown',
           createdAt: p.createdAt.toISOString(),
           updatedAt: p.updatedAt.toISOString(),
-          reactions: p.reactions.map(r => ({
+          deletedAt: p.deletedAt?.toISOString() ?? null,
+          reactions: (p.deleted ? [] : p.reactions).map(r => ({
             ...r,
             userName: userMap.get(r.userId),
             createdAt: r.createdAt.toISOString(),
@@ -434,10 +440,13 @@ export async function createReply(formData: FormData) {
     // Only someone who can use the post's channel may reply to it.
     const post = await prisma.channelPost.findUnique({
       where: { id: validated.data.postId },
-      select: { channel: { select: { id: true, type: true, allowedRoles: true } } },
+      select: { deletedAt: true, channel: { select: { id: true, type: true, allowedRoles: true } } },
     })
     if (!post) {
       return { error: 'Post not found' }
+    }
+    if (post.deletedAt) {
+      return { error: DELETED_MESSAGE }
     }
     const allowed = post.channel.type === 'CHANNEL'
       ? await canUseChannel(session.user, post.channel)
@@ -498,9 +507,14 @@ export async function togglePinPost(postId: string) {
 }
 
 export async function deletePost(postId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
+  }
+  // Viewing as someone is read-only.
+  if (session.user.isImpersonating) {
+    return { error: 'Not available while viewing as another user' }
   }
 
   try {
@@ -517,14 +531,21 @@ export async function deletePost(postId: string) {
       return { error: 'Unauthorized' }
     }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.channelPostReply.deleteMany({
-        where: { postId }
-      })
-      await tx.channelPost.delete({
-        where: { id: postId },
-      })
+    // Hide, never erase (QA 2026-12-27): the text, replies, files and history stay for admins (deleted-posts.ts).
+    if (post.deletedAt) return { success: true }
+    const now = new Date()
+    const hidden = await prisma.channelPost.updateMany({
+      where: { id: postId, deletedAt: null },
+      data: { deletedAt: now, deletedById: session.user.id, isPinned: false },
     })
+    if (hidden.count === 1) {
+      // Its @mentions stop counting as unread, and the message bell no longer shows its text.
+      await prisma.postMention.updateMany({ where: { postId, isRead: false }, data: { isRead: true } })
+      await replaceMessagePreview(post.channelId, post.content, DELETED_MESSAGE)
+      await prisma.auditLog.create({
+        data: { userId: session.user.id, action: 'CHANNEL_POST_DELETED', entityType: 'ChannelPost', entityId: postId, details: JSON.stringify({ channelId: post.channelId, authorId: post.authorId }) },
+      })
+    }
 
     revalidateCollaboration()
     return { success: true }
@@ -694,6 +715,7 @@ export async function joinChannel(channelId: string) {
 }
 
 export async function leaveChannel(channelId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
@@ -812,7 +834,7 @@ export async function getDirectMessages() {
           id: dm.id,
           participants: otherMembers,
           lastMessage: dm.posts[0] ? {
-            content: dm.posts[0].content,
+            content: dm.posts[0].deletedAt ? DELETED_MESSAGE : dm.posts[0].content,
             createdAt: dm.posts[0].createdAt.toISOString(),
             authorId: dm.posts[0].authorId,
           } : null,
@@ -1046,7 +1068,9 @@ export async function getDirectMessageHistory(channelId: string) {
         })),
         messages: [...dm.posts].reverse().map(p => ({
           id: p.id,
-          content: p.content,
+          content: p.deletedAt ? DELETED_MESSAGE : p.content,
+          deleted: !!p.deletedAt,
+          edited: !p.deletedAt && p.isEdited,
           authorId: p.authorId,
           authorName: getUserName(p.authorId),
           isCurrentUser: p.authorId === session.user.id,
@@ -1233,7 +1257,7 @@ export async function addReaction(postId: string | null, replyId: string | null,
 
   try {
     // Only someone who can use the post's channel may react to it.
-    const channelId = await channelOfPostOrReply(postId, replyId)
+    const channelId = await channelOfPostOrReply(postId, replyId, { liveOnly: true })
     if (!channelId) return { error: 'Post not found' }
     if (!(await canUseChannelById(session.user, channelId))) return { error: 'Access denied' }
 
@@ -1527,7 +1551,7 @@ export async function attachDocumentToPost(postId: string | null, replyId: strin
 
   try {
     // Only the author of the post or reply (or an admin) attaches to it, and only while they can use its channel.
-    const channelId = await channelOfPostOrReply(postId, replyId)
+    const channelId = await channelOfPostOrReply(postId, replyId, { liveOnly: true })
     if (!channelId) return { error: 'Post not found' }
     const target = replyId
       ? await prisma.channelPostReply.findUnique({ where: { id: replyId }, select: { authorId: true } })
@@ -1567,9 +1591,13 @@ export async function attachDocumentToPost(postId: string | null, replyId: strin
 }
 
 export async function removeAttachment(attachmentId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
+  }
+  if (session.user.isImpersonating) {
+    return { error: 'Not available while viewing as another user' }
   }
 
   try {
@@ -1591,8 +1619,10 @@ export async function removeAttachment(attachmentId: string) {
       return { error: 'Unauthorized' }
     }
 
-    await prisma.postAttachment.delete({
-      where: { id: attachmentId },
+    // Hide, never erase (QA 2026-12-27).
+    await prisma.postAttachment.updateMany({
+      where: { id: attachmentId, deletedAt: null },
+      data: { deletedAt: new Date(), deletedById: session.user.id },
     })
 
     revalidateCollaboration()
@@ -1641,7 +1671,7 @@ export async function addMeetingLink(
       return { error: 'Access denied' }
     }
     if (postId) {
-      const postChannelId = await channelOfPostOrReply(postId, null)
+      const postChannelId = await channelOfPostOrReply(postId, null, { liveOnly: true })
       if (!postChannelId) return { error: 'Post not found' }
       if (channelId && postChannelId !== channelId) return { error: 'Post not found' }
       if (!(await canUseChannelById(session.user, postChannelId))) return { error: 'Access denied' }
@@ -1681,6 +1711,7 @@ export async function addMeetingLink(
 }
 
 export async function removeMeetingLink(linkId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
@@ -1728,7 +1759,8 @@ export async function getChannelMeetingLinks(channelId: string) {
       return { error: 'Channel not found' }
     }
     const links = await prisma.meetingLink.findMany({
-      where: { channelId },
+      // A link posted with a message that was later deleted goes with it.
+      where: { channelId, OR: [{ postId: null }, { post: { deletedAt: null } }] },
       orderBy: { createdAt: 'desc' },
     })
 
@@ -1767,6 +1799,9 @@ export async function updatePost(postId: string, content: string) {
     if (!post) {
       return { error: 'Post not found' }
     }
+    if (post.deletedAt) {
+      return { error: DELETED_MESSAGE }
+    }
 
     // Only author or admin can edit
     if (post.authorId !== session.user.id && session.user.role !== 'ADMIN') {
@@ -1776,14 +1811,21 @@ export async function updatePost(postId: string, content: string) {
       return { error: MINOR_DM_OFF }
     }
 
-    const updated = await prisma.channelPost.update({
-      where: { id: postId },
-      data: {
-        content: content.trim(),
-        isEdited: true,
-        editedAt: new Date(),
-      },
+    // The earlier text is kept (PostEdit, admins only). Guarded on the text we read, so two edits never lose one.
+    const now = new Date()
+    const updated = await prisma.$transaction(async (tx) => {
+      const changed = await tx.channelPost.updateMany({
+        where: { id: postId, content: post.content, deletedAt: null },
+        data: { content: content.trim(), isEdited: true, editedAt: now },
+      })
+      if (changed.count !== 1) return null
+      await tx.postEdit.create({ data: { postId, previousContent: post.content, editedById: session.user.id, editedAt: now } })
+      return tx.channelPost.findUniqueOrThrow({ where: { id: postId } })
     })
+    if (!updated) {
+      return { error: 'This message changed. Reload the page and try again.' }
+    }
+    await replaceMessagePreview(post.channelId, post.content, updated.content)
 
     revalidateCollaboration()
     return {
@@ -1816,7 +1858,7 @@ export async function updateReply(replyId: string, content: string) {
   try {
     const reply = await prisma.channelPostReply.findUnique({
       where: { id: replyId },
-      include: { post: { select: { channelId: true } } },
+      include: { post: { select: { channelId: true, deletedAt: true } } },
     })
 
     if (!reply) {
@@ -1831,14 +1873,20 @@ export async function updateReply(replyId: string, content: string) {
       return { error: MINOR_DM_OFF }
     }
 
-    const updated = await prisma.channelPostReply.update({
-      where: { id: replyId },
-      data: {
-        content: content.trim(),
-        isEdited: true,
-        editedAt: new Date(),
-      },
+    // The earlier text is kept (PostEdit, admins only), guarded like updatePost.
+    const now = new Date()
+    const updated = await prisma.$transaction(async (tx) => {
+      const changed = await tx.channelPostReply.updateMany({
+        where: { id: replyId, content: reply.content },
+        data: { content: content.trim(), isEdited: true, editedAt: now },
+      })
+      if (changed.count !== 1) return null
+      await tx.postEdit.create({ data: { replyId, previousContent: reply.content, editedById: session.user.id, editedAt: now } })
+      return tx.channelPostReply.findUniqueOrThrow({ where: { id: replyId } })
     })
+    if (!updated) {
+      return { error: 'This message changed. Reload the page and try again.' }
+    }
 
     revalidateCollaboration()
     return {
@@ -1915,6 +1963,7 @@ export async function getUnreadCounts() {
         where: {
           channelId: membership.channelId,
           createdAt: { gt: membership.lastReadAt },
+          deletedAt: null,
         }
       })
       if (unreadPosts > 0) {
@@ -1937,5 +1986,62 @@ export async function getUnreadCounts() {
   } catch (error) {
     console.error('Error fetching unread counts:', error)
     return { error: 'Failed to fetch unread counts' }
+  }
+}
+
+// ============ DELETED AND EDITED MESSAGES (ADMINS ONLY) ============
+
+/**
+ * QA 2026-12-27: what a message really says (also when deleted) and every earlier version, for admins only
+ * (also while viewing as someone, which is how an admin reaches a conversation they're not in; the audit row is
+ * the real admin). Every opening writes an audit row, MESSAGE_RECORD_VIEWED.
+ */
+export async function getMessageRecordForStaff(kind: 'post' | 'reply', id: string) {
+  const session = await auth()
+  // An admin, or an admin viewing as someone (read only; the session check already re-checked that admin).
+  const adminId = session?.user.isImpersonating ? session.user.originalAdminId : session?.user.role === 'ADMIN' ? session.user.id : null
+  if (!session || !adminId) {
+    return { error: 'Unauthorized' }
+  }
+  if ((kind !== 'post' && kind !== 'reply') || typeof id !== 'string' || !id) return { error: 'Message not found' }
+  try {
+    const row = kind === 'post'
+      ? await prisma.channelPost.findUnique({ where: { id }, select: { id: true, channelId: true, authorId: true, content: true, createdAt: true, deletedAt: true, deletedById: true } })
+      : await prisma.channelPostReply.findUnique({ where: { id }, select: { id: true, authorId: true, content: true, createdAt: true, post: { select: { channelId: true } } } })
+    if (!row) return { error: 'Message not found' }
+    const edits = await prisma.postEdit.findMany({
+      where: kind === 'post' ? { postId: id } : { replyId: id },
+      orderBy: { editedAt: 'asc' },
+      select: { previousContent: true, editedById: true, editedAt: true },
+    })
+    const deletedAt = 'deletedAt' in row ? row.deletedAt : null
+    const deletedById = 'deletedById' in row ? row.deletedById : null
+    const names = await prisma.user.findMany({
+      where: { id: { in: Array.from(new Set([row.authorId, ...(deletedById ? [deletedById] : []), ...edits.map((e) => e.editedById)])) } },
+      select: { id: true, email: true, role: true, coachProfile: { select: { firstName: true, lastName: true } }, ambassadorProfile: { select: { firstName: true, lastName: true } }, associateProfile: { select: { firstName: true, lastName: true } }, discoveryHost: { select: { displayName: true } } },
+    })
+    const nameOf = (uid: string | null) => {
+      const u = names.find((n) => n.id === uid)
+      return u ? profileName(u) || u.email : 'Unknown'
+    }
+    await prisma.auditLog.create({
+      data: {
+        userId: adminId, action: 'MESSAGE_RECORD_VIEWED', entityType: kind === 'post' ? 'ChannelPost' : 'ChannelPostReply', entityId: id,
+        details: JSON.stringify({ deleted: !!deletedAt, versions: edits.length }),
+      },
+    })
+    return {
+      record: {
+        author: nameOf(row.authorId),
+        sentAt: row.createdAt.toISOString(),
+        content: row.content,
+        deletedAt: deletedAt?.toISOString() ?? null,
+        deletedBy: deletedAt ? nameOf(deletedById) : null,
+        earlier: edits.map((e) => ({ text: e.previousContent, replacedAt: e.editedAt.toISOString(), by: nameOf(e.editedById) })),
+      },
+    }
+  } catch (error) {
+    console.error('Error loading message record:', error)
+    return { error: 'Failed to load the message' }
   }
 }

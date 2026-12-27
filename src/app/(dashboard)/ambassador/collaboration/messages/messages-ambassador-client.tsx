@@ -1,5 +1,6 @@
 'use client'
 
+import { MessageText } from '@/components/collaboration/message-text'
 import { useState } from 'react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -266,7 +267,7 @@ export function MessagesAmbassadorClient({
                       {!message.isCurrentUser && (
                         <p className="text-xs font-medium mb-1 opacity-70">{message.authorName}</p>
                       )}
-                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                      <MessageText item={message} kind="post" className="text-sm whitespace-pre-wrap">{message.content}</MessageText>
                       <p className={`text-xs mt-1 ${message.isCurrentUser ? 'opacity-70' : 'text-gray-500'}`}>
                         {formatDate(message.createdAt)}
                       </p>

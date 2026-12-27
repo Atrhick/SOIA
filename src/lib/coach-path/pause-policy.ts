@@ -94,8 +94,9 @@ export const PAUSE_POLICY: Record<string, Partial<Record<PauseClass, string[]>>>
     staff: ['createCoach', 'deleteCoach', 'getCoachDeletionImpact', 'resetCoachPassword', 'updateCoach', 'updateCoachOnboardingStatus', 'updateCoachUserStatus'],
   },
   'src/lib/actions/collaboration.ts': {
-    blocked: ['addMeetingLink', 'addReaction', 'attachDocumentToPost', 'createChannel', 'createPost', 'createReply', 'createSharedDocument', 'getOrCreateDirectMessage', 'joinChannel', 'sendDirectMessage', 'togglePinPost', 'updateChannel', 'updatePost', 'updateReply', 'uploadDocument'],
-    allowed: ['deleteChannel', 'deletePost', 'deleteSharedDocument', 'getChannel', 'getChannelMeetingLinks', 'getChannels', 'getDirectMessageHistory', 'getDirectMessages', 'getMentionableUsers', 'getPostReactions', 'getSharedDocuments', 'getUnreadCounts', 'getUserMentions', 'getUsersForDM', 'leaveChannel', 'markChannelAsRead', 'markMentionAsRead', 'removeAttachment', 'removeMeetingLink', 'removeReaction'],
+    blocked: ['addMeetingLink', 'addReaction', 'attachDocumentToPost', 'createChannel', 'createPost', 'createReply', 'createSharedDocument', 'deletePost', 'getOrCreateDirectMessage', 'joinChannel', 'leaveChannel', 'removeAttachment', 'removeMeetingLink', 'sendDirectMessage', 'togglePinPost', 'updateChannel', 'updatePost', 'updateReply', 'uploadDocument'],
+    allowed: ['getChannel', 'getChannelMeetingLinks', 'getChannels', 'getDirectMessageHistory', 'getDirectMessages', 'getMentionableUsers', 'getPostReactions', 'getSharedDocuments', 'getUnreadCounts', 'getUserMentions', 'getUsersForDM', 'markChannelAsRead', 'markMentionAsRead', 'removeReaction'],
+    staff: ['deleteChannel', 'deleteSharedDocument', 'getMessageRecordForStaff'],
   },
   'src/lib/actions/courses.ts': {
     staff: ['addQuestion', 'createCourse', 'deleteCourse', 'deleteQuestion', 'getAllCourses', 'getCourseStats', 'toggleCourseActive', 'updateCourse', 'updateQuestion'],
