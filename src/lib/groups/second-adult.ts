@@ -7,6 +7,8 @@
 
 export const SECOND_ADULT_NEEDED = 'Choose a second adult for this group.'
 export const SECOND_ADULT_FIRST = 'Choose a second adult first. Anyone under 18 always has two adults in their group.'
+/** The coach is never told why (login off, background check): only what to do. */
+export const SECOND_ADULT_CANT_HELP = "Your group's second adult can't help right now. Ask our team to choose a new one, then add anyone under 18."
 export const SECOND_ADULT_NOT_ALLOWED = 'That person can’t be the second adult. Choose a Ready coach or someone from the admin team.'
 
 /**
@@ -58,6 +60,7 @@ export function secondAdultGap(s: { name: string | null; active: boolean; notCle
  * Adding people to a group, or bringing an archived group back: refused while it has an under-18 (after the
  * change) and no second adult. Current members of existing groups carry on: this only runs on those two actions.
  */
-export function under18NeedsSecond(f: { anyUnder18: boolean; hasSecondAdult: boolean }): string | null {
-  return f.anyUnder18 && !f.hasSecondAdult ? SECOND_ADULT_FIRST : null
+export function under18NeedsSecond(f: { anyUnder18: boolean; second: 'NONE' | 'CANT_HELP' | 'OK' }): string | null {
+  if (!f.anyUnder18 || f.second === 'OK') return null
+  return f.second === 'NONE' ? SECOND_ADULT_FIRST : SECOND_ADULT_CANT_HELP
 }

@@ -60,11 +60,17 @@ export async function eligibleSecondAdults(groupCoachUserId: string): Promise<Ad
 }
 
 /** The second adult's state for secondAdultGap: name, login on, check NOT_CLEAR. */
-async function secondAdultState(userId: string | null) {
+export async function secondAdultState(userId: string | null) {
   if (!userId) return null
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { status: true, coachProfile: { select: { coachPath: { select: { bgStatus: true } } } } } })
   if (!u) return null
   return { name: await adultName(userId), active: u.status === 'ACTIVE', notClear: u.coachProfile?.coachPath?.bgStatus === 'NOT_CLEAR' }
+}
+
+/** For adding an under-18 or bringing a group back: none, set but can't help (login off / NOT_CLEAR), or fine. */
+export async function secondAdultCover(userId: string | null): Promise<'NONE' | 'CANT_HELP' | 'OK'> {
+  if (!userId) return 'NONE'
+  return secondAdultGap(await secondAdultState(userId)) ? 'CANT_HELP' : 'OK'
 }
 
 /** Has this coach ever had a group (archived ones count)? */

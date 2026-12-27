@@ -28,7 +28,7 @@ export async function notifySecondAdult(groupId: string, chosen: string | null, 
     const coachName = `${g.coach.firstName} ${g.coach.lastName}`.trim()
     if (replaced) {
       await prisma.adminNotification.create({
-        data: { userId: replaced, type: 'COACH_PATH', title: `You're no longer the second adult for ${g.name}`, message: `${coachName}'s group ${g.name} has a new second adult. You've left its chat and its future meetings.`, entityType: 'AmbassadorGroup', entityId: groupId },
+        data: { userId: replaced, type: 'COACH_PATH', title: `You're no longer the second adult for ${g.name}`, message: chosen ? `${coachName}'s group ${g.name} has a new second adult. You've left its chat and its future meetings.` : `You're no longer the second adult for ${g.name}. You've left its chat and its future meetings.`, entityType: 'AmbassadorGroup', entityId: groupId },
       }).catch((e) => console.error('[SECOND-ADULT] replaced notice failed', e))
     }
     if (!chosen) return

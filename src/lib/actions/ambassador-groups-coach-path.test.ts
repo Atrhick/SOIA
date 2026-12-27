@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // ambassadors who are already theirs. Refused after a NOT_CLEAR background check, and never for
 // someone else's ambassador.
 const { db, state } = vi.hoisted(() => {
-  const state = { bg: null as string | null, own: ['a-own-1', 'a-own-2'], upserts: [] as string[], groupsMade: 0, hadGroups: 1, minor: [] as string[], readyCoaches: ['u-ready'], admins: ['u-admin'], made: null as null | Record<string, unknown>, groupSecond: null as string | null, role: 'COACH', changes: [] as unknown[], notices: [] as unknown[], updates: [] as unknown[], notClear: [] as string[] }
+  const state = { bg: null as string | null, own: ['a-own-1', 'a-own-2'], upserts: [] as string[], groupsMade: 0, hadGroups: 1, minor: [] as string[], readyCoaches: ['u-ready'], admins: ['u-admin'], made: null as null | Record<string, unknown>, groupSecond: null as string | null, role: 'COACH', changes: [] as unknown[], notices: [] as unknown[], updates: [] as unknown[], notClear: [] as string[], inactive: [] as string[] }
   const any = (): unknown => new Proxy({}, { get: () => vi.fn(async () => ({ id: 'x' })) })
   const db: Record<string, unknown> = {
     coachProfile: {
@@ -12,7 +12,7 @@ const { db, state } = vi.hoisted(() => {
       count: vi.fn(async (a: { where: { userId: string } }) => (state.readyCoaches.includes(a.where.userId) ? 1 : 0)),
     },
     user: {
-      findUnique: vi.fn(async (a: { where: { id: string } }) => ({ id: a.where.id, status: 'ACTIVE', role: state.admins.includes(a.where.id) ? 'ADMIN' : 'COACH', extraRoles: [] })),
+      findUnique: vi.fn(async (a: { where: { id: string } }) => ({ id: a.where.id, status: state.inactive.includes(a.where.id) ? 'INACTIVE' : 'ACTIVE', role: state.admins.includes(a.where.id) ? 'ADMIN' : 'COACH', extraRoles: [] })),
       count: vi.fn(async (a: { where: { id: string } }) => (state.notClear.includes(a.where.id) ? 1 : 0)),
     },
     ambassador: {
@@ -50,7 +50,7 @@ import { addGroupMembers, archiveGroup, createGroup, setGroupSecondAdult } from 
 
 const form = (ambassadorIds: string[]) => ({ name: 'Tuesday group', meetingWeekday: 2, meetingTime: '18:00', timezone: 'America/Chicago', durationMin: 60, startDate: '2027-01-05', weeks: 2, ambassadorIds })
 
-beforeEach(() => { state.bg = null; state.upserts.length = 0; state.groupsMade = 0; state.hadGroups = 1; state.minor = []; state.made = null; state.groupSecond = null; state.role = 'COACH'; state.changes = []; state.notices = []; state.updates = []; state.notClear = [] })
+beforeEach(() => { state.bg = null; state.upserts.length = 0; state.groupsMade = 0; state.hadGroups = 1; state.minor = []; state.made = null; state.groupSecond = null; state.role = 'COACH'; state.changes = []; state.notices = []; state.updates = []; state.notClear = []; state.inactive = [] })
 
 describe('groups while catching up', () => {
   it('a catching-up coach (no path row, not Ready) starts a group with their own ambassadors', async () => {
@@ -147,5 +147,23 @@ describe('second adult after creation (QA on ea5ed90)', () => {
     state.notClear = ['u-admin']
     expect(await setGroupSecondAdult('g1', 'u-admin')).toEqual({ error: expect.stringMatching(/can’t be the second adult/) })
     expect(state.changes).toEqual([])
+  })
+})
+
+describe('a second adult who can no longer help (QA on d45c538)', () => {
+  it('login off: an under-18 is refused, and the coach is told what to do, not why', async () => {
+    state.minor = ['a-own-1']
+    state.groupSecond = 'u-ready'
+    state.inactive = ['u-ready']
+    const r = await addGroupMembers('g1', ['a-own-1'])
+    expect(r).toEqual({ error: "Your group's second adult can't help right now. Ask our team to choose a new one, then add anyone under 18." })
+    expect(state.upserts).toEqual([])
+    expect(await archiveGroup('g1', false)).toEqual({ error: expect.stringMatching(/can't help right now/) })
+    expect(state.updates).toEqual([])
+  })
+  it('an adult can still be added', async () => {
+    state.groupSecond = 'u-ready'
+    state.inactive = ['u-ready']
+    expect(await addGroupMembers('g1', ['a-own-2'])).toMatchObject({ success: true })
   })
 })

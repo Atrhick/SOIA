@@ -8,7 +8,7 @@ import { buildWeeklySchedule, isValidTimeZone, parseHHMM } from '@/lib/groups/sc
 import { chatUserIds } from '@/lib/groups/members'
 import { ambSelect, calendarUserIds, changeSecondAdult, syncGroupMembership } from '@/lib/groups/sync-server'
 import { notifySecondAdult } from '@/lib/groups/second-adult-notify'
-import { checkSecondAdult, coachHadGroup } from '@/lib/groups/second-adult-server'
+import { checkSecondAdult, coachHadGroup, secondAdultCover } from '@/lib/groups/second-adult-server'
 import { SECOND_ADULT_NEEDED, secondAdultRequired, under18NeedsSecond } from '@/lib/groups/second-adult'
 import { isMinor } from '@/lib/messaging/guardians'
 import { coachMayRunGroups } from '@/lib/coach-path/server'
@@ -254,11 +254,14 @@ export async function archiveGroup(groupId: string, archived = true): Promise<Re
   const g = await getManagedGroup(groupId)
   if ('error' in g) return { error: g.error ?? 'Something went wrong.' }
   if (g.session.user.isImpersonating) return { error: 'You cannot archive a group while viewing as someone else.' }
-  if (!archived && !g.group.secondAdultUserId) {
-    // Bringing a group back: an under-18 in it needs a second adult first.
-    const members = await prisma.ambassadorGroupMember.findMany({ where: { groupId, leftAt: null }, select: { ambassador: { select: ambSelect } } })
-    const refusal = under18NeedsSecond({ anyUnder18: members.some((m) => isMinor({ ...m.ambassador, userId: m.ambassador.userId ?? '' })), hasSecondAdult: false })
-    if (refusal) return { error: refusal }
+  if (!archived) {
+    // Bringing a group back: an under-18 in it needs a second adult who can help (not login off, not NOT_CLEAR).
+    const cover = await secondAdultCover(g.group.secondAdultUserId)
+    if (cover !== 'OK') {
+      const members = await prisma.ambassadorGroupMember.findMany({ where: { groupId, leftAt: null }, select: { ambassador: { select: ambSelect } } })
+      const refusal = under18NeedsSecond({ anyUnder18: members.some((m) => isMinor({ ...m.ambassador, userId: m.ambassador.userId ?? '' })), second: cover })
+      if (refusal) return { error: refusal }
+    }
   }
   await prisma.ambassadorGroup.update({ where: { id: groupId }, data: { isActive: !archived } })
   revalidateGroups(groupId)
@@ -281,7 +284,8 @@ export async function addGroupMembers(groupId: string, ambassadorIds: string[]):
   const found = await prisma.ambassador.findMany({ where: { id: { in: unique }, coachId: g.group.coachId }, select: ambSelect })
   if (found.length !== unique.length) return { error: 'You can only add your own ambassadors.' }
   // Anyone under 18 always has two adults: no under-18 joins a group with no second adult (current members carry on).
-  const refusal = under18NeedsSecond({ anyUnder18: found.some((a) => isMinor({ ...a, userId: a.userId ?? '' })), hasSecondAdult: !!g.group.secondAdultUserId })
+  const anyUnder18 = found.some((a) => isMinor({ ...a, userId: a.userId ?? '' }))
+  const refusal = anyUnder18 ? under18NeedsSecond({ anyUnder18, second: await secondAdultCover(g.group.secondAdultUserId) }) : null
   if (refusal) return { error: refusal }
   try {
     for (const a of found) {

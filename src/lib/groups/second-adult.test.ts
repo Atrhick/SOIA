@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
-import { SECOND_ADULT_FIRST, SECOND_ADULT_NOT_ALLOWED, groupAdultsLine, secondAdultGap, secondAdultProblem, secondAdultRequired, under18NeedsSecond } from './second-adult'
+import { SECOND_ADULT_CANT_HELP, SECOND_ADULT_FIRST, SECOND_ADULT_NOT_ALLOWED, groupAdultsLine, secondAdultGap, secondAdultProblem, secondAdultRequired, under18NeedsSecond } from './second-adult'
 import { secondAdultEmail } from './second-adult-emails'
 import { chatUserIds, type AmbLite } from './members'
 import { calendarUserIds, failedLine, notClearNotice } from './sync-server'
@@ -85,9 +85,14 @@ describe('sharing the group chat gives no private route to an under-18', () => {
 
 describe('an under-18 never joins a group with one adult', () => {
   it('adding an under-18, or bringing back a group with one, needs a second adult first', () => {
-    expect(under18NeedsSecond({ anyUnder18: true, hasSecondAdult: false })).toBe(SECOND_ADULT_FIRST)
-    expect(under18NeedsSecond({ anyUnder18: true, hasSecondAdult: true })).toBeNull()
-    expect(under18NeedsSecond({ anyUnder18: false, hasSecondAdult: false })).toBeNull()
+    expect(under18NeedsSecond({ anyUnder18: true, second: 'NONE' })).toBe(SECOND_ADULT_FIRST)
+    expect(under18NeedsSecond({ anyUnder18: true, second: 'OK' })).toBeNull()
+    expect(under18NeedsSecond({ anyUnder18: false, second: 'NONE' })).toBeNull()
+  })
+  it('a second adult who can\'t help (login off, NOT_CLEAR) also refuses, without saying why', () => {
+    const m = under18NeedsSecond({ anyUnder18: true, second: 'CANT_HELP' })
+    expect(m).toBe(SECOND_ADULT_CANT_HELP)
+    expect(m).not.toMatch(/login|background|check/i)
   })
 })
 
