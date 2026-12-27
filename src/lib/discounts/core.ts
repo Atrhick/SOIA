@@ -171,3 +171,33 @@ export function coachFeeShowing(pay: { dueAfterJoin: boolean; status: string; du
 
 /** Coach fee reminder: one, this many days after the fee became due. */
 export const COACH_FEE_REMINDER_DAYS = 7
+
+// ---------- end dates (America/Chicago, daylight time handled) ----------
+
+export const CODE_TZ = 'America/Chicago'
+
+/** Minutes the zone is ahead of UTC at this moment (Chicago: -360 in winter, -300 in summer). */
+function zoneOffsetMinutes(at: Date, tz: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(at)
+  const n = (t: string) => Number(parts.find((p) => p.type === t)?.value)
+  return (Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second')) - Math.floor(at.getTime() / 1000) * 1000) / 60000
+}
+
+/** "2027-03-31" -> 23:59:59 on March 31 in Chicago, as a Date. null for anything that isn't a real date. */
+export function chicagoEndOfDay(ymd: string, tz = CODE_TZ): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd.trim())
+  if (!m) return null
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const wall = Date.UTC(y, mo - 1, d, 23, 59, 59)
+  const check = new Date(wall)
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null
+  // Two passes: the offset at the guessed moment, then at the corrected one (covers the daylight-time switch).
+  let t = wall - zoneOffsetMinutes(new Date(wall), tz) * 60000
+  t = wall - zoneOffsetMinutes(new Date(t), tz) * 60000
+  return new Date(t)
+}
+
+/** The calendar date in Chicago, "YYYY-MM-DD" (fills the date box, so saving unchanged keeps the same day). */
+export function chicagoYmd(at: Date, tz = CODE_TZ): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
+}

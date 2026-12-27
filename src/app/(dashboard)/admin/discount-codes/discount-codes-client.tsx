@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Download, Loader2, Plus } from 'lucide-react'
 import { createDiscountCode, deleteDiscountCode, setDiscountCodeActive, updateDiscountCode } from '@/lib/actions/discount-codes'
-import { DISCOUNT_KINDS, DISCOUNT_REASONS, discountFor, dollars, priceAfter, type DiscountKindValue } from '@/lib/discounts/core'
+import { DISCOUNT_KINDS, DISCOUNT_REASONS, chicagoYmd, discountFor, dollars, priceAfter, type DiscountKindValue } from '@/lib/discounts/core'
 
 export interface RoleOption { value: string; label: string; priceCents: number; coach: boolean }
 export interface CodeRow {
@@ -16,7 +16,7 @@ export interface CodeRow {
 }
 
 const inputCls = 'w-full h-10 rounded-lg border border-gray-300 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary-600'
-const in90 = () => new Date(Date.now() + 90 * 86400_000).toISOString().slice(0, 10)
+const in90 = () => chicagoYmd(new Date(Date.now() + 90 * 86400_000))
 
 interface FormState { code: string; kind: DiscountKindValue; amount: string; reason: string; note: string; roles: string[]; endsAt: string; maxUses: string; active: boolean }
 
@@ -126,7 +126,7 @@ function CodeItem({ r, roles, onDone }: { r: CodeRow; roles: RoleOption[]; onDon
       {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
       {editing && (
         <CodeForm roles={roles} title={`Change ${r.code}`} submitLabel="Save changes" lockTerms={r.usedCount > 0 || r.usesCounted > 0}
-          initial={{ code: r.code, kind: r.kind, amount: r.kind === 'AMOUNT' ? String(r.value / 100) : r.kind === 'PERCENT' ? String(r.value) : '', reason: r.reason, note: r.note ?? '', roles: r.roles, endsAt: r.endsAt ? r.endsAt.slice(0, 10) : '', maxUses: String(r.maxUses), active: r.active }}
+          initial={{ code: r.code, kind: r.kind, amount: r.kind === 'AMOUNT' ? String(r.value / 100) : r.kind === 'PERCENT' ? String(r.value) : '', reason: r.reason, note: r.note ?? '', roles: r.roles, endsAt: r.endsAt ?? '', maxUses: String(r.maxUses), active: r.active }}
           onCancel={() => setEditing(false)}
           onSave={async (f) => { const res = await updateDiscountCode(r.id, toInput(f)); if ('error' in res) return res.error; onDone(res.message); setEditing(false); router.refresh(); return null }} />
       )}

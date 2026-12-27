@@ -71,7 +71,7 @@ export const invoWebhookDeps: InvoWebhookDeps = {
     return { recorded, loginCreated: r.ok, error: r.ok ? undefined : r.error }
   },
   async markRefunded(p, info) {
-    await prisma.prospectPayment.update({ where: { id: p.id }, data: { status: 'REFUNDED', failureReason: `Refunded in Invo (order ${info.orderId}, ${info.amountLabel})`.slice(0, 500) } })
+    await prisma.prospectPayment.update({ where: { id: p.id }, data: { status: 'REFUNDED', refundedAt: new Date(), failureReason: `Refunded in Invo (order ${info.orderId}, ${info.amountLabel})`.slice(0, 500) } })
   },
   async notifyAdmins(title, message, prospectId) {
     await notifyAdmins(title, message, prospectId).catch((e) => console.error('[INVO-WEBHOOK] admin notification failed', e))

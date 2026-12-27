@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import { sendWelcomeInvite } from '@/lib/welcome-invite'
+import { moveOldFeeToNewRules } from '@/lib/coach-fee/server'
 import { billingLabel, canCreateLogin, formatDollars, isPaidRole, paysAtJoin, roleHasLogin, userRoleFor } from './core'
 import { appUrl } from './emails'
 import { accountReadyEmail, firstStepLine } from './emails/joined'
@@ -106,6 +107,8 @@ export async function createJourneyLogin(prospectId: string, opts: { passwordHas
       // moment, can't both win. The whole transaction rolls back on STALE.
       const moved = await transitionStatus(tx, p.id, p.status, 'ACCOUNT_CREATED', opts.byUserId ?? null, `Login created (${cfg.label})`, { where: { userId: null } })
       if (!moved) throw new Error('STALE')
+      // Accepted under the old rules (coach paid at Join): the payment moves to the coach fee rules.
+      await moveOldFeeToNewRules(tx, p.id, cfg)
       const user = await tx.user.create({ data: { email, password: passwordHash, role: userRole, status: 'ACTIVE', invitePageOffAt } })
       let coachProfileId: string | null = null
       if (userRole === 'COACH') {

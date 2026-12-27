@@ -20,6 +20,7 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
   const { view, ambassadors, groups, profile, firstName } = data
   // Coach fee: shown once Meet us is complete (never with a NOT_CLEAR check), under the next step.
   const fee = view.next.kind === 'HOLD' ? null : await coachFeeCard(session.user.id, !!session.user.isImpersonating)
+  const feeHasButton = !!fee && fee.status === 'DUE' && !fee.readOnly && (fee.dueCents === 0 || fee.online)
   const returned = searchParams?.paid === '1' ? 'paid' as const : searchParams?.cancelled === '1' ? 'cancelled' as const : null
   const keep = view.next.kind === 'READY' || view.next.kind === 'HOLD' ? null : keepLine(ambassadors, groups)
 
@@ -42,7 +43,10 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
       ) : (
         <>
           {/* The one thing a tired coach needs to see comes first, above the boxes. */}
-          <NextStepPanel next={view.next} firstName={firstName} />
+          {/* The fee card below has a Finish or Pay button: point to it instead of "Nothing for you to do". Display only; Ready never reads the fee. */}
+          {feeHasButton && view.next.kind !== 'READY' && view.next.kind !== 'BUTTON'
+            ? <p className="rounded-xl border border-primary-200 bg-primary-50 p-5 font-medium text-gray-900" data-next="fee">Next: finish your coach fee below.</p>
+            : <NextStepPanel next={view.next} firstName={firstName} />}
 
           {fee && <CoachFeeCard fee={fee} returned={returned} />}
 

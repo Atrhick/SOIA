@@ -18,7 +18,7 @@ import {
   billingLabel, canAcceptTerms, canCreateLogin, canPay, defaultTermsBody, formatDollars, paysAtJoin, priceLabel, roleHasLogin, termsStillMatch,
 } from '@/lib/get-involved/core'
 import { openCoachFee, settleCoachFee } from '@/lib/coach-fee/server'
-import { endHoldOnCancel, prepareCheckout, removeCode, typedCode } from '@/lib/discounts/server'
+import { endHoldOnCancel, GIVEN_BY_TEAM, prepareCheckout, removeCode, typedCode } from '@/lib/discounts/server'
 import { termsNotReady, TERMS_NOT_READY } from '@/lib/get-involved/terms-ready'
 import { paymentArrangedEmail } from '@/lib/get-involved/emails/account'
 import { clientIp, emailInviter, isStatusConflict, notifyAdmins, rateLimited } from '@/lib/get-involved/server'
@@ -249,6 +249,7 @@ export async function startJourneyCheckout(token: string): Promise<CheckoutResul
   const online = !!provider && provider.supports(cfg.billing)
   // The amount is worked out here from the payment's list price and any code held on it (never from the browser).
   const prep = await prepareCheckout(pay.id, { online, newClientRequestId })
+  if (!prep.ok && prep.why === 'PRICE_CHANGED') return { ok: false, error: `Your price has changed to ${formatDollars(prep.dueCents)}. Please reload the page to check it, then pay again.` }
   if (!prep.ok) return { ok: false, error: prep.why === 'CODE_DROPPED' ? `${CODE_NOT_WORKING_SHORT} Your price is back to the full fee. Please reload the page.` : 'This payment is not waiting to be made. Please reload the page.' }
   if (prep.listCents !== cfg.priceCents || pay.currency !== 'USD') {
     console.error('[JOURNEY-PAY] list price mismatch', { prospectId: p.id, listCents: prep.listCents, priceCents: cfg.priceCents })
@@ -317,7 +318,7 @@ export async function removeJoinDiscount(token: string): Promise<CodeResult> {
   if (!p || !journeyLinkUsable(p) || !p.payment || p.payment.status !== 'PENDING' || !canPay(p.status)) return { ok: false, error: 'This step is not open. Please reload the page.' }
   // A code staff gave this person stays (they can't remove a gift by accident).
   const given = await prisma.discountUse.findFirst({ where: { paymentId: p.payment.id, status: 'HELD', code: { givenToProspectId: p.id } }, select: { id: true } })
-  if (given) return { ok: false, error: 'This discount was given to you by our team, so it stays on.' }
+  if (given) return { ok: false, error: GIVEN_BY_TEAM }
   await removeCode(p.payment.id)
   revalidatePath('/admin/journey-payments')
   return { ok: true }

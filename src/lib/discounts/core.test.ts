@@ -2,11 +2,11 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 import {
   CARD_MIN_CENTS, CODE_ALPHABET, CODE_NOT_WORKING, REFUND_RULE_LINE, codeEditProblem, codeRefusal, coachFeeShowing, countsTowardLimit,
-  discountFor, discountWords, dollars, generateCode, normalizeCode, priceAfter, refundRuleForStaff, staffCodeProblem,
+  chicagoEndOfDay, chicagoYmd, discountFor, discountWords, dollars, generateCode, normalizeCode, priceAfter, refundRuleForStaff, staffCodeProblem,
   type CodeFacts, type UseFacts,
 } from './core'
 import { INVO_CARD_MINIMUM_CENTS } from '@/lib/payments/invo'
-import { coachFeeAfterJoinCents, DEFAULT_ROLE_CONFIGS, paysAtJoin, isPaidRole } from '@/lib/get-involved/core'
+import { canCreateLogin, canMoveStatus, coachFeeAfterJoinCents, DEFAULT_ROLE_CONFIGS, paysAtJoin, isPaidRole } from '@/lib/get-involved/core'
 
 const NOW = new Date('2026-12-27T12:00:00Z')
 const later = (min: number) => new Date(NOW.getTime() + min * 60_000)
@@ -169,5 +169,53 @@ describe('Ready is never decided by the fee', () => {
     const body = refresh.slice(0, refresh.indexOf('\nexport ') > 0 ? refresh.indexOf('\nexport ') : undefined)
     // The only fee touch is syncCoachFeeDue (sets when the fee is due); nothing about payments feeds readyAt.
     expect(body.replace(/syncCoachFeeDue[^\n]*/g, '')).not.toMatch(/prospectPayment|discount|coachFee/i)
+  })
+})
+
+describe('coaches who accepted under the old rules (QA 1)', () => {
+  const base = { userId: null, journeyRole: 'COACH', paid: false }
+  it('can create their login whether unpaid (PAYMENT_PENDING) or already paid (PAYMENT_COMPLETED)', () => {
+    expect(canCreateLogin({ ...base, status: 'PAYMENT_PENDING' })).toBe(true)
+    expect(canCreateLogin({ ...base, status: 'PAYMENT_COMPLETED' })).toBe(true)
+    expect(canCreateLogin({ ...base, status: 'ORIENTATION_COMPLETED' })).toBe(true)
+    expect(canMoveStatus('PAYMENT_PENDING', 'ACCOUNT_CREATED')).toBe(true)
+  })
+  it('never twice, and other roles are unchanged', () => {
+    expect(canCreateLogin({ ...base, status: 'PAYMENT_PENDING', userId: 'u1' })).toBe(false)
+    expect(canCreateLogin({ ...base, journeyRole: 'VOLUNTEER', status: 'PAYMENT_PENDING' })).toBe(false)
+    expect(canCreateLogin({ ...base, journeyRole: 'SERVICE_PROVIDER', paid: true, status: 'PAYMENT_PENDING' })).toBe(false)
+    expect(canCreateLogin({ ...base, journeyRole: 'SERVICE_PROVIDER', paid: true, status: 'PAYMENT_COMPLETED' })).toBe(true)
+  })
+})
+
+describe('code end dates: end of day in Chicago (QA 4)', () => {
+  const fmt = (d: Date) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(d)
+  it('summer (daylight time) and winter dates, through two saves each', () => {
+    for (const ymd of ['2027-03-31', '2027-07-15', '2027-01-10', '2027-12-31']) {
+      const first = chicagoEndOfDay(ymd)!
+      expect(fmt(first)).toMatch(/11:59:59\sPM/)
+      expect(chicagoYmd(first)).toBe(ymd)
+      const second = chicagoEndOfDay(chicagoYmd(first))!
+      expect(second.getTime()).toBe(first.getTime())
+      expect(chicagoYmd(chicagoEndOfDay(chicagoYmd(second))!)).toBe(ymd)
+    }
+  })
+  it('summer is UTC-5, winter UTC-6', () => {
+    expect(chicagoEndOfDay('2027-07-15')!.toISOString()).toBe('2027-07-16T04:59:59.000Z')
+    expect(chicagoEndOfDay('2027-01-10')!.toISOString()).toBe('2027-01-11T05:59:59.000Z')
+  })
+  it('the days the clocks change', () => {
+    expect(chicagoEndOfDay('2027-03-14')!.toISOString()).toBe('2027-03-15T04:59:59.000Z')
+    expect(chicagoEndOfDay('2027-11-07')!.toISOString()).toBe('2027-11-08T05:59:59.000Z')
+  })
+  it('March 31 shows as March 31, not April 1', () => {
+    expect(fmt(chicagoEndOfDay('2027-03-31')!)).toMatch(/^Mar 31, 2027/)
+  })
+  it('not a real date', () => {
+    expect(chicagoEndOfDay('2027-02-30')).toBeNull()
+    expect(chicagoEndOfDay('31/03/2027')).toBeNull()
+  })
+  it('late evening in Chicago is still that day (the 90-day default uses the Chicago date)', () => {
+    expect(chicagoYmd(new Date('2027-03-01T05:30:00Z'))).toBe('2027-02-28')
   })
 })

@@ -11,8 +11,8 @@ import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { GET_INVOLVED_ROLES } from '@/lib/get-involved/core'
-import { codeEditProblem, countsTowardLimit, normalizeCode, staffCodeProblem } from '@/lib/discounts/core'
-import { applyCode, newAppCode, removeCode } from '@/lib/discounts/server'
+import { chicagoEndOfDay, codeEditProblem, countsTowardLimit, normalizeCode, staffCodeProblem } from '@/lib/discounts/core'
+import { applyCode, lockCode, newAppCode, removeCode } from '@/lib/discounts/server'
 import { settleCoachFee } from '@/lib/coach-fee/server'
 
 type Result = { success: true; message: string; code?: string } | { error: string }
@@ -51,10 +51,10 @@ const codeSchema = z.object({
   maxUses: z.number().int().min(1, 'At least 1 use.').max(100_000),
 }).and(kindValue)
 
+/** The date box gives "YYYY-MM-DD": the code works to the end of that day in Chicago. */
 function endDate(s: string | null | undefined): Date | null | 'bad' {
   if (!s) return null
-  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T23:59:59-06:00` : s)
-  return Number.isNaN(d.getTime()) ? 'bad' : d
+  return chicagoEndOfDay(s) ?? 'bad'
 }
 
 export async function createDiscountCode(input: unknown): Promise<Result> {
@@ -95,19 +95,27 @@ export async function updateDiscountCode(id: string, input: unknown): Promise<Re
   const d = parsed.data
   const ends = endDate(d.endsAt)
   if (ends === 'bad') return { error: 'Please check the end date.' }
-  const row = await prisma.discountCode.findUnique({ where: { id: String(id) }, include: { uses: { select: { status: true, heldUntil: true } } } })
-  if (!row) return { error: 'Code not found.' }
-  const usedSoFar = row.uses.filter((u) => countsTowardLimit(u, new Date())).length
   const value = d.kind === 'FULL' ? 0 : d.value
-  const changed = row.kind !== d.kind || row.value !== value || [...row.roles].sort().join() !== [...d.roles].sort().join() || row.reason !== d.reason
-  const problem = codeEditProblem(usedSoFar, { kindOrValueOrRolesChanged: changed, maxUses: d.maxUses })
-  if (problem) return { error: problem }
-  await prisma.discountCode.update({
+  // Under the code row lock, so a hold can't start between the check and the write.
+  const r = await prisma.$transaction(async (tx) => {
+    const found = await tx.discountCode.findUnique({ where: { id: String(id) }, select: { id: true } })
+    if (!found) return { error: 'Code not found.' } as const
+    await lockCode(tx, found.id)
+    const row = await tx.discountCode.findUniqueOrThrow({ where: { id: found.id }, include: { uses: { select: { status: true, heldUntil: true } } } })
+    const usedSoFar = row.uses.filter((u) => countsTowardLimit(u, new Date())).length
+    const changed = row.kind !== d.kind || row.value !== value || [...row.roles].sort().join() !== [...d.roles].sort().join() || row.reason !== d.reason
+    const problem = codeEditProblem(usedSoFar, { kindOrValueOrRolesChanged: changed, maxUses: d.maxUses })
+    if (problem) return { error: problem } as const
+    await tx.discountCode.update({
     where: { id: row.id },
     data: usedSoFar > 0
       ? { active: d.active, endsAt: ends, maxUses: d.maxUses, note: d.note || null }
       : { kind: d.kind, value, reason: d.reason, roles: d.roles as never, active: d.active, endsAt: ends, maxUses: d.maxUses, note: d.note || null },
+    })
+    return { row, usedSoFar }
   })
+  if ('error' in r) return { error: r.error as string }
+  const { row, usedSoFar } = r
   await audit(g.session.user.id, 'DISCOUNT_CODE_UPDATED', 'DiscountCode', row.id, { code: row.code, active: d.active, endsAt: ends, maxUses: d.maxUses, ...(usedSoFar ? {} : { kind: d.kind, value, roles: d.roles, reason: d.reason }) })
   refresh()
   return { success: true, message: `Code ${row.code} updated.` }
@@ -127,10 +135,19 @@ export async function setDiscountCodeActive(id: string, active: boolean): Promis
 export async function deleteDiscountCode(id: string): Promise<Result> {
   const g = await requireAdmin()
   if ('error' in g) return { error: g.error as string }
-  const row = await prisma.discountCode.findUnique({ where: { id: String(id) }, include: { uses: { select: { status: true, heldUntil: true } } } })
-  if (!row) return { error: 'Code not found.' }
-  if (row.uses.some((u) => u.status === 'USED' || countsTowardLimit(u, new Date()))) return { error: "A code that has been used (or is held for someone) can't be deleted. Turn it off instead." }
-  await prisma.discountCode.delete({ where: { id: row.id } })
+  // Checked inside the code row lock, so a hold can't start between the check and the delete. Any hold at all
+  // (even a lapsed one) blocks it: deleting would quietly change the price someone was shown.
+  const r = await prisma.$transaction(async (tx) => {
+    const row = await tx.discountCode.findUnique({ where: { id: String(id) }, select: { id: true, code: true } })
+    if (!row) return { error: 'Code not found.' } as const
+    await lockCode(tx, row.id)
+    const inUse = await tx.discountUse.count({ where: { codeId: row.id, status: { in: ['HELD', 'USED'] } } })
+    if (inUse) return { error: "A code that has been used, or is on someone's fee, can't be deleted. Turn it off instead." } as const
+    await tx.discountCode.delete({ where: { id: row.id } })
+    return { row }
+  })
+  if ('error' in r) return { error: r.error as string }
+  const row = r.row
   await audit(g.session.user.id, 'DISCOUNT_CODE_DELETED', 'DiscountCode', row.id, { code: row.code })
   refresh()
   return { success: true, message: `Code ${row.code} deleted.` }

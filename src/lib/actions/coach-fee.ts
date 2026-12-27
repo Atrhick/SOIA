@@ -9,8 +9,8 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { clientIp, notifyAdmins, rateLimited } from '@/lib/get-involved/server'
 import { appUrl } from '@/lib/get-involved/emails'
-import { coachFeeShowing } from '@/lib/discounts/core'
-import { prepareCheckout, removeCode, typedCode } from '@/lib/discounts/server'
+import { coachFeeShowing, dollars } from '@/lib/discounts/core'
+import { GIVEN_BY_TEAM, prepareCheckout, removeCode, typedCode } from '@/lib/discounts/server'
 import { settleCoachFee } from '@/lib/coach-fee/server'
 import { CheckoutError, getPaymentProvider } from '@/lib/payments'
 import { newClientRequestId } from '@/lib/payments/invo'
@@ -51,7 +51,7 @@ export async function removeFeeCode(): Promise<FeeResult> {
   const g = await myOpenFee()
   if ('error' in g) return { ok: false, error: g.error as string }
   const given = await prisma.discountUse.findFirst({ where: { paymentId: g.pay.id, status: 'HELD', code: { givenToProspectId: g.pay.prospectId } }, select: { id: true } })
-  if (given) return { ok: false, error: 'This discount was given to you by our team, so it stays on.' }
+  if (given) return { ok: false, error: GIVEN_BY_TEAM }
   await removeCode(g.pay.id)
   refresh()
   return { ok: true }
@@ -70,6 +70,7 @@ export async function payCoachFee(): Promise<FeeResult> {
   const prep = await prepareCheckout(g.pay.id, { online, newClientRequestId })
   if (!prep.ok) {
     refresh()
+    if (prep.why === 'PRICE_CHANGED') return { ok: false, error: `Your price has changed to ${dollars(prep.dueCents)}. Please check it, then tap Pay again.` }
     return { ok: false, error: prep.why === 'CODE_DROPPED' ? "That code isn't working any more, so your price is back to the full fee." : NOT_OPEN }
   }
   if (prep.dueCents === 0) {

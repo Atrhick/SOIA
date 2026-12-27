@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { listRoleConfigs } from '@/lib/get-involved/roles'
 import { isCoachRole, roleLabel } from '@/lib/get-involved/core'
-import { countsTowardLimit, dollars, discountWords, reasonLabel } from '@/lib/discounts/core'
+import { chicagoYmd, countsTowardLimit, dollars, discountWords, reasonLabel } from '@/lib/discounts/core'
 import { csvCell } from '@/lib/event-plans/guests-csv'
 import { DiscountCodesClient, type CodeRow, type RoleOption } from './discount-codes-client'
 
@@ -36,12 +36,12 @@ export default async function DiscountCodesPage() {
     const live = c.uses.filter((u) => countsTowardLimit(u, now)).length
     return {
       id: c.id, code: c.code, kind: c.kind, value: c.value, words: discountWords(c.kind, c.value), reason: c.reason, reasonLabel: reasonLabel(c.reason), note: c.note,
-      roles: c.roles, roleNames: c.roles.map((r) => roleLabel(r)).join(', '), endsAt: c.endsAt?.toISOString() ?? null, endsOn: day(c.endsAt), maxUses: c.maxUses, active: c.active,
+      roles: c.roles, roleNames: c.roles.map((r) => roleLabel(r)).join(', '), endsAt: c.endsAt ? chicagoYmd(c.endsAt) : null, endsOn: day(c.endsAt), maxUses: c.maxUses, active: c.active,
       ended: !!c.endsAt && c.endsAt <= now, usesCounted: live, usedCount: used.length,
       givenTo: c.givenToProspect ? `${c.givenToProspect.firstName} ${c.givenToProspect.lastName}` : null,
       givenCents: used.reduce((n, u) => n + (u.discountCents ?? 0), 0),
       collectedCents: used.filter((u) => u.payment?.status !== 'REFUNDED').reduce((n, u) => n + (u.amountDueCents ?? 0), 0),
-      deletable: !c.uses.some((u) => u.status === 'USED' || countsTowardLimit(u, now)),
+      deletable: !c.uses.some((u) => u.status === 'USED' || u.status === 'HELD'),
       uses: used.map((u) => ({ prospectId: u.prospect.id, name: `${u.prospect.firstName} ${u.prospect.lastName}`, on: day(u.usedAt), off: dollars(u.discountCents ?? 0), paid: dollars(u.amountDueCents ?? 0), refunded: u.payment?.status === 'REFUNDED' })),
     }
   })

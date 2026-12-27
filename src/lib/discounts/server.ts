@@ -85,6 +85,8 @@ export async function removeCode(paymentId: string, now = new Date()): Promise<{
 export type CheckoutPrep =
   | { ok: true; dueCents: number; listCents: number; discountCents: number; useId: string | null; attempt: { id: string; clientRequestId: string } | null }
   | { ok: false; why: 'NOT_OPEN' | 'CODE_DROPPED' }
+  /** The price about to be charged is higher than the one the person was shown (code changed or gone): the row now shows the new price; nothing was opened. */
+  | { ok: false; why: 'PRICE_CHANGED'; dueCents: number }
 
 /**
  * "Pay" was tapped. Renews the hold (an expired hold is claimed again like a new use, so an ended,
@@ -99,7 +101,10 @@ export async function prepareCheckout(paymentId: string, opts: { online: boolean
     const pay = await tx.prospectPayment.findUnique({ where: { id: paymentId } })
     if (!pay || pay.status !== 'PENDING') return { ok: false as const, why: 'NOT_OPEN' as const }
     const list = listCentsOf(pay)
+    // What the person was last shown (the row's amounts): never charge more than this without telling them.
+    const shownCents = pay.amountDueCents ?? list
     let held = await tx.discountUse.findFirst({ where: { paymentId, status: 'HELD' }, orderBy: { createdAt: 'desc' }, include: { code: true } })
+    let codeOff = held ? held.discountCents : 0
     if (held && held.heldUntil && held.heldUntil.getTime() <= now.getTime()) {
       await lockCode(tx, held.codeId)
       const uses = await tx.discountUse.findMany({ where: { codeId: held.codeId }, select: useSelect })
@@ -109,10 +114,19 @@ export async function prepareCheckout(paymentId: string, opts: { online: boolean
         await tx.prospectPayment.update({ where: { id: paymentId }, data: amountData(priceAfter(list, 0)) })
         return { ok: false as const, why: 'CODE_DROPPED' as const }
       }
+      // A lapsed hold is a new claim: the price comes from the code as it is now (it may have been corrected).
+      const fresh = priceAfter(list, discountFor(held.code.kind, held.code.value, list))
+      codeOff = fresh.discountCents
+      await tx.discountUse.update({ where: { id: held.id }, data: { listPriceCents: fresh.listCents, discountCents: fresh.discountCents, amountDueCents: fresh.dueCents } })
+    }
+    const price = held ? priceAfter(list, codeOff) : priceAfter(list, 0)
+    if (price.dueCents > shownCents) {
+      // The code was corrected or removed since they looked: show the new price first, open nothing.
+      await tx.prospectPayment.update({ where: { id: paymentId }, data: amountData(price) })
+      return { ok: false as const, why: 'PRICE_CHANGED' as const, dueCents: price.dueCents }
     }
     const heldUntil = opts.online ? new Date(now.getTime() + HOLD_MINUTES * 60_000) : null
     if (held) held = { ...held, ...(await tx.discountUse.update({ where: { id: held.id }, data: { heldUntil } })) }
-    const price = held ? priceAfter(list, held.discountCents) : priceAfter(list, 0)
     await tx.prospectPayment.update({ where: { id: paymentId }, data: amountData(price) })
     let attempt: { id: string; clientRequestId: string } | null = null
     if (opts.online && price.dueCents > 0) {
@@ -201,6 +215,8 @@ export async function newAppCode(tx: Tx | typeof prisma = prisma): Promise<strin
  * A person typed a code (Join page or coach fee card). Limits per person and per IP (memory and database),
  * then applyCode. Every failure returns the same CODE_NOT_WORKING line; failures are recorded.
  */
+export const GIVEN_BY_TEAM = 'This discount was given to you by our team, so it stays on.'
+
 export async function typedCode(input: { raw: string; ctx: PaymentCtx; ip: string; online: boolean }): Promise<{ ok: true; price: Price } | { ok: false; error: string }> {
   const { CODE_NOT_WORKING, TOO_MANY_TRIES } = await import('./core')
   const { rateLimited } = await import('@/lib/get-involved/server')
@@ -208,6 +224,9 @@ export async function typedCode(input: { raw: string; ctx: PaymentCtx; ip: strin
   if (rateLimited(`code:${input.ip}`, 30, TRY_WINDOW_MS) || rateLimited(`code-p:${input.ctx.prospectId}`, 15, TRY_WINDOW_MS) || (await tooManyTries(keys))) {
     return { ok: false, error: TOO_MANY_TRIES }
   }
+  // A discount the team gave this person stays on: typing another code can't replace it.
+  const given = await prisma.discountUse.findFirst({ where: { paymentId: input.ctx.paymentId, status: 'HELD', code: { givenToProspectId: input.ctx.prospectId } }, select: { id: true } })
+  if (given) return { ok: false, error: GIVEN_BY_TEAM }
   const code = normalizeCode(input.raw)
   if (!code) return { ok: false, error: CODE_NOT_WORKING }
   const r = await applyCode(input.ctx, code, { online: input.online })

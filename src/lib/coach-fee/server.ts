@@ -33,7 +33,29 @@ export async function openCoachFee(tx: Tx, prospectId: string, cfg: RoleConfig) 
     journeyRole: cfg.role, billing: cfg.billing, listPriceCents: cents, discountCents: 0, amountDueCents: cents, dueAfterJoin: true,
     failedAt: null, failureReason: null, checkoutUrl: null, invoSessionId: null, invoClientRequestId: null,
   }
+  // Never reopen a fee that was paid or refunded.
+  const existing = await tx.prospectPayment.findUnique({ where: { prospectId }, select: { status: true } })
+  if (existing && existing.status !== 'PENDING' && existing.status !== 'FAILED') return null
   return tx.prospectPayment.upsert({ where: { prospectId }, create: { prospectId, ...data }, update: data })
+}
+
+/**
+ * A coach role that accepted the terms under the old rules (paid at Join): at login time, inside the
+ * login transaction, their payment row moves to the new rules. Unpaid: it becomes the coach fee, due after
+ * Meet us (an old open checkout that gets paid is still accepted: same row, same amount). Already paid:
+ * kept as COMPLETED, never charged again. Rows already on the new rules are left alone.
+ */
+export async function moveOldFeeToNewRules(tx: Tx, prospectId: string, cfg: RoleConfig) {
+  if (!coachFeeAfterJoinCents(cfg)) return
+  const pay = await tx.prospectPayment.findUnique({ where: { prospectId } })
+  if (!pay || pay.dueAfterJoin || !pay.journeyRole) return
+  const cents = pay.amountDueCents ?? Math.round(Number(pay.amount) * 100)
+  const list = pay.listPriceCents ?? cents
+  if (pay.status === 'COMPLETED' || pay.status === 'REFUNDED') {
+    await tx.prospectPayment.update({ where: { id: pay.id }, data: { dueAfterJoin: true, listPriceCents: list, amountDueCents: cents, discountCents: pay.discountCents ?? Math.max(0, list - cents) } })
+  } else {
+    await tx.prospectPayment.update({ where: { id: pay.id }, data: { dueAfterJoin: true, status: 'PENDING', failedAt: null, failureReason: null, listPriceCents: list, amountDueCents: cents, discountCents: pay.discountCents ?? Math.max(0, list - cents) } })
+  }
 }
 
 /** The coach's fee row (via the prospect whose login they are), with what the fee card needs. */
@@ -180,6 +202,9 @@ export async function coachFeeReminders(now = new Date()): Promise<number> {
   let sent = 0
   for (const r of rows) {
     if (!r.prospect.userId) continue
+    // Only a login that is still ACTIVE (never an INACTIVE or SUSPENDED one).
+    const login = await prisma.user.findUnique({ where: { id: r.prospect.userId }, select: { status: true } })
+    if (login?.status !== 'ACTIVE') continue
     const coach = await prisma.coachProfile.findUnique({ where: { userId: r.prospect.userId }, select: { coachPath: { select: { bgStatus: true } } } })
     if (!coachFeeShowing(r, coach?.coachPath?.bgStatus)) continue
     const claim = await prisma.prospectPayment.updateMany({ where: { id: r.id, status: 'PENDING', feeReminderSentAt: null }, data: { feeReminderSentAt: now } })

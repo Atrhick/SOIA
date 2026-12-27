@@ -648,7 +648,11 @@ export function canPay(status: string): boolean {
 /** Free roles create the login in the same step as accepting the terms; paid roles after payment. */
 export function canCreateLogin(f: { status: string; paid: boolean; userId: string | null; journeyRole: string | null }): boolean {
   if (f.userId || !isGetInvolvedRole(f.journeyRole) || !roleHasLogin(f.journeyRole)) return false
-  return f.paid ? f.status === 'PAYMENT_COMPLETED' : f.status === 'ORIENTATION_COMPLETED'
+  if (f.paid) return f.status === 'PAYMENT_COMPLETED'
+  // Coach roles pay after acceptance now. Someone who accepted under the old rules is at PAYMENT_PENDING
+  // (or already paid, PAYMENT_COMPLETED): they still get their login; createJourneyLogin moves the fee over.
+  if (isCoachRole(f.journeyRole)) return ['ORIENTATION_COMPLETED', 'PAYMENT_PENDING', 'PAYMENT_COMPLETED'].includes(f.status)
+  return f.status === 'ORIENTATION_COMPLETED'
 }
 
 /** Not a fit is allowed any time before money is taken or a login exists. */
@@ -668,7 +672,8 @@ export const JOURNEY_TRANSITIONS: Record<string, readonly string[]> = {
   ASSESSMENT_COMPLETED: ['ORIENTATION_SCHEDULED', 'ORIENTATION_COMPLETED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
   ORIENTATION_SCHEDULED: ['ORIENTATION_SCHEDULED', 'ORIENTATION_COMPLETED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
   ORIENTATION_COMPLETED: ['PAYMENT_PENDING', 'ACCOUNT_CREATED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
-  PAYMENT_PENDING: ['PAYMENT_COMPLETED'],
+  // PAYMENT_PENDING -> ACCOUNT_CREATED: a coach role that accepted before the fee moved after acceptance.
+  PAYMENT_PENDING: ['PAYMENT_COMPLETED', 'ACCOUNT_CREATED'],
   PAYMENT_COMPLETED: ['ACCOUNT_CREATED'],
   DONATION_HANDOFF: ['ASSESSMENT_PENDING', 'ORIENTATION_COMPLETED'],
 }

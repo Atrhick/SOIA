@@ -3,13 +3,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({
   session: null as null | { user: { id: string; role: string; isImpersonating?: boolean } },
   payment: null as null | Record<string, unknown>,
+  inUse: 0,
   updates: [] as unknown[],
   audits: [] as unknown[],
+  locked: false,
+  deleted: false,
+  tx: null as unknown,
 }))
+h.tx = {
+  discountCode: { findUnique: async () => ({ id: 'c1', code: 'SPRING-26' }), delete: async () => { h.deleted = true } },
+  discountUse: { count: async () => h.inUse },
+}
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ auth: vi.fn(async () => h.session) }))
-vi.mock('@/lib/discounts/server', () => ({ applyCode: vi.fn(), newAppCode: vi.fn(async () => 'ACDEFGHJKM'), removeCode: vi.fn() }))
+vi.mock('@/lib/discounts/server', () => ({ applyCode: vi.fn(), lockCode: vi.fn(async () => { h.locked = true }), newAppCode: vi.fn(async () => 'ACDEFGHJKM'), removeCode: vi.fn() }))
 vi.mock('@/lib/coach-fee/server', () => ({ settleCoachFee: vi.fn() }))
 vi.mock('@/lib/prisma', () => ({
   default: {
@@ -20,6 +28,7 @@ vi.mock('@/lib/prisma', () => ({
     },
     discountCode: { findUnique: vi.fn(async () => null), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
     discountUse: { updateMany: vi.fn() },
+    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(h.tx)),
     auditLog: { create: vi.fn(async (a: unknown) => { h.audits.push(a); return {} }) },
   },
 }))
@@ -37,6 +46,9 @@ beforeEach(() => {
   h.payment = null
   h.updates = []
   h.audits = []
+  h.inUse = 0
+  h.locked = false
+  h.deleted = false
   vi.clearAllMocks()
 })
 
@@ -109,5 +121,18 @@ describe('Give a discount', () => {
   it('refused once the fee is settled', async () => {
     h.payment = { id: 'pay1', prospectId: 'p1', status: 'COMPLETED', journeyRole: 'COACH', prospect: { firstName: 'Ann' } }
     expect(await giveCoachDiscount({ prospectId: 'p1', kind: 'PERCENT', value: 20, reason: 'STAFF' })).toEqual({ error: 'The fee is already settled, so a discount can no longer be given.' })
+  })
+})
+
+describe('deleting a code (QA 2)', () => {
+  it('refused while any use is held (even a lapsed one) or used, checked under the code lock', async () => {
+    h.inUse = 1
+    expect(await deleteDiscountCode('c1')).toEqual({ error: "A code that has been used, or is on someone's fee, can't be deleted. Turn it off instead." })
+    expect(h.locked).toBe(true)
+    expect(h.deleted).toBe(false)
+  })
+  it('a code nobody has used or held can be deleted', async () => {
+    expect(await deleteDiscountCode('c1')).toEqual({ success: true, message: 'Code SPRING-26 deleted.' })
+    expect(h.deleted).toBe(true)
   })
 })
