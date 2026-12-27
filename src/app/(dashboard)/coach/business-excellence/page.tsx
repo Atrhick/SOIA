@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { VISIBLE_LEAD_WHERE } from '@/lib/program-signup-age'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { flattenProgramLeads } from '@/lib/program-leads'
@@ -24,7 +25,7 @@ async function getBusinessExcellenceData(userId: string) {
           id: true,
           name: true,
           slug: true,
-          leads: { orderBy: { registeredAt: 'desc' } },
+          leads: { where: VISIBLE_LEAD_WHERE, orderBy: { registeredAt: 'desc' } },
         },
       },
     },
