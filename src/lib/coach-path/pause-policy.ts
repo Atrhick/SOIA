@@ -150,7 +150,8 @@ export const PAUSE_POLICY: Record<string, Partial<Record<PauseClass, string[]>>>
     blocked: ['addMilestone', 'addPlanTask', 'addPlanTaskComment', 'addTasksFromTemplate', 'addTeam', 'addTeamMember', 'archivePlan', 'changeEventDate', 'completeMilestone', 'createPlanFromEvent',  'logDecision', 'removeTeamMember', 'restorePlan', 'saveCheckInNotes', 'setMinorDayDetails', 'setPlanTaskStatus', 'setTaskBlocker', 'setTeamStatus', 'updateMilestone', 'updatePlan', 'updatePlanTask', 'updateTeam'],
   },
   'src/lib/actions/events.ts': {
-    allowed: ['checkQualification', 'submitRSVP'],
+    blocked: ['submitRSVP'],
+    allowed: ['checkQualification'],
     staff: ['createEvent', 'deleteEvent', 'updateEvent'],
   },
   'src/lib/actions/feature-config.ts': {

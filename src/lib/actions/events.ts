@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
@@ -198,6 +199,8 @@ export async function submitRSVP(eventId: string, status: 'YES' | 'NO' | 'MAYBE'
   if (!['YES', 'NO', 'MAYBE'].includes(status)) {
     return { error: 'Choose Yes, No or Maybe.' }
   }
+  // Pause (Release 3): a paused coach can still say No, but not Yes or Maybe (young people may be there).
+  if (status !== 'NO') { const paused = await refuseIfPaused(); if (paused) return { error: paused } }
 
   // Only events this coach can see: organization events, their own coach events, and coach events whose plan
   // they are on (same filter as the /coach/events list). Another coach's event answers like a missing one.

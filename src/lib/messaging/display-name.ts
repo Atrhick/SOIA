@@ -21,7 +21,8 @@ export type DmPerson = {
 }
 
 /** Who is looking. A bare role string means "not known to be a minor" (kept for older callers). */
-export type Viewer = string | { role: string; isMinor?: boolean; id?: string }
+/** paused: a paused coach (Release 3), who gets nobody else's email either. */
+export type Viewer = string | { role: string; isMinor?: boolean; id?: string; paused?: boolean }
 
 export const ADMIN_TEAM_LABEL = 'Admin team'
 export const TEAM_MEMBER_LABEL = 'Team member'
@@ -41,7 +42,7 @@ export function profileName(u: DmPerson): string {
 /** True when the viewer must never be shown someone else's email: a parent, or an ambassador under 18. */
 export function hidesEmails(viewer: Viewer): boolean {
   if (roleOf(viewer) === 'PARENT') return true
-  return typeof viewer !== 'string' && !!viewer.isMinor
+  return typeof viewer !== 'string' && (!!viewer.isMinor || !!viewer.paused)
 }
 
 export function dmDisplayName(u: DmPerson, viewer: Viewer): string {

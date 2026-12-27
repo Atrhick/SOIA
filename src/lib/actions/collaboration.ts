@@ -46,7 +46,7 @@ async function canUseChannel(
 async function canUseChannelById(user: { id: string; role: string }, channelId: string | null | undefined): Promise<boolean> {
   if (!channelId) return false
   const channel = await prisma.collaborationChannel.findUnique({
-    where: { id: channelId },
+    where: { id: channelId, archivedAt: null },
     select: { id: true, type: true, allowedRoles: true },
   })
   if (!channel) return false
@@ -61,15 +61,15 @@ async function canUseChannelById(user: { id: string; role: string }, channelId: 
 /** The channel a post or reply lives in (null if neither exists). A reply must belong to the post when both are given. */
 async function channelOfPostOrReply(postId: string | null, replyId: string | null, opts: { liveOnly?: boolean } = {}): Promise<string | null> {
   if (replyId) {
-    const reply = await prisma.channelPostReply.findUnique({ where: { id: replyId }, select: { postId: true, post: { select: { channelId: true, deletedAt: true } } } })
+    const reply = await prisma.channelPostReply.findUnique({ where: { id: replyId }, select: { postId: true, post: { select: { channelId: true, deletedAt: true, channel: { select: { archivedAt: true } } } } } })
     if (!reply || (postId && reply.postId !== postId)) return null
-    if (opts.liveOnly && reply.post.deletedAt) return null
+    if (opts.liveOnly && (reply.post.deletedAt || reply.post.channel?.archivedAt)) return null
     return reply.post.channelId
   }
   if (postId) {
-    const post = await prisma.channelPost.findUnique({ where: { id: postId }, select: { channelId: true, deletedAt: true } })
-    // liveOnly: nothing new (reactions, files, links) is added to a deleted message.
-    if (opts.liveOnly && post?.deletedAt) return null
+    const post = await prisma.channelPost.findUnique({ where: { id: postId }, select: { channelId: true, deletedAt: true, channel: { select: { archivedAt: true } } } })
+    // liveOnly: nothing new (reactions, files, links) is added to a deleted message or in an archived channel.
+    if (opts.liveOnly && (post?.deletedAt || post?.channel?.archivedAt)) return null
     return post?.channelId ?? null
   }
   return null
@@ -112,6 +112,7 @@ export async function getChannels() {
     const channels = await prisma.collaborationChannel.findMany({
       where: {
         type: 'CHANNEL',
+        archivedAt: null,
         ...(session.user.role === 'ADMIN'
           ? {}
           : session.user.role === 'PARENT'
@@ -151,7 +152,7 @@ export async function getChannel(channelId: string) {
 
   try {
     const channel = await prisma.collaborationChannel.findUnique({
-      where: { id: channelId },
+      where: { id: channelId, archivedAt: null },
       include: {
         posts: {
           include: {
@@ -340,21 +341,17 @@ export async function deleteChannel(channelId: string) {
   }
 
   try {
-    // Delete all related data in a transaction for atomicity
-    await prisma.$transaction(async (tx) => {
-      await tx.channelPostReply.deleteMany({
-        where: { post: { channelId } }
-      })
-      await tx.channelPost.deleteMany({
-        where: { channelId }
-      })
-      await tx.channelMember.deleteMany({
-        where: { channelId }
-      })
-      await tx.collaborationChannel.delete({
-        where: { id: channelId },
-      })
+    // Archive, never erase (QA 2026-12-27): hidden from everyone (every channel read filters archivedAt),
+    // members and every message kept. Its unread @mentions and message bells are marked read.
+    const archived = await prisma.collaborationChannel.updateMany({
+      where: { id: channelId, archivedAt: null },
+      data: { archivedAt: new Date(), archivedById: session.user.id },
     })
+    if (archived.count === 1) {
+      await prisma.postMention.updateMany({ where: { isRead: false, OR: [{ post: { channelId } }, { reply: { post: { channelId } } }] }, data: { isRead: true } })
+      await prisma.adminNotification.updateMany({ where: { type: 'MESSAGE', entityId: channelId, isRead: false }, data: { isRead: true, readAt: new Date() } })
+      await prisma.auditLog.create({ data: { userId: session.user.id, action: 'CHANNEL_ARCHIVED', entityType: 'CollaborationChannel', entityId: channelId, details: '{}' } })
+    }
 
     revalidateCollaboration()
     return { success: true }
@@ -387,7 +384,7 @@ export async function createPost(formData: FormData) {
   try {
     // Verify channel access
     const channel = await prisma.collaborationChannel.findUnique({
-      where: { id: validated.data.channelId },
+      where: { id: validated.data.channelId, archivedAt: null },
     })
 
     if (!channel) {
@@ -440,9 +437,9 @@ export async function createReply(formData: FormData) {
     // Only someone who can use the post's channel may reply to it.
     const post = await prisma.channelPost.findUnique({
       where: { id: validated.data.postId },
-      select: { deletedAt: true, channel: { select: { id: true, type: true, allowedRoles: true } } },
+      select: { deletedAt: true, channel: { select: { id: true, type: true, allowedRoles: true, archivedAt: true } } },
     })
-    if (!post) {
+    if (!post || post.channel.archivedAt) {
       return { error: 'Post not found' }
     }
     if (post.deletedAt) {
@@ -491,6 +488,9 @@ export async function togglePinPost(postId: string) {
 
     if (!post) {
       return { error: 'Post not found' }
+    }
+    if (post.deletedAt) {
+      return { error: DELETED_MESSAGE }
     }
 
     const updated = await prisma.channelPost.update({
@@ -675,7 +675,7 @@ export async function joinChannel(channelId: string) {
 
   try {
     const channel = await prisma.collaborationChannel.findUnique({
-      where: { id: channelId },
+      where: { id: channelId, archivedAt: null },
     })
 
     if (!channel) {
@@ -732,6 +732,10 @@ export async function leaveChannel(channelId: string) {
       where: { id: channelId },
       select: { type: true, members: { select: { userId: true } } },
     })
+    // Nobody leaves a direct message (QA 2026-12-27): the thread must stay findable by viewing as either person.
+    if (channel?.type === 'DIRECT_MESSAGE') {
+      return { error: "You can't leave a direct message." }
+    }
     if (channel && channel.type !== 'CHANNEL') {
       const remaining = channel.members.map(m => m.userId).filter(id => id !== session.user.id)
       const check = await checkGuardians(remaining)
@@ -770,6 +774,7 @@ export async function getDirectMessages() {
     const dms = await prisma.collaborationChannel.findMany({
       where: {
         type: 'DIRECT_MESSAGE',
+        archivedAt: null,
         members: {
           some: { userId: session.user.id }
         }
@@ -891,6 +896,7 @@ export async function getOrCreateDirectMessage(otherUserId: string) {
     const existingDM = await prisma.collaborationChannel.findFirst({
       where: {
         type: 'DIRECT_MESSAGE',
+        archivedAt: null,
         AND: memberIds.map(userId => ({ members: { some: { userId } } })),
         members: {
           every: {
@@ -948,6 +954,7 @@ export async function sendDirectMessage(channelId: string, content: string) {
       where: {
         id: channelId,
         type: 'DIRECT_MESSAGE',
+        archivedAt: null,
         members: { some: { userId: session.user.id } }
       }
     })
@@ -1006,6 +1013,7 @@ export async function getDirectMessageHistory(channelId: string) {
       where: {
         id: channelId,
         type: 'DIRECT_MESSAGE',
+        archivedAt: null,
         members: { some: { userId: session.user.id } }
       },
       include: {
@@ -1377,7 +1385,7 @@ export async function getMentionableUsers(channelId: string) {
 
   try {
     const channel = await prisma.collaborationChannel.findUnique({
-      where: { id: channelId },
+      where: { id: channelId, archivedAt: null },
       include: {
         members: true,
       }
@@ -1939,7 +1947,7 @@ export async function getUnreadCounts() {
   try {
     // Get all channels user is a member of
     const memberships = await prisma.channelMember.findMany({
-      where: { userId: session.user.id },
+      where: { userId: session.user.id, channel: { archivedAt: null } },
       include: {
         channel: {
           include: {

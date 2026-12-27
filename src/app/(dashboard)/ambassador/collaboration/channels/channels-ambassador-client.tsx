@@ -257,8 +257,8 @@ export function ChannelsAmbassadorClient({
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="p-2 bg-amber-100 rounded-lg">
                   {selectedChannel.isPrivate ? (
                     <Lock className="h-5 w-5 text-amber-600" />
@@ -266,8 +266,8 @@ export function ChannelsAmbassadorClient({
                     <Hash className="h-5 w-5 text-amber-600" />
                   )}
                 </div>
-                <div>
-                  <CardTitle className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <CardTitle className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
                     {selectedChannel.name}
                     {selectedChannel.isPrivate && (
                       <Badge variant="secondary" className="text-xs">Private</Badge>
@@ -395,8 +395,8 @@ export function ChannelsAmbassadorClient({
                       </div>
                     )}
 
-                    {/* Reply Input */}
-                    {showReplyFor === post.id ? (
+                    {/* Reply Input (none on a deleted message; its replies stay readable) */}
+                    {(post as { deleted?: boolean }).deleted ? null : showReplyFor === post.id ? (
                       <div className="mt-3 ml-11 flex gap-2">
                         <MentionInput
                           value={replyContent[post.id] || ''}
@@ -486,9 +486,9 @@ export function ChannelsAmbassadorClient({
                   key={channel.id}
                   data-channel-item
                   onClick={() => handleSelectChannel(channel)}
-                  className="w-full flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-amber-50 transition-colors text-left"
+                  className="w-full flex items-center justify-between gap-3 flex-wrap p-4 bg-gray-50 rounded-lg hover:bg-amber-50 transition-colors text-left"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <div className="p-2 bg-amber-100 rounded-lg">
                       {channel.isPrivate ? (
                         <Lock className="h-4 w-4 text-amber-600" />
@@ -496,9 +496,9 @@ export function ChannelsAmbassadorClient({
                         <Hash className="h-4 w-4 text-amber-600" />
                       )}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{channel.name}</span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium [overflow-wrap:anywhere]">{channel.name}</span>
                         {channel.isPrivate && (
                           <Badge variant="secondary" className="text-xs">Private</Badge>
                         )}

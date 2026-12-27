@@ -45,6 +45,7 @@ export const SCHEMA_PROBES: Probe[] = [
   // Deleting hides, never erases; earlier text kept on edit (QA 2026-12-27).
   () => prisma.channelPost.findFirst({ where: { deletedAt: null }, select: { id: true, deletedAt: true, deletedById: true } }),
   () => prisma.postAttachment.findFirst({ where: { deletedAt: null }, select: { id: true, deletedAt: true, deletedById: true } }),
+  () => prisma.collaborationChannel.findFirst({ where: { archivedAt: null }, select: { id: true, archivedAt: true, archivedById: true } }),
   () => prisma.postEdit.findFirst({ select: { id: true, postId: true, replyId: true, previousContent: true, editedById: true, editedAt: true } }),
   // Coach path release 2: the coach join link reminder, read by the cron job.
   () => prisma.prospect.findFirst({ where: { joinReminderSentAt: null }, select: { id: true, joinLinkSentAt: true, joinReminderSentAt: true } }),

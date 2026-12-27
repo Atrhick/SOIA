@@ -1,4 +1,5 @@
 // Server-side only (not 'use server', so nothing here is a public endpoint).
+import { pausedRefusalFor } from '@/lib/coach-path/paused'
 import { minorLinks } from './minor-dm-server'
 import { hidesEmails, type MinorSubjects, type Viewer } from './display-name'
 
@@ -6,9 +7,11 @@ import { hidesEmails, type MinorSubjects, type Viewer } from './display-name'
  * The viewer for display-name.ts, with "is an ambassador under 18" read from the database (fresh each call).
  * Only ambassadors can be minors; for everyone else this makes no query.
  */
-export async function emailViewer(userId: string, role: string): Promise<{ id: string; role: string; isMinor: boolean }> {
-  if (role !== 'AMBASSADOR') return { id: userId, role, isMinor: false }
-  return { id: userId, role, isMinor: (await minorLinks([userId])).length > 0 }
+export async function emailViewer(userId: string, role: string): Promise<{ id: string; role: string; isMinor: boolean; paused: boolean }> {
+  // Pause (Release 3): a paused coach is shown nobody else's email (DMs, the people picker, @mentions, My team, leads).
+  const paused = role === 'COACH' && !!(await pausedRefusalFor({ id: userId, role }))
+  if (role !== 'AMBASSADOR') return { id: userId, role, isMinor: false, paused }
+  return { id: userId, role, isMinor: (await minorLinks([userId])).length > 0, paused }
 }
 
 /**

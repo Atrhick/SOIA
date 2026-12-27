@@ -227,7 +227,8 @@ async function coachTeam(viewer: Viewer): Promise<AssigneeOption[]> {
     orderBy: { email: 'asc' },
     take: 500,
   })
-  return users.map(assigneeOption).sort((a, b) => a.name.localeCompare(b.name))
+  // Coaches pick their ambassadors by name; their email isn't needed here, so it's left out (QA 2026-12-27).
+  return users.map((u) => ({ ...assigneeOption(u), email: '' })).sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /** "Show older" on the Done tab: finished more than 7 days ago, newest first. */

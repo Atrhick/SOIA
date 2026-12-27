@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { VISIBLE_LEAD_WHERE } from '@/lib/program-signup-age'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -83,6 +84,11 @@ async function requireContactOwner(contactId: string, opts?: { allowImpersonatio
 // Reads
 // ============================================
 
+/** A program sign-up made for children (the adult is their parent or guardian). */
+function isFamilyLead(lead: { children?: unknown } | null | undefined): boolean {
+  return Array.isArray(lead?.children) && lead!.children.length > 0
+}
+
 export async function getMyContacts(filter?: 'ALL' | 'NEEDS_ATTENTION' | (typeof CONTACT_STATUSES)[number]) {
   const ctx = await requireCoach({ allowImpersonation: true })
   if (!ctx.ok) return { error: ctx.error }
@@ -104,7 +110,7 @@ export async function getMyContacts(filter?: 'ALL' | 'NEEDS_ATTENTION' | (typeof
       orderBy: [{ nextFollowUpAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
       include: {
         programLead: {
-          select: { qualifiedAt: true, association: true, program: { select: { name: true } } },
+          select: { qualifiedAt: true, association: true, children: true, program: { select: { name: true } } },
         },
         _count: { select: { activities: true } },
       },
@@ -123,14 +129,16 @@ export async function getMyContacts(filter?: 'ALL' | 'NEEDS_ATTENTION' | (typeof
     },
   })
 
+  // Pause (Release 3): a family sign-up is a parent of children; no email or phone for a paused coach.
+  const paused = !!(await refuseIfPaused())
   return {
     readOnly: ctx.readOnly,
     contacts: contacts.map((c) => ({
       id: c.id,
       firstName: c.firstName,
       lastName: c.lastName,
-      email: c.email,
-      phone: c.phone,
+      email: paused && isFamilyLead(c.programLead) ? null : c.email,
+      phone: paused && isFamilyLead(c.programLead) ? null : c.phone,
       jobTitle: c.jobTitle,
       source: c.source,
       status: c.status,
@@ -260,6 +268,8 @@ export async function getContact(contactId: string) {
     }),
   ])
   if (!full) return { error: 'Contact not found' }
+  // Pause (Release 3): no email or phone for a family sign-up (a parent of children) while paused.
+  const hideContact = isFamilyLead(full.programLead) && !!(await refuseIfPaused())
 
   return {
     readOnly: ctx.readOnly,
@@ -267,8 +277,8 @@ export async function getContact(contactId: string) {
       id: full.id,
       firstName: full.firstName,
       lastName: full.lastName,
-      email: full.email,
-      phone: full.phone,
+      email: hideContact ? null : full.email,
+      phone: hideContact ? null : full.phone,
       company: full.company,
       jobTitle: full.jobTitle,
       notes: full.notes,

@@ -97,3 +97,14 @@ describe("an under-18's email (safeguarding 2026-12-10)", () => {
     expect(dmEmail({ id: 'avery', email: 'avery@example.com' }, { id: 'c', role: 'COACH' }, false, minors)).toBe('avery@example.com')
   })
 })
+
+describe('a paused coach gets nobody else\'s email (Release 3)', () => {
+  it('hidesEmails, and their own under-18 ambassador\'s email is blank', async () => {
+    const { hidesEmails: hides, dmEmail: email } = await import('./display-name')
+    const paused = { id: 'coach', role: 'COACH', paused: true }
+    expect(hides(paused)).toBe(true)
+    expect(email({ id: 'kid', email: 'kid@example.com' }, paused, false, new Map([['kid', 'coach']]))).toBe('')
+    expect(email({ id: 'kid', email: 'kid@example.com' }, { id: 'coach', role: 'COACH' }, false, new Map([['kid', 'coach']]))).toBe('kid@example.com')
+  })
+})
+

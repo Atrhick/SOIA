@@ -221,7 +221,7 @@ export function PersonPicker({
           <span className="min-w-0">
             <span className="block break-words text-base font-semibold text-gray-900">{value.name}</span>
             <span className="block break-all text-sm text-gray-600">
-              {value.roleLabel} · {value.email}
+              {value.email ? `${value.roleLabel} · ${value.email}` : value.roleLabel}
             </span>
           </span>
           {!disabled && (

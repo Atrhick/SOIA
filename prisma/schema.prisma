@@ -1632,6 +1632,9 @@ model CollaborationChannel {
 
   // Access control - which roles can access (for channels only)
   allowedRoles String[] // ["ADMIN", "COACH", "AMBASSADOR"]
+  // Deleting a channel archives it (QA 2026-12-27): hidden from everyone, every message kept.
+  archivedAt   DateTime?
+  archivedById String?
 
   // Default meeting link for channel huddles
   defaultMeetingLink String?

@@ -10,8 +10,10 @@ const db = vi.hoisted(() => ({
   postMention: { updateMany: vi.fn() },
   auditLog: { create: vi.fn() },
   user: { findMany: vi.fn() },
-  collaborationChannel: { findFirst: vi.fn() },
-  channelMember: { findMany: vi.fn() },
+  collaborationChannel: { findFirst: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
+  postReaction: { create: vi.fn() },
+  adminNotification: { updateMany: vi.fn() },
+  channelMember: { findMany: vi.fn(), delete: vi.fn() },
   $transaction: vi.fn(),
 }))
 const preview = vi.hoisted(() => vi.fn())
@@ -21,9 +23,10 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/coach-path/paused', () => ({ refuseIfPaused: async () => st.paused, pausedRefusalFor: async () => st.paused }))
 vi.mock('@/lib/messaging/notify-message', () => ({ replaceMessagePreview: preview, notifyDirectMessage: vi.fn(), markDirectMessageNoticesRead: vi.fn() }))
 vi.mock('@/lib/messaging/minor-dm-server', () => ({ directThreadOpen: vi.fn(async () => true), activeAdminIds: vi.fn(), minorLinks: vi.fn(), minorThreadAllowed: vi.fn(async () => true) }))
+vi.mock('@/lib/event-plans/safeguarding-server', () => ({ isEventPlanChannel: vi.fn(async () => false) }))
 vi.mock('@/lib/messaging/email-privacy-server', () => ({ emailViewer: vi.fn(async () => ({ hides: false })), minorEmailSubjects: vi.fn(async () => new Set()) }))
 
-import { deletePost, getDirectMessageHistory, getMessageRecordForStaff, removeAttachment, updatePost, updateReply } from './collaboration'
+import { addReaction, createReply, deleteChannel, deletePost, getDirectMessageHistory, getMessageRecordForStaff, leaveChannel, removeAttachment, togglePinPost, updatePost, updateReply } from './collaboration'
 
 const POST = { id: 'p1', channelId: 'c1', authorId: 'coach', content: 'Do not tell your mum about this', deletedAt: null as Date | null, deletedById: null, isEdited: false, createdAt: new Date('2026-12-27T10:00:00Z') }
 const as = (id: string, role: string, extra: Record<string, unknown> = {}) => (st.session = { user: { id, role, ...extra } })
@@ -115,5 +118,36 @@ describe('admins open deleted and earlier text', () => {
     }
     expect(db.channelPost.findUnique).not.toHaveBeenCalled()
     expect(db.auditLog.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('a deleted message takes nothing new (QA on cb93ab8)', () => {
+  it('no reply, reaction or pin', async () => {
+    as('kid', 'AMBASSADOR')
+    db.channelPost.findUnique.mockResolvedValue({ ...POST, deletedAt: new Date(), channel: { id: 'c1', type: 'DIRECT_MESSAGE', allowedRoles: [], archivedAt: null } })
+    const fd = new FormData(); fd.set('postId', 'p1'); fd.set('content', 'hello?')
+    expect(await createReply(fd)).toEqual({ error: 'This message was deleted.' })
+    expect(await addReaction('p1', null, 'heart')).toEqual({ error: 'Post not found' })
+    expect(db.postReaction.create).not.toHaveBeenCalled()
+    as('admin', 'ADMIN')
+    expect(await togglePinPost('p1')).toEqual({ error: 'This message was deleted.' })
+  })
+})
+
+describe('direct messages and channels are never lost (QA on cb93ab8)', () => {
+  it('nobody can leave a direct message, paused or not', async () => {
+    as('coach', 'COACH')
+    db.collaborationChannel.findUnique.mockResolvedValue({ type: 'DIRECT_MESSAGE', members: [{ userId: 'coach' }, { userId: 'kid' }] })
+    expect(await leaveChannel('c1')).toEqual({ error: "You can't leave a direct message." })
+    expect(db.channelMember.delete).not.toHaveBeenCalled()
+  })
+  it('deleting a channel archives it: nothing erased, audited', async () => {
+    as('admin', 'ADMIN')
+    db.collaborationChannel.updateMany.mockResolvedValue({ count: 1 })
+    expect(await deleteChannel('c1')).toEqual({ success: true })
+    expect(db.collaborationChannel.updateMany).toHaveBeenCalledWith({ where: { id: 'c1', archivedAt: null }, data: { archivedAt: expect.any(Date), archivedById: 'admin' } })
+    expect(db.channelPost.deleteMany).not.toHaveBeenCalled()
+    expect(db.channelPostReply.deleteMany).not.toHaveBeenCalled()
+    expect(db.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'CHANNEL_ARCHIVED', entityId: 'c1' }) })
   })
 })
