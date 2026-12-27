@@ -332,7 +332,9 @@ export const DEFAULT_ROLE_CONFIGS: Record<GetInvolvedRoleValue, RoleConfig> = {
   COACH_SERVICE_PROVIDER: makeDefault('COACH_SERVICE_PROVIDER', 'Coach + service provider', '[Who the coach + service provider role is for]', ADULT, 9900, 'ONE_TIME', '$99 + sub'),
   BUSINESS_AFFILIATE: makeDefault('BUSINESS_AFFILIATE', 'Business affiliate', '[Who the business affiliate role is for]', ADULT, 25000, 'YEARLY'),
   RESOURCE_CENTER_OWNER: makeDefault('RESOURCE_CENTER_OWNER', 'Resource center owner', '[Who the resource center owner role is for]', ADULT, 25000, 'ONE_TIME'),
-  AMBASSADOR: makeDefault('AMBASSADOR', 'Ambassador', '[Who the ambassador role is for]', ADULT, 0, 'FREE'),
+  // Owner 2026-12-27: Ambassadors are 18 to 24 (Youth ambassador stays 17 and under); after that, peer mentoring
+  // and coaching. Default only: a saved Role Settings row keeps its own ages. Nobody already in the role is removed.
+  AMBASSADOR: makeDefault('AMBASSADOR', 'Ambassador', '[Who the ambassador role is for]', ['AGE_18_24'], 0, 'FREE'),
   YOUTH_AMBASSADOR: makeDefault('YOUTH_AMBASSADOR', 'Youth ambassador', '[Who the youth ambassador role is for]', ['UNDER_18'], 0, 'FREE'),
   VOLUNTEER: makeDefault('VOLUNTEER', 'Volunteer', '[Who the volunteer role is for]', ['UNDER_18', ...ADULT], 0, 'FREE'),
   SPONSOR: makeDefault('SPONSOR', 'Sponsor / donor', '[Who the sponsor / donor role is for]', ADULT, 0, 'GIFT'),
