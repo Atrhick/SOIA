@@ -59,6 +59,8 @@ export function RolesEditor({ user, coaches, isSelf, onSaved }: {
   const needsName = ((roles.includes('COACH') && !user.coachId) || (roles.includes('AMBASSADOR') && !user.ambassadorId)) && !user.firstName
   const needsCoach = roles.includes('AMBASSADOR') && !user.ambassadorId
   const changed = roles.length !== held.length || roles.some((r) => !held.includes(r))
+  // A ticked role still missing its profile ("Not set up") can be saved as it is: saving makes the profile.
+  const missingProfile = (roles.includes('COACH') && !user.coachId) || needsCoach
   const toggle = (r: SwitchableRole) => {
     setMsg(null)
     setRoles((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : SWITCHABLE_ROLES.filter((x) => x === r || cur.includes(x))))
@@ -146,7 +148,7 @@ export function RolesEditor({ user, coaches, isSelf, onSaved }: {
 
       {msg && <p className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-700'}`} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p>}
 
-      <Button type="button" onClick={save} disabled={busy || !changed || !roles.length || (needsCoach && (!coachId || !dob))}>
+      <Button type="button" onClick={save} disabled={busy || (!changed && !missingProfile) || !roles.length || (needsCoach && (!coachId || !dob))}>
         {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         Save roles
       </Button>

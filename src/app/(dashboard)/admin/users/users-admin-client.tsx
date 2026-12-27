@@ -53,6 +53,7 @@ import { RolesEditor } from './roles-editor'
 import { SafeguardingLeadToggle } from '@/components/event-plans/coach-event-safeguarding-toggle'
 import { ConfirmDialog } from '@/components/tasks/confirm-dialog'
 import { ROLE_VIEW_NAMES } from '@/lib/roles'
+import { NO_DOB_LINE } from '@/lib/users/not-set-up'
 
 type User = {
   id: string
@@ -70,6 +71,8 @@ type User = {
   ambassadorId: string | null
   /** Why sign-in refuses this active login ("This login isn't set up yet"), or null. */
   notSetUp?: string | null
+  /** An ambassador profile with no date of birth on file. */
+  noDob?: boolean
 }
 
 /** "First Last (email)", or just the email when there's no name. */
@@ -127,21 +130,24 @@ export function UsersAdminClient({
   features,
   currentUserId,
   initialQuery = '',
-  initialNotSetUp = false,
+  initialShow = '',
 }: {
   users: User[]
   features: FeatureConfig[]
   currentUserId: string
   /** From ?q= (the person page's "Edit account" sends their email). */
   initialQuery?: string
-  initialNotSetUp?: boolean
+  /** ?show=not-set-up or ?show=no-dob opens with that filter on. */
+  initialShow?: string
 }) {
   const [users, setUsers] = useState(initialUsers)
   const [searchQuery, setSearchQuery] = useState(initialQuery)
   const [sortByActive, setSortByActive] = useState(false)
   const [roleFilter, setRoleFilter] = useState<string>('all')
-  const [onlyNotSetUp, setOnlyNotSetUp] = useState(initialNotSetUp)
+  const [onlyNotSetUp, setOnlyNotSetUp] = useState(initialShow === 'not-set-up')
+  const [onlyNoDob, setOnlyNoDob] = useState(initialShow === 'no-dob')
   const notSetUpCount = users.filter((u) => u.notSetUp).length
+  const noDobCount = users.filter((u) => u.noDob).length
 
   // Dialog states
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
@@ -176,11 +182,11 @@ export function UsersAdminClient({
 
     const matchesRole = roleFilter === 'all' || user.role === roleFilter
 
-    return matchesSearch && matchesRole && (!onlyNotSetUp || !!user.notSetUp)
+    return matchesSearch && matchesRole && (!onlyNotSetUp || !!user.notSetUp) && (!onlyNoDob || !!user.noDob)
   })
   // "Last active" sort: most recent first, never-seen last (otherwise the server's newest-account order).
   if (sortByActive) filteredUsers.sort((a, b) => (b.lastSeenAt ?? '').localeCompare(a.lastSeenAt ?? ''))
-  const paged = usePaged(filteredUsers, 25, `${searchQuery}|${roleFilter}|${sortByActive}|${onlyNotSetUp}`)
+  const paged = usePaged(filteredUsers, 25, `${searchQuery}|${roleFilter}|${sortByActive}|${onlyNotSetUp}|${onlyNoDob}`)
   const now = new Date()
 
   const resetCreateForm = () => {
@@ -506,6 +512,14 @@ export function UsersAdminClient({
             >
               Not set up ({notSetUpCount})
             </button>
+            <button
+              type="button"
+              aria-pressed={onlyNoDob}
+              onClick={() => setOnlyNoDob(!onlyNoDob)}
+              className={`min-h-10 whitespace-nowrap rounded-lg border px-3 text-sm font-medium ${onlyNoDob ? 'border-amber-700 bg-amber-50 text-amber-800' : noDobCount ? 'border-amber-300 text-amber-800' : 'border-gray-300 text-gray-600'}`}
+            >
+              No date of birth ({noDobCount})
+            </button>
           </div>
 
           {/* Users Table */}
@@ -577,6 +591,12 @@ export function UsersAdminClient({
                         <div className="mb-1 max-w-[16rem]">
                           <Badge className="bg-red-100 text-xs text-red-700" data-badge="not-set-up">Not set up</Badge>
                           <p className="mt-1 text-xs text-red-700">{user.notSetUp}</p>
+                        </div>
+                      )}
+                      {user.noDob && (
+                        <div className="mb-1 max-w-[16rem]">
+                          <Badge className="bg-amber-100 text-xs text-amber-800" data-badge="no-dob">No date of birth</Badge>
+                          <p className="mt-1 text-xs text-amber-800">{NO_DOB_LINE}</p>
                         </div>
                       )}
                       {user.status && (
@@ -824,7 +844,7 @@ export function UsersAdminClient({
                   <SelectItem value="AMBASSADOR">Ambassador - Ambassador dashboard access</SelectItem>
                 </SelectContent>
               </Select>
-              {newRole === 'AMBASSADOR' && <p className="text-sm text-gray-600">They can sign in once a coach adds them as an ambassador. No welcome email is sent from here.</p>}
+              {newRole === 'AMBASSADOR' && <p className="text-sm text-gray-600">They can&apos;t sign in until they have an ambassador profile. 18 or over: add it afterwards under Roles in their settings, with their date of birth. Under 18: use Create Ambassador on Admin &gt; Ambassadors instead, so a parent agrees first. No welcome email is sent from here.</p>}
             </div>
 
             {/* Feature Permissions */}
