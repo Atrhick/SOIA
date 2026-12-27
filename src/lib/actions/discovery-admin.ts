@@ -223,6 +223,10 @@ export async function setAgeOnCall(callId: string, ageRange: string): Promise<Re
   if (!p.success) return { error: 'Choose their age.' }
   if (call.prospect.ageRange) return { error: 'Their age is already on file. Please reload.' }
   if (p.data === 'UNDER_18') {
+    // Once per call: pressing it again tells the host again but never repeats the admins' notice.
+    const told = await prisma.auditLog.count({ where: { action: 'PROSPECT_UNDER18_ON_CALL', entityType: 'DiscoveryCall', entityId: call.id } })
+    if (told) return { error: AGE_ON_CALL_UNDER_18 }
+    await prisma.auditLog.create({ data: { userId: g.session.user.id, action: 'PROSPECT_UNDER18_ON_CALL', entityType: 'DiscoveryCall', entityId: call.id, details: JSON.stringify({ prospectId: call.prospect.id }) } })
     await notifyAdmins('Under 18 on a discovery call', `${call.prospect.firstName} said on their call that they are under 18, but signed up without a parent. Nothing was saved; a parent needs to sign them up.`, call.prospect.id).catch(() => {})
     return { error: AGE_ON_CALL_UNDER_18 }
   }

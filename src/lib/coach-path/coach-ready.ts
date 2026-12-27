@@ -5,6 +5,7 @@
  * is chosen AND open to coaches (published, coaches allowed, at least one quiz question) the coach's box says
  * "Coming soon". A pass is written once to CoachPath.coachReadyPassedAt and never undone by later course edits.
  */
+import { OPEN_COACH_FEE_WHERE } from './server'
 import prisma from '@/lib/prisma'
 import { readQuizContent, readQuizState } from '@/lib/lms/lesson-quiz'
 import { coachReadyPassed, courseOpenForCoaches, coachView, type CoachView } from './boxes'
@@ -126,9 +127,11 @@ export async function loadCoachPathPage(userId: string): Promise<CoachPathPage |
   const started = course?.open ? !!(await prisma.lMSEnrollment.findUnique({ where: { courseId_userId: { courseId: course.id, userId } }, select: { id: true } })) : false
   const facts: CoachPathFacts = (coach.coachPath as CoachPathFacts | null) ?? EMPTY_PATH
   const retry = course?.open && started && !facts.coachReadyPassedAt ? await coachReadyRetry(userId, course.id) : null
+  // Display only: the Ready badge points to the fee card while a coach fee is open (Ready never reads the fee).
+  const feeOpen = (await prisma.prospectPayment.count({ where: { ...OPEN_COACH_FEE_WHERE, prospect: { userId } } })) > 0
   return {
     firstName: coach.firstName?.trim() || '',
-    view: coachView(facts, { openCourseId: course?.open ? course.id : null, started, retry }),
+    view: coachView(facts, { openCourseId: course?.open ? course.id : null, started, retry, feeOpen }),
     ambassadors: coach._count.ambassadors,
     groups,
     profile: { hasPhoto: !!coach.photoUrl, hasBio: !!coach.bio?.trim() },

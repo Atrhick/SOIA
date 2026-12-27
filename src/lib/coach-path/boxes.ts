@@ -25,7 +25,7 @@ export interface StepButton { label: string; href: string }
 
 export type NextStep =
   /** badge: they passed Coach Ready (an override coach who hasn't gets the line without the badge, and the course button). */
-  | { kind: 'READY'; line: string; badge: boolean; button: StepButton | null }
+  | { kind: 'READY'; line: string; badge: boolean; button: StepButton | null; feeOpen?: boolean }
   | { kind: 'HOLD'; line: string }
   | { kind: 'BUTTON'; label: string; href: string; line: string }
   | { kind: 'OURS'; line: string }
@@ -59,7 +59,13 @@ export interface CourseInfo {
    * try again, and the lesson of the first one.
    */
   retry?: { count: number; lessonId: string } | null
+  /** Ready with the coach fee still open (display only: Ready never reads the fee). */
+  feeOpen?: boolean
 }
+
+/** Ready but the fee is open: the badge and the Ready line point to the fee card instead (QA 2026-12-27). */
+export const FEE_OPEN_LINE = 'One last thing: your coach fee, below.'
+export const READY_LINE = 'You can welcome new young people now.'
 
 export function coachView(p: CoachPathFacts, course: CourseInfo): CoachView {
   if (p.bgStatus === 'NOT_CLEAR') return { boxes: [], next: { kind: 'HOLD', line: HOLD_LINE }, doneCount: 0 }
@@ -106,7 +112,7 @@ export function coachView(p: CoachPathFacts, course: CourseInfo): CoachView {
       : { label: course.started ? 'Carry on with Coach Ready' : 'Start Coach Ready', href: `/coach/learning/${course.openCourseId}` }
 
   if (readyNow(p)) {
-    return { boxes, doneCount, next: { kind: 'READY', line: "You're Ready to coach. You can welcome new young people now.", badge: passed, button: courseButton } }
+    return { boxes, doneCount, next: { kind: 'READY', line: `You're Ready to coach. ${course.feeOpen ? FEE_OPEN_LINE : READY_LINE}`, badge: passed, button: courseButton, feeOpen: !!course.feeOpen } }
   }
   // Three steps done (not by override): the final check is the last thing (NOT_CLEAR returned above).
   if (threeStepsDone(p)) return { boxes, doneCount, next: { kind: 'OURS', line: p.bgStatus === 'PENDING' ? FINAL_CHECK_WAITING : FINAL_CHECK_NEXT } }

@@ -4581,6 +4581,11 @@ model CoachPath {
   readyOverrideById   String?
   readyOverrideReason String?   @db.Text
 
+  // Sent once (QA 2026-12-27): the "You're approved to coach" email + bell on the first Ready (coaches already
+  // Ready get it filled in silently, never emailed), and the admins' "send the background check form" bell.
+  approvedNoticeAt  DateTime?
+  finalCheckAskedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

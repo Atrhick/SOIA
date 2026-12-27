@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { FEE_OPEN_LINE, READY_LINE } from '@/lib/coach-path/boxes'
 import { redirect } from 'next/navigation'
 import { ArrowRight, Award, CheckCircle2, Clock, Hourglass, Sparkles, UserCircle } from 'lucide-react'
 import { auth } from '@/lib/auth'
@@ -30,7 +31,7 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
         <h1 className="text-2xl font-bold text-gray-900">Coach path</h1>
         {view.next.kind === 'READY' && view.doneCount < 3 ? (
           <p className="mt-1 text-gray-600">You&apos;re Ready already. These steps are still here for you.</p>
-        ) : view.next.kind !== 'HOLD' && <p className="mt-1 text-gray-600">Three steps, and you&apos;re ready to welcome young people. {view.doneCount} of 3 done.</p>}
+        ) : view.next.kind !== 'HOLD' && view.next.kind !== 'READY' && <p className="mt-1 text-gray-600">Three steps, then a background check, and you&apos;re ready to coach. {view.doneCount} of 3 done.</p>}
       </div>
 
       {view.next.kind === 'HOLD' ? (
@@ -106,7 +107,7 @@ function NextStepPanel({ next, firstName }: { next: Exclude<import('@/lib/coach-
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Coach Ready badge</p>
               <p className="text-lg font-bold text-gray-900">You did it{firstName ? `, ${firstName}` : ''}. You&apos;re Ready to coach.</p>
-              <p className="text-sm text-gray-700">You can welcome new young people now.</p>
+              <p className="text-sm text-gray-700">{next.feeOpen ? FEE_OPEN_LINE : READY_LINE}</p>
             </div>
           </div>
         ) : (
