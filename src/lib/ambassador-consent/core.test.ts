@@ -78,8 +78,9 @@ describe('a request closed because they are 18 or over (QA 2026-12-27)', () => {
   it('blocks neither sign-in nor approval, also after a no', () => {
     expect(consentBlocksSignIn(closed)).toBe(false)
     expect(approvalBlocked(closed, 'Kai')).toBeNull()
-    expect(consentBlocksSignIn({ ...closed, declinedAt: new Date() })).toBe(false)
-    expect(approvalBlocked({ ...closed, declinedAt: new Date() }, 'Kai')).toBeNull()
+    const closedAfterNo = { ...closed, declinedAt: new Date() }
+    expect(consentBlocksSignIn(closedAfterNo)).toBe(false)
+    expect(approvalBlocked(closedAfterNo, 'Kai')).toBeNull()
   })
   it('the link can neither agree nor decline; Send again is refused; the state and label say closed', () => {
     expect(confirmOutcome(closed, now)).toBe('CLOSED')

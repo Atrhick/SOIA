@@ -5,14 +5,13 @@
  * People who already accepted placeholder terms keep their login; admins see a count per role.
  */
 import prisma from '@/lib/prisma'
-import { hasPlaceholder } from './role-approval-core'
+import { termsNotReady } from './terms-check'
 import { GET_INVOLVED_ROLES, GetInvolvedRoleValue } from './core'
 
 export const TERMS_NOT_READY = "We're finishing the terms for this role. Our team will be in touch when they're ready."
 
-export function termsNotReady(body: string | null | undefined): boolean {
-  return !String(body ?? '').trim() || hasPlaceholder(body)
-}
+// The rule itself is browser-safe (Role Settings shows it too): re-exported for the server callers.
+export { termsNotReady }
 
 const NOTICE_TITLE = 'Terms not written yet'
 
