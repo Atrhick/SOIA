@@ -58,7 +58,8 @@ model User {
   messageThreads       MessageThread[]      @relation("ThreadParticipants")
   passwordResetTokens  PasswordResetToken[]
   createdDiscountCodes DiscountCode[]       @relation("DiscountCodeCreatedBy")
-  secondAdultGroups    AmbassadorGroup[]        @relation("GroupSecondAdult")
+  secondAdultGroups    AmbassadorGroup[]    @relation("GroupSecondAdult")
+  meetingCheckIns      MeetingCheckIn[]
   associateProfile     AssociateProfile?
   timeEntries          TimeEntry[]
   timeEntryEdits       TimeEntryChange[]    @relation("TimeEntryEditor")
@@ -3816,6 +3817,7 @@ model GroupSession {
   notes           String?         @db.Text
 
   attendance GroupAttendance[]
+  checkIns   MeetingCheckIn[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3823,6 +3825,29 @@ model GroupSession {
   @@unique([groupId, startsAt])
   @@index([startsAt])
   @@map("group_sessions")
+}
+
+/// After-meeting check-in (Release 3): one tap from the coach and, separately, from the second adult. Neither sees the
+/// other's answer; only admins do. NEED_HELP stays open until an admin marks it handled. Never affects Ready.
+model MeetingCheckIn {
+  id               String       @id @default(cuid())
+  sessionId        String
+  session          GroupSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  groupId          String
+  asRole           String // COACH | SECOND_ADULT
+  answer           String // GREAT | OKAY | NEED_HELP
+  secondAdultThere Boolean? // asked only when the group had someone under 18
+  answeredAt       DateTime     @default(now())
+  handledAt        DateTime?
+  handledById      String?
+
+  @@unique([sessionId, userId])
+  @@index([groupId])
+  @@index([answer, handledAt])
+  @@index([answeredAt])
+  @@map("meeting_check_ins")
 }
 
 model GroupAttendance {

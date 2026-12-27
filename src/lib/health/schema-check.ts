@@ -34,6 +34,8 @@ export const SCHEMA_PROBES: Probe[] = [
   // Coach path release 1: coach_paths (read by every new ambassador login, group change and under-18 booking),
   // its two enums (filtered on) and NotificationType.COACH_PATH.
   () => prisma.coachPath.findFirst({ where: { bgStatus: 'CLEAR', practiceStatus: 'DONE' }, select: { id: true, readyAt: true, readyOverrideAt: true, coachReadyPassedAt: true, ref2At: true, bgDate: true } }),
+  // After-meeting check-in (Release 3).
+  () => prisma.meetingCheckIn.findFirst({ select: { id: true, sessionId: true, userId: true, groupId: true, asRole: true, answer: true, secondAdultThere: true, answeredAt: true, handledAt: true, handledById: true } }),
   // Coach approved notice + final check bell (QA 2026-12-27).
   () => prisma.coachPath.findFirst({ where: { approvedNoticeAt: null }, select: { id: true, approvedNoticeAt: true, finalCheckAskedAt: true } }),
   () => prisma.adminNotification.findFirst({ where: { type: 'COACH_PATH' }, select: { id: true } }),

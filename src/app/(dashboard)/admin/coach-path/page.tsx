@@ -6,6 +6,9 @@ import { loadCoachPathOverview, loadCourseChoices, loadEarlierChecklistCounts } 
 import { loadCoachReadyCourse } from '@/lib/coach-path/coach-ready'
 import { CoachReadyCoursePicker } from '@/components/coach-path/coach-ready-course-picker'
 import { groupsMissingSecondAdult } from '@/lib/groups/second-adult-server'
+import { checkInOverview, type CheckInRow } from '@/lib/groups/check-in-server'
+import { ANSWER_LABEL, type CheckInAnswer } from '@/lib/groups/check-in'
+import { CheckInHandledButton } from '@/components/groups/check-in-handled-button'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +31,8 @@ function Stat({ label, value, warn, href }: { label: string; value: number; warn
 export default async function CoachPathPage() {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') redirect('/login')
-  const [o, course, courses, earlier, noSecond] = await Promise.all([loadCoachPathOverview(), loadCoachReadyCourse(), loadCourseChoices(), loadEarlierChecklistCounts(), groupsMissingSecondAdult()])
+  const [o, course, courses, earlier, noSecond, ci] = await Promise.all([loadCoachPathOverview(), loadCoachReadyCourse(), loadCourseChoices(), loadEarlierChecklistCounts(), groupsMissingSecondAdult(), checkInOverview()])
+  const readOnly = !!session.user.isImpersonating
   const c = o.counts
   return (
     <div className="space-y-6">
@@ -87,6 +91,34 @@ export default async function CoachPathPage() {
           <Stat label="Final check not clear" value={c.bgNotClear} warn />
           <Stat label="Coaches (active logins)" value={c.coaches} />
         </div>
+      </section>
+
+      <section id="check-ins" aria-labelledby="ci-h" className={`${card} scroll-mt-24`}>
+        <h2 id="ci-h" className="text-lg font-semibold text-gray-900">After-meeting check-ins</h2>
+        <p className="text-sm text-gray-600">Coaches and second adults answer separately after each weekly meeting. Neither sees the other&apos;s answer. Nothing here changes Ready.</p>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Stat label="Great (30 days)" value={ci.great} />
+          <Stat label="Okay (30 days)" value={ci.okay} />
+          <Stat label="Need help, still open" value={ci.openHelp.length} warn href="#help-h" />
+          <Stat label="Second adult not there (30 days)" value={ci.noSecondAdult.length} warn href="#nosecond-h" />
+        </div>
+        {ci.openHelp.length > 0 && (
+          <div className="mt-4">
+            <h3 id="help-h" className="scroll-mt-24 font-semibold text-gray-900">Asked for help ({ci.openHelp.length})</h3>
+            <p className="text-sm text-gray-600">Get in touch with them, then mark it handled.</p>
+            <ul className="mt-2 divide-y divide-gray-100">
+              {ci.openHelp.map((x) => <CheckInLine key={x.id} x={x} action={<CheckInHandledButton id={x.id} readOnly={readOnly} />} />)}
+            </ul>
+          </div>
+        )}
+        {ci.noSecondAdult.length > 0 && (
+          <div className="mt-4">
+            <h3 id="nosecond-h" className="scroll-mt-24 font-semibold text-gray-900">Second adult not there the whole time ({ci.noSecondAdult.length}, last 30 days)</h3>
+            <ul className="mt-2 divide-y divide-gray-100">
+              {ci.noSecondAdult.map((x) => <CheckInLine key={x.id} x={x} />)}
+            </ul>
+          </div>
+        )}
       </section>
 
       {noSecond.length > 0 && (
@@ -192,5 +224,18 @@ export default async function CoachPathPage() {
         </div>
       </section>
     </div>
+  )
+}
+
+function CheckInLine({ x, action }: { x: CheckInRow; action?: React.ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+      <span className="min-w-0 break-words text-sm text-gray-800">
+        <Link href={`/admin/coaches/${x.coachId}`} className="font-semibold text-primary-700 underline">{x.adultName}</Link>
+        {x.asRole === 'SECOND_ADULT' ? ' (second adult)' : ''} · {x.groupName} · {x.when} · {ANSWER_LABEL[x.answer as CheckInAnswer] ?? x.answer}
+        {x.secondAdultThere === false ? ' · second adult not there' : ''}
+      </span>
+      {action}
+    </li>
   )
 }

@@ -6,6 +6,8 @@ import { WEEKDAYS } from '@/lib/groups/weekdays'
 import { GroupDetailClient } from './group-detail-client'
 import { adultName, eligibleSecondAdults } from '@/lib/groups/second-adult-server'
 import { SecondAdultPicker } from '@/components/groups/second-adult-picker'
+import { pendingCheckIns } from '@/lib/groups/check-in-server'
+import { CheckInCards } from '@/components/groups/check-in-card'
 
 export default async function GroupDetailPage({ params }: { params: { id: string } }) {
   const { group, session } = await requireGroupPageAccess(params.id)
@@ -73,6 +75,9 @@ export default async function GroupDetailPage({ params }: { params: { id: string
           </a>
         </div>
       </div>
+
+      {/* The coach's own check-ins for this group (an admin looking at the page sees only their own, if any). */}
+      <CheckInCards items={(await pendingCheckIns(session.user.id)).filter((c) => c.groupId === group.id)} readOnly={!!session.user.isImpersonating} />
 
       <section className="space-y-3 rounded-xl border bg-white p-4">
         <h2 className="text-lg font-semibold text-gray-900">Second adult</h2>

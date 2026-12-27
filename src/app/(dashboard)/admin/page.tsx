@@ -1,4 +1,6 @@
 import { isUpcomingEvent, upcomingQueryFrom } from '@/lib/event-plans/dates'
+import { pendingCheckIns } from '@/lib/groups/check-in-server'
+import { CheckInCards } from '@/components/groups/check-in-card'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { auth } from '@/lib/auth'
@@ -168,6 +170,9 @@ export default async function AdminDashboard() {
           </Link>
         }
       />
+
+      {/* After-meeting check-in, for an admin who is a group's second adult (Release 3). */}
+      <CheckInCards items={await pendingCheckIns(session.user.id)} readOnly={!!session.user.isImpersonating} />
 
       {/* Alerts */}
       {alerts.length > 0 && (
