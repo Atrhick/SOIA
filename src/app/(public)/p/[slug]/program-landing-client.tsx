@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -80,6 +80,17 @@ export function ProgramLandingClient({
   const [phone, setPhone] = useState('')
   const [selfAge, setSelfAge] = useState<SelfAgeRange | ''>('')
   const [checkEmail, setCheckEmail] = useState<string | null>(null)
+  // The messages sit above the form: on a phone they'd be off screen after tapping Continue, so bring them into
+  // view and move focus there (QA 2026-12-27).
+  const noticeRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!error && !checkEmail && !alreadyRegistered) return
+    const el = noticeRef.current
+    if (!el) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    el.focus({ preventScroll: true })
+  }, [error, checkEmail, alreadyRegistered])
   // Honeypot: hidden from real users, so anything here means a bot.
   const [website, setWebsite] = useState('')
 
@@ -250,15 +261,15 @@ export function ProgramLandingClient({
             Tell us who you are and we will take you to a short video from your {term}.
           </p>
 
+          <div ref={noticeRef} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
           {error && <AlertBanner variant="error" message={error} className="mb-4" />}
 
           {checkEmail && (
-            <AlertBanner
-              variant="info"
-              title="Check your email"
-              message={`We sent a link to ${checkEmail}. Tap it to continue. It works for 14 days.`}
-              className="mb-4"
-            />
+            <div role="status" className="rounded-lg border border-primary-200 bg-primary-50 p-4 text-gray-800">
+              <p className="font-semibold text-gray-900">Check your email</p>
+              <p className="mt-1">We sent a link to <span className="break-all">{checkEmail}</span>. Tap it to continue. It works for 14 days.</p>
+              <p className="mt-2 text-sm text-gray-700">Nothing there? Check your spam folder, or try again in 10 minutes.</p>
+            </div>
           )}
 
           {alreadyRegistered && (
@@ -269,7 +280,9 @@ export function ProgramLandingClient({
               className="mb-4"
             />
           )}
+          </div>
 
+          {!checkEmail && (
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <fieldset>
               <legend className="text-sm font-medium text-gray-900 mb-2">
@@ -469,6 +482,7 @@ export function ProgramLandingClient({
             </>
             )}
           </form>
+          )}
         </CardContent>
       </Card>
     </div>
