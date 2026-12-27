@@ -15,12 +15,17 @@ export interface CoachBox {
   key: 'MEET_US' | 'COACH_READY' | 'PRACTICE'
   title: string
   state: BoxState
+  /** How long the step takes (approved plan). */
+  time: string
   /** One short friendly line under the title. */
   line: string
 }
 
+export interface StepButton { label: string; href: string }
+
 export type NextStep =
-  | { kind: 'READY'; line: string }
+  /** badge: they passed Coach Ready (an override coach who hasn't gets the line without the badge, and the course button). */
+  | { kind: 'READY'; line: string; badge: boolean; button: StepButton | null }
   | { kind: 'HOLD'; line: string }
   | { kind: 'BUTTON'; label: string; href: string; line: string }
   | { kind: 'OURS'; line: string }
@@ -33,74 +38,82 @@ export interface CoachView {
 }
 
 export const HOLD_LINE = 'Please get in touch with the team about your next step.'
+export const OURS_NEXT = "Nothing for you to do right now. We'll contact you about the next step."
 
 export interface CourseInfo {
   /** The Coach Ready course an admin picked, if it is open to coaches right now (published, for coaches, has quiz questions). */
   openCourseId: string | null
   /** The coach has started it (enrolled). */
   started: boolean
+  /**
+   * Every quiz finished but not passed (an answer was shown, or a question added since): how many questions to
+   * try again, and the lesson of the first one.
+   */
+  retry?: { count: number; lessonId: string } | null
 }
 
 export function coachView(p: CoachPathFacts, course: CourseInfo): CoachView {
   if (p.bgStatus === 'NOT_CLEAR') return { boxes: [], next: { kind: 'HOLD', line: HOLD_LINE }, doneCount: 0 }
 
+  // Each box shows what really happened, also for a coach made Ready by an admin override.
   const meet = meetUsDone(p)
   const passed = !!p.coachReadyPassedAt
   const practiced = p.practiceStatus === 'DONE'
-  const override = !!p.readyOverrideAt && p.bgStatus === 'CLEAR'
+  const retry = !passed && course.openCourseId && course.retry && course.retry.count > 0 ? course.retry : null
+  const retryLine = retry ? `Nearly there. ${retry.count} question${retry.count === 1 ? '' : 's'} to try again.` : ''
 
   const meetBox: CoachBox = {
-    key: 'MEET_US',
-    title: 'Meet us',
-    state: meet || override ? 'DONE' : 'OURS',
-    line: meet || override ? 'Done. Thanks for getting to know us.' : meetUsLine(p),
+    key: 'MEET_US', title: 'Meet us', time: '45 minutes',
+    state: meet ? 'DONE' : 'OURS',
+    line: meet ? 'Done. Thanks for getting to know us.' : meetUsLine(p),
   }
   const courseBox: CoachBox = {
-    key: 'COACH_READY',
-    title: 'Coach Ready',
-    state: passed || override ? 'DONE' : course.openCourseId ? 'YOURS' : 'SOON',
-    line: passed || override
+    key: 'COACH_READY', title: 'Coach Ready', time: 'About 30 minutes',
+    state: passed ? 'DONE' : course.openCourseId ? 'YOURS' : 'SOON',
+    line: passed
       ? 'Done. Every answer right. Nice work.'
-      : course.openCourseId
-        ? '8 short rounds. Go at your own pace, and try again as often as you like.'
-        : 'Coming soon. It will open here when it is ready.',
+      : retry
+        ? retryLine
+        : course.openCourseId
+          ? '8 short rounds. Go at your own pace, and try again as often as you like.'
+          : "It will open here when it's ready.",
   }
   const practiceBox: CoachBox = {
-    key: 'PRACTICE',
-    title: 'Practice night',
-    state: practiced || override ? 'DONE' : 'OURS',
-    line: practiced || override
-      ? 'Done. You are ready for a real group.'
+    key: 'PRACTICE', title: 'Practice night', time: '90 minutes',
+    state: practiced ? 'DONE' : 'OURS',
+    line: practiced
+      ? 'Done. Thanks for joining in.'
       : p.practiceStatus === 'SECOND_TRY'
-        ? "Let's do another one together. Most coaches enjoy the second go even more. We'll set the date with you."
+        ? "Let's do another one together. We'll set the date with you."
         : "A relaxed practice run with our team. We'll set the date with you.",
   }
   const boxes = [meetBox, courseBox, practiceBox]
   const doneCount = boxes.filter((b) => b.state === 'DONE').length
 
-  if (readyNow(p)) return { boxes, doneCount, next: { kind: 'READY', line: "You're Ready. You can welcome new young people now." } }
+  const courseButton: StepButton | null = passed || !course.openCourseId
+    ? null
+    : retry
+      ? { label: 'Try it again', href: `/coach/learning/${course.openCourseId}/${retry.lessonId}` }
+      : { label: course.started ? 'Carry on with Coach Ready' : 'Start Coach Ready', href: `/coach/learning/${course.openCourseId}` }
 
-  // The coach's own step comes first, so they always have something to do when there is something.
-  if (courseBox.state === 'YOURS' && course.openCourseId) {
-    return {
-      boxes, doneCount,
-      next: { kind: 'BUTTON', label: course.started ? 'Carry on with Coach Ready' : 'Start Coach Ready', href: `/coach/learning/${course.openCourseId}`, line: 'Your next step' },
-    }
+  if (readyNow(p)) {
+    return { boxes, doneCount, next: { kind: 'READY', line: "You're Ready to coach. You can welcome new young people now.", badge: passed, button: courseButton } }
   }
-  if (meetBox.state === 'OURS') return { boxes, doneCount, next: { kind: 'OURS', line: "We're on it. Nothing for you to do right now." } }
-  if (practiceBox.state === 'OURS') return { boxes, doneCount, next: { kind: 'OURS', line: "We'll be in touch to set your practice night. Nothing for you to do right now." } }
+  // The coach's own step comes first, so they always have something to do when there is something.
+  if (courseButton) return { boxes, doneCount, next: { kind: 'BUTTON', ...courseButton, line: retry ? retryLine : 'Your next step' } }
+  if (meetBox.state === 'OURS' || practiceBox.state === 'OURS') return { boxes, doneCount, next: { kind: 'OURS', line: OURS_NEXT } }
   // Only Coach Ready is left and it hasn't opened yet. No promise of an email: nothing sends one.
   return { boxes, doneCount, next: { kind: 'OURS', line: "That's everything you can do for now. Coach Ready opens here soon." } }
 }
 
-/** What we (staff) still have to do in Meet us, in friendly words. Never says "pending" or "not clear". */
+/** What's left in Meet us, without claiming anything has started. Never says "pending" or "not clear". */
 function meetUsLine(p: CoachPathFacts): string {
-  const ours: string[] = []
-  if (!p.callKeptAt) ours.push('arranging a short call with you')
-  if (!p.ref1At || !p.ref2At) ours.push('speaking with your references')
-  if (p.bgStatus !== 'CLEAR') ours.push('finishing your background check')
-  if (!ours.length) return "We're wrapping this up."
-  return `We're ${joinAnd(ours)}.`
+  const left: string[] = []
+  if (!p.callKeptAt) left.push('a short, friendly call')
+  if (!p.ref1At || !p.ref2At) left.push(!p.ref1At && !p.ref2At ? 'two references' : 'one more reference')
+  if (p.bgStatus !== 'CLEAR') left.push('a background check')
+  const list = joinAnd(left)
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)}. We'll contact you to set ${left.length === 1 ? 'this' : 'these'} up.`
 }
 
 const joinAnd = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)

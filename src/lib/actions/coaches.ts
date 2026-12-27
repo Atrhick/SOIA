@@ -381,53 +381,6 @@ export async function updateCoachOnboardingStatus(
   }
 }
 
-export async function updateOnboardingTaskByAdmin(
-  coachId: string,
-  taskId: string,
-  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'SUBMITTED' | 'APPROVED'
-) {
-  const session = await auth()
-  if (!session || session.user.role !== 'ADMIN') {
-    return { error: 'Unauthorized - Admin only' }
-  }
-
-  try {
-    await prisma.coachOnboardingProgress.upsert({
-      where: {
-        coachId_taskId: { coachId, taskId },
-      },
-      update: {
-        status,
-        completedAt: status === 'APPROVED' ? new Date() : null,
-      },
-      create: {
-        coachId,
-        taskId,
-        status,
-        completedAt: status === 'APPROVED' ? new Date() : null,
-      },
-    })
-
-    // Log the action
-    await prisma.auditLog.create({
-      data: {
-        userId: session.user.id,
-        action: 'UPDATE_ONBOARDING_TASK',
-        entityType: 'OnboardingProgress',
-        entityId: `${coachId}-${taskId}`,
-        details: `Updated task ${taskId} to: ${status}`,
-      },
-    })
-
-    revalidatePath('/admin/coaches')
-    revalidatePath(`/admin/coaches/${coachId}`)
-    return { success: true }
-  } catch (error) {
-    console.error('Error updating onboarding task:', error)
-    return { error: 'Failed to update task' }
-  }
-}
-
 export async function resetCoachPassword(coachId: string, newPassword: string) {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN' || session.user.isImpersonating) {

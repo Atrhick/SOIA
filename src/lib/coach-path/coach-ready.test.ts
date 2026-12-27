@@ -4,7 +4,7 @@ const st = vi.hoisted(() => ({
   settings: { courseId: 'cr' } as Record<string, unknown> | null,
   course: { id: 'cr', title: 'Coach Ready', status: 'PUBLISHED', allowedRoles: ['COACH'] } as Record<string, unknown> | null,
   passedAt: null as Date | null,
-  progress: [] as { contentBlockId: string; state: unknown }[],
+  progress: [] as { contentBlockId: string; state: unknown; finishedAt?: Date | null }[],
   writes: [] as unknown[],
   refreshed: [] as string[],
 }))
@@ -13,7 +13,7 @@ vi.mock('@/lib/prisma', () => ({
   default: {
     featureConfig: { findUnique: vi.fn(async () => (st.settings ? { settings: st.settings } : null)) },
     lMSCourse: { findUnique: vi.fn(async () => st.course) },
-    lMSContentBlock: { findMany: vi.fn(async () => [{ id: 'b1', content: { questions: [q('a'), q('b')] } }, { id: 'b2', content: { questions: [q('c')] } }]) },
+    lMSContentBlock: { findMany: vi.fn(async () => [{ id: 'b1', lessonId: 'l1', content: { questions: [q('a'), q('b')] } }, { id: 'b2', lessonId: 'l2', content: { questions: [q('c')] } }]) },
     lMSQuizProgress: { findMany: vi.fn(async () => st.progress) },
     coachProfile: { findUnique: vi.fn(async () => ({ id: 'coach1', coachPath: { coachReadyPassedAt: st.passedAt } })) },
     coachPath: {
@@ -25,7 +25,7 @@ vi.mock('@/lib/prisma', () => ({
 }))
 vi.mock('./server', () => ({ refreshCoachReady: vi.fn(async (id: string) => { st.refreshed.push(id); return 'SAME' }) }))
 
-import { checkCoachReadyPass } from './coach-ready'
+import { checkCoachReadyPass, coachReadyRetry } from './coach-ready'
 
 const qs = (best: Record<string, boolean>, revealed: Record<string, boolean> = {}) => ({
   round: 1, rounds: 1, finishedAt: null,
@@ -66,5 +66,23 @@ describe('checkCoachReadyPass', () => {
     st.course = { ...st.course!, status: 'PUBLISHED', allowedRoles: ['AMBASSADOR'] }
     expect(await checkCoachReadyPass('u1')).toBe(false)
     expect(st.writes).toEqual([])
+  })
+})
+
+describe('coachReadyRetry: finished every quiz but not passed', () => {
+  const done = new Date()
+  it('counts the questions left and points at the first one', async () => {
+    st.progress = [{ contentBlockId: 'b1', state: qs({ a: true, b: true }), finishedAt: done }, { contentBlockId: 'b2', state: qs({ c: false }, { c: true }), finishedAt: done }]
+    expect(await coachReadyRetry('u1', 'cr')).toEqual({ count: 1, lessonId: 'l2' })
+    st.progress = [{ contentBlockId: 'b1', state: qs({ a: false, b: false }), finishedAt: done }, { contentBlockId: 'b2', state: qs({ c: false }), finishedAt: done }]
+    expect(await coachReadyRetry('u1', 'cr')).toEqual({ count: 3, lessonId: 'l1' })
+  })
+  it('a quiz not finished yet: no retry line (they just carry on)', async () => {
+    st.progress = [{ contentBlockId: 'b1', state: qs({ a: true, b: false }), finishedAt: done }]
+    expect(await coachReadyRetry('u1', 'cr')).toBeNull()
+  })
+  it('everything right: null', async () => {
+    st.progress = [{ contentBlockId: 'b1', state: qs({ a: true, b: true }), finishedAt: done }, { contentBlockId: 'b2', state: qs({ c: true }), finishedAt: done }]
+    expect(await coachReadyRetry('u1', 'cr')).toBeNull()
   })
 })

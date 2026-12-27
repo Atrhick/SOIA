@@ -30,9 +30,10 @@ export interface CoachReadyCourse {
 async function quizBlocks(courseId: string) {
   const blocks = await prisma.lMSContentBlock.findMany({
     where: { type: 'LESSON_QUIZ', lesson: { module: { courseId } } },
-    select: { id: true, content: true },
+    orderBy: [{ lesson: { module: { sortOrder: 'asc' } } }, { lesson: { sortOrder: 'asc' } }, { sortOrder: 'asc' }],
+    select: { id: true, lessonId: true, content: true },
   })
-  return blocks.map((b) => ({ id: b.id, content: readQuizContent(b.content) }))
+  return blocks.map((b) => ({ id: b.id, lessonId: b.lessonId, content: readQuizContent(b.content) }))
 }
 
 export async function loadCoachReadyCourse(): Promise<CoachReadyCourse | null> {
@@ -69,7 +70,29 @@ export async function checkCoachReadyPass(userId: string): Promise<boolean> {
   return true
 }
 
+/**
+ * Every quiz finished but the course not passed (an answer was shown after two misses, or a question was added):
+ * how many questions are left to answer right, and the lesson of the first one. Null otherwise.
+ */
+export async function coachReadyRetry(userId: string, courseId: string): Promise<{ count: number; lessonId: string } | null> {
+  const blocks = await quizBlocks(courseId)
+  if (!blocks.length) return null
+  const rows = await prisma.lMSQuizProgress.findMany({ where: { userId, contentBlockId: { in: blocks.map((b) => b.id) } }, select: { contentBlockId: true, state: true, finishedAt: true } })
+  const byBlock = new Map(rows.map((r) => [r.contentBlockId, r]))
+  if (!blocks.every((b) => byBlock.get(b.id)?.finishedAt)) return null
+  let count = 0
+  let lessonId: string | null = null
+  for (const b of blocks) {
+    const st = readQuizState(b.content, byBlock.get(b.id)!.state)
+    const missing = b.content.questions.filter((q) => st.questions[q.id]?.best !== true).length
+    if (missing && !lessonId) lessonId = b.lessonId
+    count += missing
+  }
+  return count && lessonId ? { count, lessonId } : null
+}
+
 export interface CoachPathPage {
+  firstName: string
   view: CoachView
   ambassadors: number
   groups: number
@@ -82,7 +105,7 @@ export async function loadCoachPathPage(userId: string): Promise<CoachPathPage |
   const coach = await prisma.coachProfile.findUnique({
     where: { userId },
     select: {
-      id: true, photoUrl: true, bio: true,
+      id: true, firstName: true, photoUrl: true, bio: true,
       coachPath: { select: { callKeptAt: true, ref1At: true, ref2At: true, bgStatus: true, coachReadyPassedAt: true, practiceStatus: true, readyOverrideAt: true } },
       _count: { select: { ambassadors: true } },
     },
@@ -91,8 +114,10 @@ export async function loadCoachPathPage(userId: string): Promise<CoachPathPage |
   const [course, groups] = await Promise.all([loadCoachReadyCourse(), prisma.ambassadorGroup.count({ where: { coachId: coach.id, isActive: true } })])
   const started = course?.open ? !!(await prisma.lMSEnrollment.findUnique({ where: { courseId_userId: { courseId: course.id, userId } }, select: { id: true } })) : false
   const facts: CoachPathFacts = (coach.coachPath as CoachPathFacts | null) ?? EMPTY_PATH
+  const retry = course?.open && started && !facts.coachReadyPassedAt ? await coachReadyRetry(userId, course.id) : null
   return {
-    view: coachView(facts, { openCourseId: course?.open ? course.id : null, started }),
+    firstName: coach.firstName?.trim() || '',
+    view: coachView(facts, { openCourseId: course?.open ? course.id : null, started, retry }),
     ambassadors: coach._count.ambassadors,
     groups,
     profile: { hasPhoto: !!coach.photoUrl, hasBio: !!coach.bio?.trim() },

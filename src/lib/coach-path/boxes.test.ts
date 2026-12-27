@@ -10,19 +10,22 @@ const soon = { openCourseId: null, started: false }
 const BLAME = /fail|warning|not clear|pending|overdue|must|blocked|denied/i
 
 describe('coach view: three boxes and one next step', () => {
-  it('new coach, course open: the only button is Coach Ready', () => {
+  it('new coach, course open: the only button is Coach Ready; times shown', () => {
     const v = coachView(f(), open)
-    expect(v.boxes.map((b) => [b.key, b.state])).toEqual([['MEET_US', 'OURS'], ['COACH_READY', 'YOURS'], ['PRACTICE', 'OURS']])
+    expect(v.boxes.map((b) => [b.key, b.state, b.time])).toEqual([['MEET_US', 'OURS', '45 minutes'], ['COACH_READY', 'YOURS', 'About 30 minutes'], ['PRACTICE', 'OURS', '90 minutes']])
     expect(v.next).toEqual({ kind: 'BUTTON', label: 'Start Coach Ready', href: '/coach/learning/c1', line: 'Your next step' })
     expect(coachView(f(), { openCourseId: 'c1', started: true }).next).toMatchObject({ label: 'Carry on with Coach Ready' })
   })
+  it('Meet us lists only what is left and claims nothing has started', () => {
+    expect(coachView(f(), soon).boxes[0].line).toBe("A short, friendly call, two references and a background check. We'll contact you to set these up.")
+    expect(coachView(f({ callKeptAt: d, ref1At: d }), soon).boxes[0].line).toBe("One more reference and a background check. We'll contact you to set these up.")
+    expect(coachView(f({ callKeptAt: d, ref1At: d, ref2At: d, bgStatus: 'PENDING' }), soon).boxes[0].line).toBe("A background check. We'll contact you to set this up.")
+    for (const x of [f(), f({ callKeptAt: d })]) expect(coachView(x, soon).boxes[0].line).not.toMatch(/arranging|speaking|finishing|on it/i)
+  })
   it('course not open: "Coming soon", never a dead button; our step is a plain line', () => {
     const v = coachView(f(), soon)
-    expect(v.boxes[1]).toMatchObject({ state: 'SOON' })
-    expect(v.boxes[1].line).toMatch(/Coming soon/)
-    expect(v.next.kind).toBe('OURS')
-    expect(v.boxes[0].line).toBe("We're arranging a short call with you, speaking with your references and finishing your background check.")
-    expect(v.next).toEqual({ kind: 'OURS', line: "We're on it. Nothing for you to do right now." })
+    expect(v.boxes[1]).toMatchObject({ state: 'SOON', line: "It will open here when it's ready." })
+    expect(v.next).toEqual({ kind: 'OURS', line: "Nothing for you to do right now. We'll contact you about the next step." })
   })
   it('only Coach Ready left and not open yet: still makes sense, promises no email', () => {
     const v = coachView(f({ ...meet, practiceStatus: 'DONE' }), soon)
@@ -30,24 +33,34 @@ describe('coach view: three boxes and one next step', () => {
     expect(v.next).toEqual({ kind: 'OURS', line: "That's everything you can do for now. Coach Ready opens here soon." })
     expect(v.next.line).not.toMatch(/email/i)
   })
-  it('passed course, practice next: we set the date', () => {
-    const v = coachView(f({ ...meet, coachReadyPassedAt: d }), soon)
-    expect(v.next).toEqual({ kind: 'OURS', line: "We'll be in touch to set your practice night. Nothing for you to do right now." })
+  it('practice wording: friendly second try, done says thanks', () => {
+    expect(coachView(f({ practiceStatus: 'SECOND_TRY' }), soon).boxes[2].line).toBe("Let's do another one together. We'll set the date with you.")
+    expect(coachView(f({ practiceStatus: 'SECOND_TRY' }), soon).boxes[2].line).not.toMatch(BLAME)
+    expect(coachView(f({ practiceStatus: 'DONE' }), soon).boxes[2].line).toBe('Done. Thanks for joining in.')
   })
-  it('practice second try reads friendly, not as a fail', () => {
-    const v = coachView(f({ practiceStatus: 'SECOND_TRY' }), soon)
-    expect(v.boxes[2].line).toMatch(/another one together/)
-    expect(v.boxes[2].line).not.toMatch(BLAME)
+  it('finished every quiz but an answer was shown: nearly there, straight to that round', () => {
+    const one = coachView(f(), { openCourseId: 'c1', started: true, retry: { count: 1, lessonId: 'l7' } })
+    expect(one.next).toEqual({ kind: 'BUTTON', label: 'Try it again', href: '/coach/learning/c1/l7', line: 'Nearly there. 1 question to try again.' })
+    expect(one.boxes[1].line).toBe('Nearly there. 1 question to try again.')
+    expect(coachView(f(), { openCourseId: 'c1', started: true, retry: { count: 3, lessonId: 'l2' } }).next).toMatchObject({ line: 'Nearly there. 3 questions to try again.', href: '/coach/learning/c1/l2' })
   })
-  it('all three done: Ready', () => {
+  it('all three done: Ready with the badge', () => {
     const v = coachView(f({ ...meet, coachReadyPassedAt: d, practiceStatus: 'DONE' }), open)
     expect(v.doneCount).toBe(3)
-    expect(v.next.kind).toBe('READY')
+    expect(v.next).toMatchObject({ kind: 'READY', badge: true, button: null })
+  })
+  it('Ready by override: boxes as they really are, no badge, keeps the Coach Ready button', () => {
+    const v = coachView(f({ bgStatus: 'CLEAR', readyOverrideAt: d }), open)
+    expect(v.boxes.map((b) => b.state)).toEqual(['OURS', 'YOURS', 'OURS'])
+    expect(v.doneCount).toBe(0)
+    expect(v.boxes.map((b) => b.line).join(' ')).not.toMatch(/Every answer right|getting to know us|Thanks for joining/)
+    expect(v.next).toMatchObject({ kind: 'READY', badge: false, button: { label: 'Start Coach Ready', href: '/coach/learning/c1' } })
+    expect(coachView(f({ bgStatus: 'CLEAR', readyOverrideAt: d }), soon).next).toMatchObject({ kind: 'READY', badge: false, button: null })
+    expect(coachView(f({ bgStatus: 'CLEAR', readyOverrideAt: d, coachReadyPassedAt: d }), open).next).toMatchObject({ kind: 'READY', badge: true, button: null })
   })
   it('background check pending: friendly words only', () => {
     const v = coachView(f({ callKeptAt: d, ref1At: d, ref2At: d, bgStatus: 'PENDING' }), soon)
     for (const t of [...v.boxes.map((b) => b.line), v.next.line]) expect(t).not.toMatch(BLAME)
-    expect(v.boxes[0].line).toBe("We're finishing your background check.")
   })
   it('NOT_CLEAR: no boxes, no detail, only the neutral line', () => {
     const v = coachView(f({ ...meet, bgStatus: 'NOT_CLEAR', coachReadyPassedAt: d, practiceStatus: 'DONE' }), open)
