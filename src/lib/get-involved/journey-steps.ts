@@ -4,10 +4,11 @@
  * - runJourneyReminders(): called by the cron route; each reminder is claimed with a conditional
  *   update before it is sent, so two runs at once never send twice.
  */
+import { coachJoinEmail } from './emails/coach-join'
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
-import { ASSESSMENT_REMINDER_DAYS, ORIENTATION_REPEAT_DAYS, RoleConfig } from './core'
+import { ASSESSMENT_REMINDER_DAYS, ORIENTATION_REPEAT_DAYS, RoleConfig, isCoachRole } from './core'
 import { journeyLink, refreshJourneyToken } from './journey'
 import { prospectRoleConfig } from './roles'
 import { assessmentInviteEmail, assessmentReminderEmail } from './emails/assessment'
@@ -49,6 +50,28 @@ export async function sendAssessmentInvite(prospectId: string): Promise<{ ok: tr
     return { ok: true }
   } catch (e) {
     console.error('[GET-INVOLVED] assessment email failed', e)
+    return { ok: false, error: 'The email could not be sent.' }
+  }
+}
+
+/**
+ * Coach roles (coach path, Release 2): instead of the questions, email the link to Join. Only while the prospect
+ * is ORIENTATION_COMPLETED with a coach role and no terms accepted yet. New token first, so it is safe for a
+ * resend. Never throws.
+ */
+export async function sendCoachJoinLink(prospectId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const p = await prisma.prospect.findUnique({ where: { id: prospectId } })
+    if (!p || !p.journeyToken) return { ok: false, error: 'Prospect not found.' }
+    if (p.status !== 'ORIENTATION_COMPLETED' || !isCoachRole(p.journeyRole) || p.roleTermsAcceptedAt) return { ok: false, error: 'This prospect is not waiting to join as a coach.' }
+    const cfg = await prospectRoleConfig(p)
+    if (!cfg) return { ok: false, error: 'No role chosen.' }
+    await primeEmailFooter()
+    const token = await refreshJourneyToken(prisma, p.id)
+    await toProspectAndParent(p, () => coachJoinEmail({ firstName: p.firstName, roleLabel: cfg.label, url: journeyLink(token, 'join'), prospectId: p.id }))
+    return { ok: true }
+  } catch (e) {
+    console.error('[GET-INVOLVED] coach join email failed', e)
     return { ok: false, error: 'The email could not be sent.' }
   }
 }

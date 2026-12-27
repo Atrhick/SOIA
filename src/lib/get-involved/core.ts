@@ -493,6 +493,8 @@ export const STAGE_LABELS: Record<JourneyStage, string> = {
 export function journeyStages(role: GetInvolvedRoleValue | null, opts: { minor: boolean; paid: boolean }): JourneyStage[] {
   const start: JourneyStage[] = ['FORM', ...(opts.minor ? ['PARENT_CONSENT' as const] : []), 'BOOK_CALL', 'DISCOVERY_CALL']
   if (role === 'SPONSOR') return [...start, 'DONATION']
+  // Coach roles: no assessment or orientation (coach path, Release 2).
+  if (isCoachRole(role)) return [...start, 'TERMS', ...(opts.paid ? ['PAYMENT' as const] : []), 'LOGIN']
   return [...start, 'ASSESSMENT', 'ORIENTATION', 'TERMS', ...(opts.paid && role ? ['PAYMENT' as const] : []), 'LOGIN']
 }
 
@@ -541,8 +543,10 @@ export function journeyPosition(f: JourneyFacts): JourneyPosition {
   if (f.status === 'DISCOVERY_BOOKED') return { stage: 'DISCOVERY_CALL', waitingOn: 'STAFF', nextStep: 'Discovery call booked' }
   if (!isGetInvolvedRole(f.journeyRole)) return { stage: 'DISCOVERY_CALL', waitingOn: 'STAFF', nextStep: 'Call done: choose a role' }
   if (f.journeyRole === 'SPONSOR') return { stage: 'DONATION', waitingOn: 'STAFF', nextStep: 'Send to the donation page' }
-  if (!f.assessmentSubmittedAt) return { stage: 'ASSESSMENT', waitingOn: 'PROSPECT', nextStep: 'Waiting for assessment answers' }
-  if (!f.orientationWatchedAt) return { stage: 'ORIENTATION', waitingOn: 'PROSPECT', nextStep: 'Needs to watch the orientation' }
+  // Coach roles have no assessment email or orientation video (coach path, Release 2): straight to the terms.
+  const coach = isCoachRole(f.journeyRole)
+  if (!coach && !f.assessmentSubmittedAt) return { stage: 'ASSESSMENT', waitingOn: 'PROSPECT', nextStep: 'Waiting for assessment answers' }
+  if (!coach && !f.orientationWatchedAt) return { stage: 'ORIENTATION', waitingOn: 'PROSPECT', nextStep: 'Needs to watch the orientation' }
   if (!f.roleTermsAcceptedAt) return { stage: 'TERMS', waitingOn: 'PROSPECT', nextStep: 'Needs to accept the terms' }
   if (f.paid && f.paymentStatus !== 'COMPLETED') return { stage: 'PAYMENT', waitingOn: 'PROSPECT', nextStep: f.paymentStatus === 'FAILED' ? 'Payment failed' : 'Waiting for payment' }
   if (waitingForCoach(f)) return { stage: 'LOGIN', waitingOn: 'STAFF', nextStep: 'Place them with a Ready coach' }
@@ -613,24 +617,42 @@ export function canMarkNotAFit(status: string): boolean {
  * DONATION_HANDOFF) = staff changed the role. NOT_A_FIT is governed by canMarkNotAFit.
  */
 export const JOURNEY_TRANSITIONS: Record<string, readonly string[]> = {
-  DISCOVERY_BOOKED: ['DISCOVERY_COMPLETED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
-  DISCOVERY_COMPLETED: ['ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
-  ASSESSMENT_PENDING: ['ASSESSMENT_COMPLETED', 'DONATION_HANDOFF'],
+  // ORIENTATION_COMPLETED from the earlier steps: a coach role goes straight to Join (coach path, Release 2).
+  DISCOVERY_BOOKED: ['DISCOVERY_COMPLETED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF', 'ORIENTATION_COMPLETED'],
+  DISCOVERY_COMPLETED: ['ASSESSMENT_PENDING', 'DONATION_HANDOFF', 'ORIENTATION_COMPLETED'],
+  ASSESSMENT_PENDING: ['ASSESSMENT_COMPLETED', 'DONATION_HANDOFF', 'ORIENTATION_COMPLETED'],
   ASSESSMENT_COMPLETED: ['ORIENTATION_SCHEDULED', 'ORIENTATION_COMPLETED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
   ORIENTATION_SCHEDULED: ['ORIENTATION_SCHEDULED', 'ORIENTATION_COMPLETED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
   ORIENTATION_COMPLETED: ['PAYMENT_PENDING', 'ACCOUNT_CREATED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
   PAYMENT_PENDING: ['PAYMENT_COMPLETED'],
   PAYMENT_COMPLETED: ['ACCOUNT_CREATED'],
-  DONATION_HANDOFF: ['ASSESSMENT_PENDING'],
+  DONATION_HANDOFF: ['ASSESSMENT_PENDING', 'ORIENTATION_COMPLETED'],
 }
 export function canTransition(from: string, to: string): boolean {
   if (to === 'NOT_A_FIT') return canMarkNotAFit(from)
   return JOURNEY_TRANSITIONS[from]?.includes(to) ?? false
 }
 
-/** The status right after a role is chosen or changed: sponsors go to the donation hand-off. */
-export function statusAfterRoleChosen(role: GetInvolvedRoleValue): 'ASSESSMENT_PENDING' | 'DONATION_HANDOFF' {
-  return role === 'SPONSOR' ? 'DONATION_HANDOFF' : 'ASSESSMENT_PENDING'
+/**
+ * Coach roles (a COACH login): no assessment email and no orientation video. The host asks the role's questions
+ * on the call and types the answers on the call record; Coach Ready replaces the orientation (coach path, Release 2).
+ */
+export function isCoachRole(role: string | null | undefined): boolean {
+  return !!role && isGetInvolvedRole(role) && userRoleFor(role) === 'COACH'
+}
+
+/** The status right after a role is chosen or changed: sponsors go to the donation hand-off, coach roles straight to Join. */
+export function statusAfterRoleChosen(role: GetInvolvedRoleValue): 'ASSESSMENT_PENDING' | 'DONATION_HANDOFF' | 'ORIENTATION_COMPLETED' {
+  return role === 'SPONSOR' ? 'DONATION_HANDOFF' : isCoachRole(role) ? 'ORIENTATION_COMPLETED' : 'ASSESSMENT_PENDING'
+}
+
+/** The host's typed answers for a coach role: one per question, 1 to 2000 characters each. */
+export const COACH_ANSWER_MAX = 2000
+export function coachAnswerErrors(questionCount: number, answers: string[] | null | undefined): string | null {
+  const a = (answers ?? []).map((x) => String(x ?? '').trim())
+  if (a.length !== questionCount || a.some((x) => !x)) return 'Type their answer to each coach question.'
+  if (a.some((x) => x.length > COACH_ANSWER_MAX)) return `Keep each answer under ${COACH_ANSWER_MAX.toLocaleString('en-US')} characters.`
+  return null
 }
 
 // ---------- progress rail (PRail) ----------
@@ -661,6 +683,7 @@ const STAGE_TO_RAIL: Record<JourneyStage, RailKey | null> = {
 export function railSteps(opts: { role: string | null; ageRange: string | null; stage: JourneyStage }): RailStep[] {
   const keys: RailKey[] = ['INFO', ...(opts.ageRange === 'UNDER_18' ? ['PARENT' as const] : []), 'BOOK', 'CALL']
   if (opts.role === 'SPONSOR') keys.push('GIVE')
+  else if (isCoachRole(opts.role)) keys.push('JOIN', 'WELCOME')
   else keys.push('ASSESSMENT', 'ORIENTATION', 'JOIN', 'WELCOME')
   const cur = STAGE_TO_RAIL[opts.stage]
   const idx = cur ? keys.indexOf(cur) : -1

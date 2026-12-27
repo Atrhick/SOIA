@@ -47,7 +47,9 @@ describe('validateCallRecord', () => {
 
 describe('callRecordSubmitLabel', () => {
   it('names the role and the step', () => {
-    expect(callRecordSubmitLabel({ outcome: 'KEPT', role: 'COACH' }, 'Coach', false)).toBe('Save and send Coach assessment')
+    expect(callRecordSubmitLabel({ outcome: 'KEPT', role: 'SERVICE_PROVIDER' }, 'Service provider', false)).toBe('Save and send Service provider assessment')
+    // Coach roles: no assessment email, the link to join (coach path, Release 2)
+    for (const role of ['COACH', 'COACH_SERVICE_PROVIDER', 'RESOURCE_CENTER_OWNER'] as const) expect(callRecordSubmitLabel({ outcome: 'KEPT', role }, 'Coach', false)).toBe('Save and send the link to join')
     expect(callRecordSubmitLabel({ outcome: 'KEPT', role: 'YOUTH_AMBASSADOR' }, 'Youth ambassador', true)).toBe('Save and send Youth ambassador questions')
     expect(callRecordSubmitLabel({ outcome: 'KEPT', role: 'SPONSOR' }, 'Sponsor', false)).toMatch(/giving/)
     expect(callRecordSubmitLabel({ outcome: 'KEPT', role: null }, null, false)).toMatch(/role later/)

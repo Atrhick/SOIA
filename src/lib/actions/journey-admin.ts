@@ -13,7 +13,7 @@ import { auth } from '@/lib/auth'
 import { GET_INVOLVED_ROLES, canAnswerAssessment, canChooseRole, canMarkNotAFit, isGetInvolvedRole } from '@/lib/get-involved/core'
 import { afterNotAFitEmails, chooseRole, markNotAFit } from '@/lib/get-involved/journey'
 import { prospectRoleConfig } from '@/lib/get-involved/roles'
-import { sendAssessmentInvite } from '@/lib/get-involved/journey-steps'
+import { sendAssessmentInvite, sendCoachJoinLink } from '@/lib/get-involved/journey-steps'
 import { sendGiveLinkAfterCall } from '@/lib/get-involved/call-outcome'
 import { completeJourney } from '@/lib/get-involved/login'
 import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
@@ -140,13 +140,16 @@ export async function changeProspectRole(prospectId: string, input: z.input<type
   if (r.status === 'DONATION_HANDOFF') {
     await sendGiveLinkAfterCall(p.id)
     sent = true
+  } else if (r.status === 'ORIENTATION_COMPLETED') {
+    // Coach roles: no questions or orientation; the link to Join (coach path, Release 2).
+    sent = (await sendCoachJoinLink(p.id)).ok
   } else {
     sent = (await sendAssessmentInvite(p.id)).ok
   }
   refresh(p.id)
-  if (!sent) return { success: true, message: `Role ${p.journeyRole ? 'changed' : 'set'} to ${r.config.label}, but the email could not be sent. Use "Resend questions" to try again.` }
+  if (!sent) return { success: true, message: `Role ${p.journeyRole ? 'changed' : 'set'} to ${r.config.label}, but the email could not be sent.${r.status === 'ORIENTATION_COMPLETED' ? '' : ' Use "Resend questions" to try again.'}` }
   const verb = p.journeyRole ? 'Role changed to' : 'Role set to'
-  return { success: true, message: `${verb} ${r.config.label}. ${r.status === 'DONATION_HANDOFF' ? 'The donation link' : 'The new questions'} went to ${p.email}.` }
+  return { success: true, message: `${verb} ${r.config.label}. ${r.status === 'DONATION_HANDOFF' ? 'The donation link' : r.status === 'ORIENTATION_COMPLETED' ? 'The link to join' : 'The new questions'} went to ${p.email}.` }
 }
 
 const notAFitSchema = z.object({ note: z.string().trim().max(1000).optional().default('') })

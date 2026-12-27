@@ -7,7 +7,7 @@ import {
 import {
   DEFAULT_ROLE_CONFIGS, GET_INVOLVED_ROLES, JourneyFacts, canAcceptTerms, canAnswerAssessment, canChooseRole, canCreateLogin,
   canDoOrientation, canMarkNotAFit, canTransition, isPaidRole, journeyPosition, journeyStages, laterJourneyOpen,
-  parseQuestions, priceLabel, railSteps, roleConfigFromRow, roleConfigSnapshot, rolesForAge, stagePath, statusAfterRoleChosen,
+  canMoveStatus, parseQuestions, priceLabel, railSteps, roleConfigFromRow, roleConfigSnapshot, rolesForAge, stagePath, statusAfterRoleChosen,
   userRoleFor, validateAnswers,
 } from './core'
 
@@ -151,7 +151,7 @@ describe('journeyOpen', () => {
 
 // ---------- phase 2/3 ----------
 
-const base: JourneyFacts = { status: 'ASSESSMENT_PENDING', journeyRole: 'COACH', assessmentSubmittedAt: null, orientationWatchedAt: null, roleTermsAcceptedAt: null, userId: null, paymentStatus: null, paid: true }
+const base: JourneyFacts = { status: 'ASSESSMENT_PENDING', journeyRole: 'SERVICE_PROVIDER', assessmentSubmittedAt: null, orientationWatchedAt: null, roleTermsAcceptedAt: null, userId: null, paymentStatus: null, paid: true }
 const d = new Date('2026-11-09T14:00:00Z')
 
 describe('role defaults', () => {
@@ -218,7 +218,8 @@ describe('stored settings', () => {
 
 describe('journey stages', () => {
   it('lists stages per role', () => {
-    expect(journeyStages('COACH', { minor: false, paid: true })).toEqual(['FORM', 'BOOK_CALL', 'DISCOVERY_CALL', 'ASSESSMENT', 'ORIENTATION', 'TERMS', 'PAYMENT', 'LOGIN'])
+    expect(journeyStages('SERVICE_PROVIDER', { minor: false, paid: true })).toEqual(['FORM', 'BOOK_CALL', 'DISCOVERY_CALL', 'ASSESSMENT', 'ORIENTATION', 'TERMS', 'PAYMENT', 'LOGIN'])
+    expect(journeyStages('COACH', { minor: false, paid: true })).toEqual(['FORM', 'BOOK_CALL', 'DISCOVERY_CALL', 'TERMS', 'PAYMENT', 'LOGIN'])
     expect(journeyStages('VOLUNTEER', { minor: true, paid: false })).toEqual(['FORM', 'PARENT_CONSENT', 'BOOK_CALL', 'DISCOVERY_CALL', 'ASSESSMENT', 'ORIENTATION', 'TERMS', 'LOGIN'])
     expect(journeyStages('SPONSOR', { minor: false, paid: false })).toEqual(['FORM', 'BOOK_CALL', 'DISCOVERY_CALL', 'DONATION'])
   })
@@ -235,6 +236,10 @@ describe('journey stages', () => {
     expect(journeyPosition({ ...base, status: 'ACCOUNT_CREATED', userId: 'u' }).stage).toBe('DONE')
     expect(journeyPosition({ ...base, status: 'NOT_A_FIT' }).stage).toBe('CLOSED')
     expect(journeyPosition({ ...base, status: 'DONATION_HANDOFF', journeyRole: 'SPONSOR' }).stage).toBe('DONATION')
+  })
+  it('coach roles go straight to the terms, with or without typed answers (coach path, Release 2)', () => {
+    expect(journeyPosition({ ...base, status: 'ORIENTATION_COMPLETED', journeyRole: 'COACH' }).stage).toBe('TERMS')
+    expect(journeyPosition({ ...base, status: 'ORIENTATION_COMPLETED', journeyRole: 'COACH_SERVICE_PROVIDER', assessmentSubmittedAt: d }).stage).toBe('TERMS')
   })
   it('an ambassador waiting for a Ready coach waits on us, not on themselves (coach path, QA B5)', () => {
     const done = { ...base, assessmentSubmittedAt: d, orientationWatchedAt: d, roleTermsAcceptedAt: d }
@@ -294,14 +299,17 @@ describe('what each status may do', () => {
     expect(canMarkNotAFit('PAYMENT_COMPLETED')).toBe(false)
     expect(canMarkNotAFit('ACCOUNT_CREATED')).toBe(false)
     expect(canTransition('ASSESSMENT_PENDING', 'NOT_A_FIT')).toBe(true)
-    expect(canTransition('ASSESSMENT_PENDING', 'ORIENTATION_COMPLETED')).toBe(false)
+    // Only a role change to a coach role moves straight to Join; skipping the orientation otherwise isn't possible.
+    expect(canTransition('ASSESSMENT_PENDING', 'ORIENTATION_COMPLETED')).toBe(true)
+    expect(canTransition('ASSESSMENT_PENDING', 'PAYMENT_PENDING')).toBe(false)
+    expect(canTransition('DISCOVERY_COMPLETED', 'PAYMENT_PENDING')).toBe(false)
     expect(canTransition('PAYMENT_PENDING', 'PAYMENT_COMPLETED')).toBe(true)
   })
 })
 
 describe('railSteps', () => {
   it('shows 7 steps, with Join covering terms, payment and login', () => {
-    const r = railSteps({ role: 'COACH', ageRange: 'AGE_25_55', stage: 'PAYMENT' })
+    const r = railSteps({ role: 'SERVICE_PROVIDER', ageRange: 'AGE_25_55', stage: 'PAYMENT' })
     expect(r.map((s) => s.label)).toEqual(['Your info', 'Book a call', 'Discovery call', 'Assessment', 'Orientation', 'Join', 'Welcome'])
     expect(r.map((s) => s.state)).toEqual(['done', 'done', 'done', 'done', 'done', 'current', 'todo'])
   })
@@ -323,5 +331,32 @@ describe('inviterRoleOf', () => {
     expect(inviterRoleOf({ role: 'ADMIN', extraRoles: [] })).toBeNull()
     expect(inviterRoleOf({ role: 'PARENT' })).toBeNull()
     expect(inviterRoleOf(null)).toBeNull()
+  })
+})
+
+describe('coach roles (coach path, Release 2): no assessment email, no orientation video', () => {
+  it('coach roles are the ones with a COACH login', async () => {
+    const { isCoachRole } = await import('./core')
+    expect(['COACH', 'COACH_SERVICE_PROVIDER', 'RESOURCE_CENTER_OWNER'].map(isCoachRole)).toEqual([true, true, true])
+    expect(['AMBASSADOR', 'YOUTH_AMBASSADOR', 'SERVICE_PROVIDER', 'BUSINESS_AFFILIATE', 'VOLUNTEER', 'SPONSOR', null, 'NONSENSE'].map(isCoachRole).every((x) => !x)).toBe(true)
+  })
+  it('go straight to Join after the call; others unchanged', () => {
+    expect(statusAfterRoleChosen('COACH')).toBe('ORIENTATION_COMPLETED')
+    expect(statusAfterRoleChosen('COACH_SERVICE_PROVIDER')).toBe('ORIENTATION_COMPLETED')
+    expect(statusAfterRoleChosen('AMBASSADOR')).toBe('ASSESSMENT_PENDING')
+    for (const from of ['DISCOVERY_BOOKED', 'DISCOVERY_COMPLETED', 'ASSESSMENT_PENDING', 'ASSESSMENT_COMPLETED', 'ORIENTATION_SCHEDULED', 'ORIENTATION_COMPLETED', 'DONATION_HANDOFF']) {
+      expect(canMoveStatus(from, 'ORIENTATION_COMPLETED')).toBe(true)
+    }
+  })
+  it('their rail has no Assessment or Orientation', () => {
+    expect(railSteps({ role: 'COACH', ageRange: 'AGE_25_55', stage: 'TERMS' }).map((s) => s.label)).toEqual(['Your info', 'Book a call', 'Discovery call', 'Join', 'Welcome'])
+  })
+  it('the host must type an answer to every question', async () => {
+    const { coachAnswerErrors } = await import('./core')
+    expect(coachAnswerErrors(3, ['a', 'b', 'c'])).toBeNull()
+    expect(coachAnswerErrors(3, ['a', ' ', 'c'])).toMatch(/each coach question/)
+    expect(coachAnswerErrors(3, ['a', 'b'])).toMatch(/each coach question/)
+    expect(coachAnswerErrors(3, null)).toMatch(/each coach question/)
+    expect(coachAnswerErrors(1, ['x'.repeat(2001)])).toMatch(/2,000/)
   })
 })

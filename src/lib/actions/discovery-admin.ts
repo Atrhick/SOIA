@@ -11,9 +11,9 @@ import prisma from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import type { Session } from 'next-auth'
 import { sendEmail } from '@/lib/email'
-import { AgeRangeValue, CALL_MINUTES, GetInvolvedRoleValue, MAX_NO_SHOWS, dayKeyIn, generateSlots, isDayKey, isGetInvolvedRole, pickHost, rolesForAge } from '@/lib/get-involved/core'
+import { AgeRangeValue, CALL_MINUTES, GetInvolvedRoleValue, MAX_NO_SHOWS, coachAnswerErrors, dayKeyIn, generateSlots, isCoachRole, isDayKey, isGetInvolvedRole, pickHost, rolesForAge } from '@/lib/get-involved/core'
 import { validateCallRecord } from '@/lib/get-involved/call-record'
-import { sendAssessmentInviteAfterCall, sendGiveLinkAfterCall, tellInviterRoleChosen } from '@/lib/get-involved/call-outcome'
+import { sendAssessmentInviteAfterCall, sendCoachJoinLinkAfterCall, sendGiveLinkAfterCall, tellInviterRoleChosen } from '@/lib/get-involved/call-outcome'
 import * as mail from '@/lib/get-involved/emails'
 import { afterNotAFitEmails, chooseRole, markNotAFit } from '@/lib/get-involved/journey'
 import { listRoleConfigs } from '@/lib/get-involved/roles'
@@ -194,6 +194,8 @@ const recordSchema = z.object({
   parentAttended: z.boolean().nullable().optional().default(null),
   parentName: z.string().trim().max(200).optional().default(''),
   parentRelationship: z.string().trim().max(40).optional().default(''),
+  /** Coach roles: the host's typed answers to the role's questions, in order (coach path, Release 2). */
+  coachAnswers: z.array(z.string().max(4000)).max(10).optional().default([]),
 })
 export type CallRecordPayload = z.input<typeof recordSchema>
 type RecordResult = { success: true; message: string } | { error: string; fieldErrors?: Record<string, string> }
@@ -213,9 +215,18 @@ async function allowedRolesFor(ageRange: string | null) {
 /** After the transaction: email the next step for the role and tell the inviter. */
 async function afterRoleChosen(p: { id: string; firstName: string; lastName: string; invitedById: string | null }, chosen: { status: string; config: { label: string } }, hostId: string) {
   const sponsor = chosen.status === 'DONATION_HANDOFF'
+  const coach = chosen.status === 'ORIENTATION_COMPLETED'
   if (sponsor) await sendGiveLinkAfterCall(p.id)
+  else if (coach) await sendCoachJoinLinkAfterCall(p.id)
   else await sendAssessmentInviteAfterCall(p.id, hostId)
-  await tellInviterRoleChosen(p, chosen.config.label, sponsor)
+  await tellInviterRoleChosen(p, chosen.config.label, sponsor, coach)
+}
+
+/** "Saved. We emailed ..." for the chosen role. */
+function roleSavedMessage(firstName: string, chosen: { status: string; config: { label: string } }, minor: boolean): string {
+  if (chosen.status === 'DONATION_HANDOFF') return `Saved. We sent ${firstName} the giving page.`
+  if (chosen.status === 'ORIENTATION_COMPLETED') return `Saved. We emailed ${firstName} the link to join as ${chosen.config.label}.`
+  return `Saved. We emailed ${firstName} the ${chosen.config.label} questions${minor ? ' and copied their parent' : ''}.`
 }
 
 /**
@@ -239,6 +250,12 @@ export async function saveCallRecord(callId: string, input: CallRecordPayload): 
     { outcome: d.outcome, role: (d.role || null) as GetInvolvedRoleValue | null, topics: d.topics, notes: d.notes, parentAttended: d.parentAttended, parentName: d.parentName, parentRelationship: d.parentRelationship },
     { minor, started: call.startsAt <= now, allowedRoles: allowed.map((c) => c.role) },
   )
+  // Coach roles: the host types the answers to the role's questions here (no assessment email).
+  if (d.outcome === 'KEPT' && d.role && isCoachRole(d.role)) {
+    const cfg = allowed.find((c) => c.role === d.role)
+    const problem = cfg ? coachAnswerErrors(cfg.questions.length, d.coachAnswers) : null
+    if (problem) fieldErrors.coachAnswers = problem
+  }
   if (Object.keys(fieldErrors).length) return { error: Object.values(fieldErrors)[0], fieldErrors }
   const by = g.session.user.id
   const name = `${p.firstName} ${p.lastName}`
@@ -310,7 +327,7 @@ export async function saveCallRecord(callId: string, input: CallRecordPayload): 
       const r = await tx.discoveryCall.updateMany({ where: { id: call.id, status: 'BOOKED' }, data: kept })
       if (r.count === 0) throw new Error('STALE')
       if (role) {
-        const c = await chooseRole(tx, p.id, role, by)
+        const c = await chooseRole(tx, p.id, role, by, isCoachRole(role) ? d.coachAnswers : null)
         if (!c.ok) throw new Error(`ROLE:${c.error}`)
         return c
       }
@@ -326,7 +343,7 @@ export async function saveCallRecord(callId: string, input: CallRecordPayload): 
   if (chosen?.ok) {
     await afterRoleChosen(p, chosen, by)
     refreshCall(call.id, p.id)
-    return { success: true, message: chosen.status === 'DONATION_HANDOFF' ? `Saved. We sent ${p.firstName} the giving page.` : `Saved. We emailed ${p.firstName} the ${chosen.config.label} questions${minor ? ' and copied their parent' : ''}.` }
+    return { success: true, message: roleSavedMessage(p.firstName, chosen, minor) }
   }
   await emailInviter(p.invitedById, name, 'had their discovery call')
   refreshCall(call.id, p.id)
@@ -336,6 +353,7 @@ export async function saveCallRecord(callId: string, input: CallRecordPayload): 
 const afterCallSchema = z.object({
   decision: z.string().min(1).max(40),
   notes: z.string().trim().max(4000).optional().default(''),
+  coachAnswers: z.array(z.string().max(4000)).max(10).optional().default([]),
 })
 
 /**
@@ -365,15 +383,21 @@ export async function decideAfterCall(callId: string, input: z.input<typeof afte
 
   const allowed = (await allowedRolesFor(p.ageRange)).map((c) => c.role as string)
   if (!isGetInvolvedRole(decision) || !allowed.includes(decision)) return { error: 'That role is not open to this age range.', fieldErrors: { role: 'That role is not open to this age range.' } }
+  const coachRole = isCoachRole(decision)
+  if (coachRole) {
+    const cfg = (await allowedRolesFor(p.ageRange)).find((c) => c.role === decision)
+    const problem = cfg ? coachAnswerErrors(cfg.questions.length, parsed.data.coachAnswers) : null
+    if (problem) return { error: problem, fieldErrors: { coachAnswers: problem } }
+  }
   const chosen = await prisma.$transaction(async (tx) => {
-    const c = await chooseRole(tx, p.id, decision, by)
+    const c = await chooseRole(tx, p.id, decision, by, coachRole ? parsed.data.coachAnswers : null)
     if (c.ok && notes) await tx.prospectNote.create({ data: { prospectId: p.id, authorId: by, body: notes } })
     return c
   })
   if (!chosen.ok) return { error: chosen.error }
   await afterRoleChosen(p, chosen, by)
   refreshCall(call.id, p.id)
-  return { success: true, message: chosen.status === 'DONATION_HANDOFF' ? `Saved. We sent ${p.firstName} the giving page.` : `Saved. We emailed ${p.firstName} the ${chosen.config.label} questions.` }
+  return { success: true, message: roleSavedMessage(p.firstName, chosen, p.ageRange === 'UNDER_18') }
 }
 
 const staffCancelSchema = z.object({ reason: z.string().trim().max(300).optional().default(''), noParent: z.boolean().optional().default(false) })

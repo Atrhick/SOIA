@@ -8,7 +8,7 @@ import prisma from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import {
   GetInvolvedRoleValue, JourneyFacts, JourneyStage, RoleConfig, canChooseRole, canMarkNotAFit, canResendLink, isPaidRole, journeyPosition,
-  linkStillValid, roleConfigSnapshot, rolesForAge, stagePath, statusAfterRoleChosen,
+  isCoachRole, linkStillValid, roleConfigSnapshot, rolesForAge, stagePath, statusAfterRoleChosen,
 } from './core'
 import * as mail from './emails'
 import { StatusConflictError, emailInviter, newToken, transitionStatus } from './server'
@@ -169,14 +169,19 @@ export async function afterNotAFitEmails(p: { firstName: string; lastName: strin
  * if canChooseRole() says no or the role isn't open to the prospect's age range.
  * The caller sends the email after the transaction and then sets assessmentSentAt (see contract).
  */
-export async function chooseRole(tx: Prisma.TransactionClient, prospectId: string, role: GetInvolvedRoleValue, byUserId: string):
-  Promise<{ ok: true; token: string; config: RoleConfig; status: 'ASSESSMENT_PENDING' | 'DONATION_HANDOFF' } | { ok: false; error: string }> {
+export async function chooseRole(tx: Prisma.TransactionClient, prospectId: string, role: GetInvolvedRoleValue, byUserId: string, coachAnswers?: string[] | null):
+  Promise<{ ok: true; token: string; config: RoleConfig; status: 'ASSESSMENT_PENDING' | 'DONATION_HANDOFF' | 'ORIENTATION_COMPLETED' } | { ok: false; error: string }> {
   const p = await tx.prospect.findUnique({ where: { id: prospectId }, select: { status: true, ageRange: true, roleTermsAcceptedAt: true } })
   if (!p) return { ok: false, error: 'Prospect not found.' }
   if (!canChooseRole(p.status, !!p.roleTermsAcceptedAt)) return { ok: false, error: 'The role can no longer be changed at this step.' }
   const config = await getRoleConfig(role, tx)
   if (!rolesForAge([config], p.ageRange).length) return { ok: false, error: `${config.label} is not open to this age range.` }
   const status = statusAfterRoleChosen(role)
+  // Coach roles skip the assessment email: the host typed the answers on the call (optional when the role is
+  // changed on the record later). Stored like submitted answers so the record shows them the same way.
+  const typed = isCoachRole(role) && coachAnswers?.length
+    ? config.questions.map((q, i) => ({ question: q.text, type: 'SHORT_TEXT' as const, answer: String(coachAnswers[i] ?? '').trim().slice(0, 2000) }))
+    : null
   const CHANGED = 'Someone else just updated this person. Please reload and try again.'
   // DISCOVERY_BOOKED (recording the call now) passes through DISCOVERY_COMPLETED so history shows the call was kept.
   // Every move is guarded on the status read above and on the terms still being open, so a concurrent
@@ -191,7 +196,7 @@ export async function chooseRole(tx: Prisma.TransactionClient, prospectId: strin
     data: {
       journeyRole: role, journeyRoleChosenAt: new Date(), journeyRoleChosenById: byUserId,
       roleConfigSnapshot: roleConfigSnapshot(config) as Prisma.InputJsonValue,
-      assessmentAnswers: Prisma.DbNull, assessmentSentAt: null, assessmentSubmittedAt: null, assessmentReminderSentAt: null,
+      assessmentAnswers: typed ? (typed as unknown as Prisma.InputJsonValue) : Prisma.DbNull, assessmentSentAt: null, assessmentSubmittedAt: typed ? new Date() : null, assessmentReminderSentAt: null,
       orientationWatchedAt: null, orientationRemindAt: null, orientationReminderSentAt: null, orientationCheckAnswer: null,
     },
   })

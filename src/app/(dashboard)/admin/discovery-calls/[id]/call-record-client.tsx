@@ -22,7 +22,8 @@ export interface CallRecordData {
   host: string | null
   inviter: string | null
   inviterFirst: string | null
-  roles: { role: string; label: string; price: string }[]
+  /** coachQuestions: set for coach roles, whose answers the host types here instead of an assessment email. */
+  roles: { role: string; label: string; price: string; coachQuestions: string[] | null }[]
   steps: { label: string; state: 'done' | 'current' | 'todo' }[]
   nextStep: string
   closed: boolean
@@ -135,9 +136,11 @@ function RecordForm({ data, started, onDone }: { data: CallRecordData; started: 
   const [topics, setTopics] = useState<string[]>([])
   const [notes, setNotes] = useState(call.notes ?? '')
   const [role, setRole] = useState<string>('')
+  const [answers, setAnswers] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [fe, setFe] = useState<Errors>({})
+  const coachQuestions = data.roles.find((r) => r.role === role)?.coachQuestions ?? null
 
   const minor = p.minor
   const effective: CallOutcome | null = minor && parent === 'no' && outcome === 'KEPT' ? null : outcome
@@ -165,12 +168,14 @@ function RecordForm({ data, started, onDone }: { data: CallRecordData; started: 
     if (!effective) local.outcome = 'Choose how the call went.'
     if (effective === 'KEPT' && !role) local.role = 'Choose the role they chose, or "Not decided yet".'
     if (effective === 'KEPT' && minor && parent === null) local.parentAttended = 'Answer this first.'
+    if (effective === 'KEPT' && coachQuestions && coachQuestions.some((_, i) => !answers[i]?.trim())) local.coachAnswers = 'Type their answer to each coach question.'
     if (Object.keys(local).length) { setFe(local); setErr('Please fix the highlighted fields above.'); return }
     setBusy(true)
     try {
       const r = await saveCallRecord(call.id, {
         outcome: effective!, role: roleValue, topics, notes,
         parentAttended: minor ? (parent === null ? null : parent === 'yes') : null, parentName, parentRelationship: relationship,
+        coachAnswers: coachQuestions ? coachQuestions.map((_, i) => answers[i] ?? '') : [],
       })
       if ('error' in r) { setFe(r.fieldErrors ?? {}); setErr(r.fieldErrors && Object.keys(r.fieldErrors).length ? 'Please fix the highlighted fields above.' : r.error) } else { onDone(r.message); router.refresh() }
     } catch {
@@ -181,7 +186,7 @@ function RecordForm({ data, started, onDone }: { data: CallRecordData; started: 
   }
 
   const sendsTo = effective === 'KEPT' && roleValue
-    ? `Emails ${p.firstName}${minor ? ` (cc ${parentFirst})` : ''} ${roleValue === 'SPONSOR' ? 'the giving page' : 'the 3 questions'}${data.inviterFirst ? ` · tells ${data.inviterFirst}` : ''}`
+    ? `Emails ${p.firstName}${minor ? ` (cc ${parentFirst})` : ''} ${roleValue === 'SPONSOR' ? 'the giving page' : coachQuestions ? 'the link to join (no questions or orientation video)' : 'the 3 questions'}${data.inviterFirst ? ` · tells ${data.inviterFirst}` : ''}`
     : effective === 'NOT_A_FIT' ? `Sends ${p.firstName}${minor ? ` and ${parentFirst}` : ''} a kind email${data.inviterFirst ? ` · tells ${data.inviterFirst}` : ''}`
     : effective === 'NO_SHOW' ? `Emails ${p.firstName} a link to rebook${data.inviterFirst ? ` · tells ${data.inviterFirst}` : ''}`
     : effective === 'RESCHEDULE' ? `Cancels this call and emails ${p.firstName}${minor ? ` and ${parentFirst}` : ''} a link to pick a new time`
@@ -295,6 +300,9 @@ function RecordForm({ data, started, onDone }: { data: CallRecordData; started: 
               </label>
               <p id="role-help" className="text-xs text-gray-600 mt-2">Only roles open to this age range are listed.{minor ? ' 17 and under only see free youth roles.' : ' For coach and service provider, pick "Coach + service provider".'}</p>
               <FieldError id="e-role" msg={fe.role} />
+              {coachQuestions && (
+                <CoachAnswers questions={coachQuestions} answers={answers} error={fe.coachAnswers} onChange={(i, v) => { clear('coachAnswers'); setAnswers((prev) => { const n = [...prev]; n[i] = v; return n }) }} />
+              )}
             </fieldset>
           ) : (
             <div>
@@ -345,22 +353,42 @@ function Recorded({ data, onDone }: { data: CallRecordData; onDone: (m: string) 
   )
 }
 
+/** Coach roles: the role's questions, asked on the call, with a box for each answer (no assessment email). */
+function CoachAnswers({ questions, answers, error, onChange, idPrefix = 'coach' }: { questions: string[]; answers: string[]; error?: string; onChange: (i: number, v: string) => void; idPrefix?: string }) {
+  return (
+    <div className="mt-4 space-y-3 rounded-lg border border-primary-200 bg-sky-50 p-3" aria-describedby={error ? `${idPrefix}-err` : undefined}>
+      <p className="text-sm font-semibold text-gray-900">Ask these on the call and type their answers</p>
+      <p className="text-xs text-gray-600">Coaches don&apos;t get an assessment email or an orientation video. Their answers are saved on their record.</p>
+      {questions.map((q, i) => (
+        <div key={i}>
+          <label htmlFor={`${idPrefix}-${i}`} className={lbl}>{i + 1}. {q}</label>
+          <textarea id={`${idPrefix}-${i}`} value={answers[i] ?? ''} onChange={(e) => onChange(i, e.target.value)} rows={2} maxLength={2000} className={`${field} py-2.5 resize-y`} />
+        </div>
+      ))}
+      {error && <p id={`${idPrefix}-err`} role="alert" className="text-sm text-red-700">{error}</p>}
+    </div>
+  )
+}
+
 function DecideLater({ data, onDone }: { data: CallRecordData; onDone: (m: string) => void }) {
   const router = useRouter()
   const { prospect: p } = data
   const [choice, setChoice] = useState('')
   const [notes, setNotes] = useState('')
+  const [answers, setAnswers] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const roleName = data.roles.find((r) => r.role === choice)?.label ?? null
+  const coachQuestions = data.roles.find((r) => r.role === choice)?.coachQuestions ?? null
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setErr(null)
     if (!choice) { setErr('Choose the role, or Not a fit.'); return }
+    if (coachQuestions && coachQuestions.some((_, i) => !answers[i]?.trim())) { setErr('Type their answer to each coach question.'); return }
     setBusy(true)
     try {
-      const r = await decideAfterCall(data.call.id, { decision: choice, notes })
+      const r = await decideAfterCall(data.call.id, { decision: choice, notes, coachAnswers: coachQuestions ? coachQuestions.map((_, i) => answers[i] ?? '') : [] })
       if ('error' in r) setErr(r.error); else { onDone(r.message); router.refresh() }
     } catch {
       setErr('Something went wrong. Please try again.')
@@ -383,6 +411,7 @@ function DecideLater({ data, onDone }: { data: CallRecordData; onDone: (m: strin
             </label>
           ))}
         </div>
+        {coachQuestions && <CoachAnswers questions={coachQuestions} answers={answers} onChange={(i, v) => setAnswers((prev) => { const n = [...prev]; n[i] = v; return n })} idPrefix="decide-coach" />}
       </fieldset>
       <div>
         <label htmlFor="decide-notes" className={lbl}>Note (admins only, optional)</label>
