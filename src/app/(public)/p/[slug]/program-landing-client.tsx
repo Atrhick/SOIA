@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/select'
 import { CalendarDays, Loader2, Plus, Trash2, Users } from 'lucide-react'
 import { registerInterest } from '@/lib/actions/program-pages'
+import { SELF_AGE_RANGES, UNDER_18_SELF, type SelfAgeRange } from '@/lib/program-signup-age'
 import {
   AGE_BAND_LABELS,
   AUDIENCE_LABELS,
@@ -77,6 +78,19 @@ export function ProgramLandingClient({
   const [children, setChildren] = useState<ChildRow[]>([emptyChild()])
   const [guardianConfirmed, setGuardianConfirmed] = useState(false)
   const [phone, setPhone] = useState('')
+  const [selfAge, setSelfAge] = useState<SelfAgeRange | ''>('')
+  const [checkEmail, setCheckEmail] = useState<string | null>(null)
+  // The messages sit above the form: on a phone they'd be off screen after tapping Continue, so bring them into
+  // view and move focus there (QA 2026-12-27).
+  const noticeRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!error && !checkEmail && !alreadyRegistered) return
+    const el = noticeRef.current
+    if (!el) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    el.focus({ preventScroll: true })
+  }, [error, checkEmail, alreadyRegistered])
   // Honeypot: hidden from real users, so anything here means a bot.
   const [website, setWebsite] = useState('')
 
@@ -101,6 +115,11 @@ export function ProgramLandingClient({
       setError('Please tell us who this is for')
       return
     }
+    if (audience === 'SELF' && !selfAge) {
+      setError('Please choose your age.')
+      return
+    }
+    if (audience === 'SELF' && selfAge === 'UNDER_18') return
 
     if (previewMode) {
       setShowPreviewJourney(true)
@@ -116,12 +135,20 @@ export function ProgramLandingClient({
           email,
           profession,
           audience,
-          ...(forChildren ? { children, guardianConfirmed, phone } : { phone }),
+          ...(forChildren ? { children, guardianConfirmed, phone } : { phone, selfAge: selfAge || undefined }),
         },
         website
       )
       if (result?.error) {
         setError(result.error)
+        return
+      }
+      if (result && 'underage' in result && result.underage) {
+        setSelfAge('UNDER_18')
+        return
+      }
+      if (result && 'checkEmail' in result && result.checkEmail) {
+        setCheckEmail(result.email)
         return
       }
       if (result?.token) {
@@ -234,7 +261,16 @@ export function ProgramLandingClient({
             Tell us who you are and we will take you to a short video from your {term}.
           </p>
 
+          <div ref={noticeRef} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
           {error && <AlertBanner variant="error" message={error} className="mb-4" />}
+
+          {checkEmail && (
+            <div role="status" className="rounded-lg border border-primary-200 bg-primary-50 p-4 text-gray-800">
+              <p className="font-semibold text-gray-900">Check your email</p>
+              <p className="mt-1">We sent a link to <span className="break-all">{checkEmail}</span>. Tap it to continue. It works for 14 days.</p>
+              <p className="mt-2 text-sm text-gray-700">Nothing there? Check your spam folder, or try again in 10 minutes.</p>
+            </div>
+          )}
 
           {alreadyRegistered && (
             <AlertBanner
@@ -244,7 +280,9 @@ export function ProgramLandingClient({
               className="mb-4"
             />
           )}
+          </div>
 
+          {!checkEmail && (
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <fieldset>
               <legend className="text-sm font-medium text-gray-900 mb-2">
@@ -272,6 +310,29 @@ export function ProgramLandingClient({
                 ))}
               </div>
             </fieldset>
+
+            {audience === 'SELF' && (
+              <div>
+                <Label htmlFor="selfAge">Your age</Label>
+                <select
+                  id="selfAge"
+                  value={selfAge}
+                  onChange={(e) => setSelfAge(e.target.value as SelfAgeRange | '')}
+                  className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-base"
+                  required
+                >
+                  <option value="">Choose your age</option>
+                  {SELF_AGE_RANGES.map((r) => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {audience === 'SELF' && selfAge === 'UNDER_18' ? (
+              <AlertBanner variant="info" message={UNDER_18_SELF} />
+            ) : (
+            <>
 
             <div>
               <Label htmlFor="fullName">{forChildren ? 'Your full name (parent or guardian)' : 'Full name'}</Label>
@@ -418,7 +479,10 @@ export function ProgramLandingClient({
               {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {previewMode ? 'Continue (preview - nothing is saved)' : 'Continue'}
             </Button>
+            </>
+            )}
           </form>
+          )}
         </CardContent>
       </Card>
     </div>

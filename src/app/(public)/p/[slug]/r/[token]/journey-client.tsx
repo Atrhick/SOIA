@@ -373,8 +373,9 @@ function FamilyNextSteps({
 }
 
 function ageNote(child: ProgramChild, term: 'coach' | 'ambassador'): string | null {
-  if (child.ageBand === 'UNDER_10') {
-    return `Our youth Ambassador program starts at age 10. Your ${term} will talk with you about what is available now and let you know when they become eligible.`
+  // Youth ambassadors are 16 and 17 (owner 2026-12-27); Ambassadors 18 to 24.
+  if (child.ageBand === 'UNDER_10' || child.ageBand === '10_12' || child.ageBand === '13_15') {
+    return `Our youth ambassador program is for 16 and 17 year olds. Your ${term} will talk with you about what is available now and let you know when they become eligible.`
   }
   if (child.ageBand === '18_24') {
     return 'As an adult, they will be asked to confirm their own place, but the first conversation still starts with you.'
@@ -382,7 +383,7 @@ function ageNote(child: ProgramChild, term: 'coach' | 'ambassador'): string | nu
   if (child.ageBand === '25_PLUS') {
     return 'They can sign up on this page themselves as an adult. Feel free to pass the link on.'
   }
-  // 10-17: squarely in the youth Ambassador range, covered by the steps above.
+  // 16-17: the youth ambassador range, covered by the steps above.
   return null
 }
 
