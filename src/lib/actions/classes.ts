@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
@@ -21,6 +22,7 @@ const classSchema = z.object({
 // Coach actions
 
 export async function createClass(formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'COACH') {
     return { error: 'Unauthorized' }
@@ -88,6 +90,7 @@ export async function createClass(formData: FormData) {
 }
 
 export async function updateClass(classId: string, formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'COACH') {
     return { error: 'Unauthorized' }
@@ -153,6 +156,7 @@ export async function updateClass(classId: string, formData: FormData) {
 }
 
 export async function deleteClass(classId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'COACH') {
     return { error: 'Unauthorized' }
@@ -188,6 +192,7 @@ export async function deleteClass(classId: string) {
 }
 
 export async function toggleClassActive(classId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || (session.user.role !== 'COACH' && session.user.role !== 'ADMIN')) {
     return { error: 'Unauthorized' }
@@ -396,6 +401,7 @@ export async function getAllClasses() {
 }
 
 export async function markAttendance(classId: string, ambassadorIds: string[], attended: boolean) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || (session.user.role !== 'COACH' && session.user.role !== 'ADMIN')) {
     return { error: 'Unauthorized' }

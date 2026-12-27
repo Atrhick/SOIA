@@ -56,6 +56,7 @@ export async function notifyPaused(coachId: string, reason: string | null): Prom
       `${c.name} is paused. Nothing was cancelled or moved.`,
       calls.length ? `Booked calls with them (${calls.length}${calls.length === 10 ? '+' : ''}): ${calls.map((x) => `${fmt(x.startsAt)}${x.prospect?.ageRange === 'UNDER_18' ? ' (under 18)' : ''}`).join('; ')}. Please move them.` : 'No booked calls with them.',
       c.groups.length ? `Their groups (${c.groups.length}): ${c.groups.map((g) => `${g.name} (second adult: ${g.secondName ?? 'none'}${g.minor ? ', has someone under 18' : ''})`).join('; ')}.` : 'No active groups.',
+      c.groups.length ? 'Members see "Meetings are on hold for now. The team will be in touch." in place of the link. Calendar invites still show the meeting link. Please let the group know.' : '',
       `Their young people: ${c.youngPeople}.`,
       reason ? `Reason (staff only): ${reason}` : '',
     ].filter(Boolean).join(' ')

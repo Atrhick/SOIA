@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
@@ -14,6 +15,7 @@ const replySchema = z.object({
 
 /** Coach (own ambassadors only) or admin replies to a handed-in piece. */
 export async function replyToPortfolio(input: { id: string; feedback: string; decision: 'REVIEWED' | 'REDO' }) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || (session.user.role !== 'COACH' && session.user.role !== 'ADMIN')) return { error: 'Please sign in again.' }
   if (session.user.isImpersonating) return { error: "You're viewing as someone else, so you can't reply for them." }

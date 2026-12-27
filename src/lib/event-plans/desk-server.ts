@@ -5,6 +5,7 @@
 // - buildDeskSnapshot: the list a desk device downloads (DeskGuest only: no emails, parent phone for under-18s).
 // - applyDeskOps: one transaction per batch under the plan's guest lock, ops in the order received, a
 //   GuestDeskEvent for every op, guestSeq bumped for every applied op.
+import { pausedRefusalFor } from '@/lib/coach-path/paused'
 import type { Prisma } from '@prisma/client'
 import { auth } from '@/lib/auth'
 import { prisma, withPushTag } from '@/lib/prisma'
@@ -82,6 +83,8 @@ export async function deskGate(planId: string, now: Date = new Date()): Promise<
   const viewer = await planViewerFromSession()
   if (!viewer) return { kind: 'not-found', purge: true }
   if (viewer.isImpersonating) return { kind: 'not-found', purge: false }
+  // Pause (Release 3): a paused coach can't run the desk (nothing is wiped; it comes back when the pause ends).
+  if (await pausedRefusalFor(session.user)) return { kind: 'not-found', purge: false }
 
   const plan = await loadDeskPlan(planId)
   if (!plan) return { kind: 'not-found', purge: true }

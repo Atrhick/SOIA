@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { ArrowRight, Award, CheckCircle2, Clock, Hourglass, Sparkles, UserCircle } from 'lucide-react'
 import { auth } from '@/lib/auth'
 import { loadCoachPathPage } from '@/lib/coach-path/coach-ready'
+import { pausedRefusalFor } from '@/lib/coach-path/paused'
 import { coachFeeCard } from '@/lib/coach-fee/server'
 import { CoachFeeCard } from '@/components/fees/coach-fee-card'
 import { keepLine, type BoxState, type CoachBox } from '@/lib/coach-path/boxes'
@@ -19,6 +20,8 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
   const data = await loadCoachPathPage(session.user.id)
   if (!data) redirect('/login')
   const { view, ambassadors, groups, profile, firstName } = data
+  // Pause (Release 3): "Paused" takes the place of the Ready badge and next step (the line itself is in the coach layout).
+  const paused = !!(await pausedRefusalFor(session.user))
   // Coach fee: shown while the coach is Ready and the fee is open (Pervis 2026-12-27), under the next step.
   const fee = view.next.kind === 'HOLD' ? null : await coachFeeCard(session.user.id, !!session.user.isImpersonating)
   const feeHasButton = !!fee && fee.status === 'DUE' && !fee.readOnly && (fee.dueCents === 0 || fee.online)
@@ -29,7 +32,7 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="min-w-0">
         <h1 className="text-2xl font-bold text-gray-900">Coach path</h1>
-        {view.next.kind === 'READY' && view.doneCount < 3 ? (
+        {paused ? null : view.next.kind === 'READY' && view.doneCount < 3 ? (
           <p className="mt-1 text-gray-600">You&apos;re Ready already. These steps are still here for you.</p>
         ) : view.next.kind !== 'HOLD' && view.next.kind !== 'READY' && <p className="mt-1 text-gray-600">Three steps, then a background check, and you&apos;re ready to coach. {view.doneCount} of 3 done.</p>}
       </div>
@@ -45,7 +48,14 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
         <>
           {/* The one thing a tired coach needs to see comes first, above the boxes. */}
           {/* The fee card below has a Finish or Pay button: point to it instead of "Nothing for you to do". Display only; Ready never reads the fee. */}
-          {feeHasButton && view.next.kind !== 'READY' && view.next.kind !== 'BUTTON'
+          {paused ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-5" data-badge="paused">
+              <p className="text-lg font-bold text-amber-900">Paused</p>
+              <Link href="/coach/support" className="inline-flex items-center gap-2 rounded-lg bg-primary-700 px-4 py-2 text-sm font-medium text-white hover:bg-primary-800">
+                Get in touch <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          ) : feeHasButton && view.next.kind !== 'READY' && view.next.kind !== 'BUTTON'
             ? <p className="rounded-xl border border-primary-200 bg-primary-50 p-5 font-medium text-gray-900" data-next="fee">Next: finish your coach fee below.</p>
             : <NextStepPanel next={view.next} firstName={firstName} />}
 

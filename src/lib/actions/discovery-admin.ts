@@ -5,6 +5,7 @@
  * Admins can do everything. A coach who is a host can manage their own availability and
  * days off, and record or cancel the calls they host. Choosing hosts and moving calls stay admin-only.
  */
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
 import prisma from '@/lib/prisma'
@@ -135,6 +136,7 @@ const mySettingsSchema = z.object({
 
 /** A host (admin or coach) updates their own time zone and meeting link. Age ranges and on/off stay with admins. */
 export async function saveMyHostSettings(input: z.input<typeof mySettingsSchema>): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireStaff()
   if (!g.session) return { error: g.error }
   const parsed = mySettingsSchema.safeParse(input)
@@ -165,6 +167,7 @@ const windowSchema = z.object({
 
 /** Replace a host's weekly availability. Admins can edit anyone's; a coach host edits their own. */
 export async function saveAvailability(hostUserId: string, windows: z.input<typeof windowSchema>[]): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireHostAccess(hostUserId)
   if (!g.session) return { error: g.error }
   const parsed = z.array(windowSchema).max(50).safeParse(windows)
@@ -214,6 +217,7 @@ function refreshCall(callId: string, prospectId: string) {
  * told a parent must sign them up first, and admins get a notice (first name only).
  */
 export async function setAgeOnCall(callId: string, ageRange: string): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireStaff()
   if (!g.session) return { error: g.error }
   const call = await prisma.discoveryCall.findUnique({ where: { id: String(callId ?? '') }, select: { id: true, hostId: true, prospect: { select: { id: true, firstName: true, ageRange: true } } } })
@@ -268,6 +272,7 @@ function roleSavedMessage(firstName: string, chosen: { status: string; config: {
  * under, and the role, which sends the assessment), No-show, Not a fit, or Reschedule.
  */
 export async function saveCallRecord(callId: string, input: CallRecordPayload): Promise<RecordResult> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireStaff()
   if (!g.session) return { error: g.error }
   const parsed = recordSchema.safeParse(input)
@@ -395,6 +400,7 @@ const afterCallSchema = z.object({
  * (sends the assessment) or close as Not a fit. Changing an existing role is done on the prospect record.
  */
 export async function decideAfterCall(callId: string, input: z.input<typeof afterCallSchema>): Promise<RecordResult> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireStaff()
   if (!g.session) return { error: g.error }
   const parsed = afterCallSchema.safeParse(input)
@@ -438,6 +444,7 @@ const staffCancelSchema = z.object({ reason: z.string().trim().max(300).optional
 
 /** Staff cancel (including "no parent joined, reschedule"). The prospect gets a link to pick a new time. */
 export async function staffCancelCall(callId: string, input: z.input<typeof staffCancelSchema>): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireStaff()
   if (!g.session) return { error: g.error }
   const parsed = staffCancelSchema.safeParse(input)
@@ -476,6 +483,7 @@ type MessageResult = { success: true; message: string } | { error: string }
 
 /** Block off one whole day for a host. No new slots that day; calls already booked stay and are listed. */
 export async function blockDiscoveryDate(hostUserId: string, input: z.input<typeof blockSchema>): Promise<MessageResult> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireHostAccess(hostUserId)
   if (!g.session) return { error: g.error }
   const parsed = blockSchema.safeParse(input)
@@ -502,6 +510,7 @@ export async function blockDiscoveryDate(hostUserId: string, input: z.input<type
 }
 
 export async function unblockDiscoveryDate(hostUserId: string, day: string): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireHostAccess(hostUserId)
   if (!g.session) return { error: g.error }
   if (typeof day !== 'string' || !isDayKey(day)) return { error: 'Pick a date' }

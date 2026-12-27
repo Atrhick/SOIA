@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
@@ -493,6 +494,9 @@ async function editableTask(viewer: Viewer, taskId: unknown) {
   const linked = links.has(viewer.id)
   const mayEdit = viewer.isAdmin || task.assigneeId === viewer.id || (isSetter(task, viewer.id) && linked)
   if (!mayEdit) return { ok: false as const, error: NOT_FOUND }
+  // Pause (Release 3): a paused coach keeps their own private tasks; anything set by, for or with someone else waits.
+  const others = task.assigneeId !== viewer.id || (task.createdById && task.createdById !== viewer.id) || (task.assignedById && task.assignedById !== viewer.id) || !!task.planTeamId
+  if (others) { const paused = await refuseIfPaused(); if (paused) return { ok: false as const, error: paused } }
   return { ok: true as const, task, linked, links }
 }
 
@@ -684,6 +688,7 @@ const reassignSchema = z.object({ taskId: z.string(), assigneeId: z.string().cui
 
 /** Re-assign (after a confirm in the panel): the new person gets a notice. */
 export async function reassignTask(input: unknown) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const gate = await requireTaskViewer()
   if (!gate.ok) return { error: gate.error }
   const parsed = reassignSchema.safeParse(input)
@@ -792,6 +797,7 @@ const assignSchema = z.object({ ...taskFields, assigneeId: z.string().cuid('Pick
 
 /** "Assign and let them know": the person gets an in-app notice (and a push where turned on). */
 export async function assignTask(input: unknown) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const gate = await requireTaskViewer()
   if (!gate.ok) return { error: gate.error }
   const { viewer } = gate

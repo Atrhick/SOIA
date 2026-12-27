@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { approvalBlocked } from '@/lib/ambassador-consent/core'
 import { revalidatePath } from 'next/cache'
 import { auth } from '@/lib/auth'
@@ -18,6 +19,7 @@ const ambassadorSchema = z.object({
 })
 
 export async function createAmbassador(formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'COACH') {
     return { error: 'Unauthorized' }
@@ -87,6 +89,7 @@ export async function createAmbassador(formData: FormData) {
 }
 
 export async function updateAmbassador(ambassadorId: string, formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'COACH') {
     return { error: 'Unauthorized' }
@@ -147,6 +150,7 @@ export async function updateAmbassador(ambassadorId: string, formData: FormData)
 }
 
 export async function deleteAmbassador(ambassadorId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'COACH') {
     return { error: 'Unauthorized' }

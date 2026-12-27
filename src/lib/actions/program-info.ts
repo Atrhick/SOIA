@@ -10,6 +10,7 @@
  *   after it (never throws).
  * Labels and moves: src/lib/program-info/stage.ts. Questions: questions.ts. Reads: server.ts.
  */
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { Prisma } from '@prisma/client'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
@@ -815,6 +816,7 @@ export async function requestAnotherProgram(text: string): Promise<ActionResult>
 
 /** "Looks good, put it live": approves the SENT version the owner checked. */
 export async function approveVersion(versionId: string): Promise<ActionResult<{ programId: string }>> {
+  { const paused = await refuseIfPaused(); if (paused) return fail(paused) } // Pause (Release 3)
   if (!Id.safeParse(versionId).success) return fail('Version not found')
   const v = await prisma.programPageVersion.findUnique({ where: { id: versionId }, select: { programId: true } })
   if (!v) return fail('Version not found')
@@ -886,6 +888,7 @@ export async function takeOffline(programId: string, confirm: boolean, reason?: 
 
 /** Back online, only when a version was approved and the owner (not the team) took it down. */
 export async function putBackOnline(programId: string): Promise<ActionResult> {
+  { const paused = await refuseIfPaused(); if (paused) return fail(paused) } // Pause (Release 3)
   const ctx = await requirePageOwner(programId)
   if (!ctx.ok) return fail(ctx.error)
   const actorId = ctx.session.user.id

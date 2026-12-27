@@ -5,6 +5,7 @@
 // under-18 on the plan is refused too), Zod, the debrief permissions, an audit row, revalidatePath.
 // Under-18 team members are never asked and never answer (Phase 3, Q5).
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
@@ -51,6 +52,7 @@ type Gate = { ok: true; viewer: PlanViewer } | { ok: false; error: string }
 
 /** Flag on, signed in, not viewing as someone, an adult. */
 async function gate(): Promise<Gate> {
+  { const paused = await refuseIfPaused(); if (paused) return fail(paused) } // Pause (Release 3)
   if (!(await eventPlanningOn())) return fail('Event plans are turned off.')
   const viewer = await planViewerFromSession()
   if (!viewer) return fail('Unauthorized')

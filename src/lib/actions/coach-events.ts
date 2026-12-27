@@ -6,6 +6,7 @@
 // Each action: Zod, the viewer from the session, the flag, not viewing as someone else, re-reads the row from the
 // database (nothing from the browser is trusted), an audit row, revalidatePath.
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -61,6 +62,7 @@ type CoachGate = { ok: true; viewer: PlanViewer } | { ok: false; error: string }
 
 /** A coach, in the coach view, not viewing as someone, an adult, with "Available to Coaches" on. */
 async function coachGate(): Promise<CoachGate> {
+  { const paused = await refuseIfPaused(); if (paused) return fail(paused) } // Pause (Release 3)
   const viewer = await planViewerFromSession()
   if (!viewer) return fail('Unauthorized')
   if (viewer.isImpersonating) return fail(VIEW_AS)

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+// Pause (Release 3) is tested in pause-policy.test.ts and collaboration-minor.test.ts; nobody here is paused.
+vi.mock('@/lib/coach-path/paused', () => ({ refuseIfPaused: async () => null, pausedRefusalFor: async () => null }))
 
 // saveAsTemplate / rename / archive: admins only, never while viewing as someone else, only after the event day,
 // unique names, and what is stored is the scrubbed data.

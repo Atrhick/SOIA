@@ -8,6 +8,7 @@
  *   OutreachTemplate with key `${scenario}:${variant}`, audience ALL, LIVE or DRAFT.
  * Nobody writes while impersonating.
  */
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
@@ -83,6 +84,7 @@ function checkScript(scenario: ScenarioKey, variant: ScriptVariant, subject: str
 const ownerSave = z.object({ programId: z.string().min(1).max(60), ...target, ...text })
 
 export async function saveProgramScript(input: unknown): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { ok: false as const, error: paused } } // Pause (Release 3)
   const parsed = ownerSave.safeParse(input)
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Please check the message.' }
   const { programId, scenario, variant } = parsed.data
@@ -114,6 +116,7 @@ const ownerReset = z.object({ programId: z.string().min(1).max(60), ...target })
 
 /** "Reset to our version": clears the owner's words, so NowTransformed's program or general message applies. */
 export async function resetProgramScript(input: unknown): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { ok: false as const, error: paused } } // Pause (Release 3)
   const parsed = ownerReset.safeParse(input)
   if (!parsed.success) return { ok: false, error: 'Unknown message.' }
   const { programId, scenario, variant } = parsed.data
@@ -145,6 +148,7 @@ const guideSave = z.object({
 })
 
 export async function saveProgramGuide(input: unknown): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { ok: false as const, error: paused } } // Pause (Release 3)
   const parsed = guideSave.safeParse(input)
   if (!parsed.success) return { ok: false, error: 'The guide is too long. Shorten it and try again.' }
   const { programId } = parsed.data
@@ -169,6 +173,7 @@ export async function saveProgramGuide(input: unknown): Promise<Result> {
 }
 
 export async function resetProgramGuide(input: unknown): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { ok: false as const, error: paused } } // Pause (Release 3)
   const parsed = z.object({ programId: z.string().min(1).max(60) }).safeParse(input)
   if (!parsed.success) return { ok: false, error: 'Unknown program.' }
   const { programId } = parsed.data

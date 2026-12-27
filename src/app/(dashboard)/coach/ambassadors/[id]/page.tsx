@@ -2,6 +2,8 @@ import { redirect, notFound } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { AmbassadorDetail } from './ambassador-detail'
+import { pausedRefusalFor } from '@/lib/coach-path/paused'
+import { CONTACT_HIDDEN_LINE, withoutContact } from '@/lib/coach-path/contact-hidden'
 
 async function getAmbassador(userId: string, ambassadorId: string) {
   const coachProfile = await prisma.coachProfile.findUnique({
@@ -35,5 +37,9 @@ export default async function AmbassadorPage({
     notFound()
   }
 
+  // Pause (Release 3): no contact details for the young person or their parent, not even in the page data.
+  if (await pausedRefusalFor(session.user)) {
+    return <AmbassadorDetail ambassador={withoutContact(ambassador)} contactHiddenLine={CONTACT_HIDDEN_LINE} />
+  }
   return <AmbassadorDetail ambassador={ambassador} />
 }

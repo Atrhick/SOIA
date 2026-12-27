@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { blockedDaysByUser, hostsForSlots } from '@/lib/get-involved/discovery-slots'
 
 /**
@@ -258,6 +259,7 @@ const ADD_PER_DAY = 20
 
 /** A coach or ambassador adds someone they talked to. */
 export async function addPersonAsInviter(formData: FormData): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || !['COACH', 'AMBASSADOR'].includes(session.user.role)) return { error: 'Unauthorized' }
   if (session.user.isImpersonating) return { error: 'Switch back to your own account to add people.' }

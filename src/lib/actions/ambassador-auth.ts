@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
@@ -49,6 +50,7 @@ function calculateAge(dateOfBirth: Date): number {
 }
 
 export async function createAmbassadorAccount(formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || (session.user.role !== 'COACH' && session.user.role !== 'ADMIN')) {
     return { error: 'Unauthorized' }

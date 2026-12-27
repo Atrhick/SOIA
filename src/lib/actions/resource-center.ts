@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
@@ -169,6 +170,7 @@ export async function reviewApplication(
 
 // Coach: Add class to resource center
 export async function addClass(formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const coach = await getCurrentCoach()
   if (!coach) {
     return { error: 'Unauthorized' }
@@ -213,6 +215,7 @@ export async function addClass(formData: FormData) {
 
 // Coach: Update class attendance
 export async function updateClassAttendance(classId: string, attendanceCount: number) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const coach = await getCurrentCoach()
   if (!coach || !coach.resourceCenter) {
     return { error: 'Unauthorized' }
@@ -245,6 +248,7 @@ export async function updateClassAttendance(classId: string, attendanceCount: nu
 
 // Coach: Delete class
 export async function deleteClass(classId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const coach = await getCurrentCoach()
   if (!coach || !coach.resourceCenter) {
     return { error: 'Unauthorized' }

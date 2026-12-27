@@ -1,6 +1,6 @@
 'use server'
 
-import { pausedCoachLine } from '@/lib/coach-path/server'
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
@@ -249,6 +249,7 @@ export async function getChannel(channelId: string) {
 }
 
 export async function createChannel(formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') {
     return { error: 'Unauthorized' }
@@ -284,6 +285,7 @@ export async function createChannel(formData: FormData) {
 }
 
 export async function updateChannel(channelId: string, formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') {
     return { error: 'Unauthorized' }
@@ -359,12 +361,12 @@ export async function deleteChannel(channelId: string) {
 // ============ POSTS ============
 
 export async function createPost(formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
   }
   // A paused coach can't post or message here (Release 3). Support messages to the team still work.
-  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   const data = {
     channelId: formData.get('channelId') as string,
@@ -411,12 +413,12 @@ export async function createPost(formData: FormData) {
 }
 
 export async function createReply(formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
   }
   // A paused coach can't post or message here (Release 3). Support messages to the team still work.
-  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   const data = {
     postId: formData.get('postId') as string,
@@ -467,6 +469,7 @@ export async function createReply(formData: FormData) {
 }
 
 export async function togglePinPost(postId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') {
     return { error: 'Unauthorized' }
@@ -576,12 +579,12 @@ export async function getSharedDocuments() {
 }
 
 export async function createSharedDocument(formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'COACH')) {
     return { error: 'Unauthorized' }
   }
   // A paused coach can't post or message here (Release 3). Support messages to the team still work.
-  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   const title = formData.get('title') as string
   const description = formData.get('description') as string
@@ -643,6 +646,7 @@ export async function deleteSharedDocument(documentId: string) {
 // ============ CHANNEL MEMBERS ============
 
 export async function joinChannel(channelId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
@@ -825,12 +829,12 @@ export async function getDirectMessages() {
 }
 
 export async function getOrCreateDirectMessage(otherUserId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
   }
   // A paused coach can't post or message here (Release 3). Support messages to the team still work.
-  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (otherUserId === session.user.id) {
     return { error: 'Cannot create DM with yourself' }
@@ -905,12 +909,12 @@ export async function getOrCreateDirectMessage(otherUserId: string) {
 }
 
 export async function sendDirectMessage(channelId: string, content: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
   }
   // A paused coach can't post or message here (Release 3). Support messages to the team still work.
-  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (!content.trim()) {
     return { error: 'Message cannot be empty' }
@@ -1160,12 +1164,12 @@ export async function getUsersForDM() {
 // ============ DOCUMENT UPLOAD ============
 
 export async function uploadDocument(formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'COACH')) {
     return { error: 'Unauthorized' }
   }
   // A paused coach can't post or message here (Release 3). Support messages to the team still work.
-  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   const title = formData.get('title') as string
   const description = formData.get('description') as string
@@ -1213,6 +1217,7 @@ export async function uploadDocument(formData: FormData) {
 const SUPPORTED_EMOJIS = ['+1', '-1', 'heart', 'smile', 'laugh', 'thinking', 'clap', 'fire', 'eyes', 'check', 'x', 'question', 'celebration']
 
 export async function addReaction(postId: string | null, replyId: string | null, emoji: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
@@ -1509,12 +1514,12 @@ export async function markMentionAsRead(mentionId: string) {
 // ============ ATTACHMENTS ============
 
 export async function attachDocumentToPost(postId: string | null, replyId: string | null, documentId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
   }
   // A paused coach can't post or message here (Release 3). Support messages to the team still work.
-  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (!postId && !replyId) {
     return { error: 'Post ID or Reply ID is required' }
@@ -1611,12 +1616,12 @@ export async function addMeetingLink(
   scheduledAt?: string,
   duration?: number
 ) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
   }
   // A paused coach can't post or message here (Release 3). Support messages to the team still work.
-  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (!channelId && !postId) {
     return { error: 'Channel ID or Post ID is required' }
@@ -1743,12 +1748,12 @@ export async function getChannelMeetingLinks(channelId: string) {
 // ============ POST EDITING ============
 
 export async function updatePost(postId: string, content: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
   }
   // A paused coach can't post or message here (Release 3). Support messages to the team still work.
-  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (!content.trim()) {
     return { error: 'Content cannot be empty' }
@@ -1797,12 +1802,12 @@ export async function updatePost(postId: string, content: string) {
 }
 
 export async function updateReply(replyId: string, content: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) {
     return { error: 'Unauthorized' }
   }
   // A paused coach can't post or message here (Release 3). Support messages to the team still work.
-  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (!content.trim()) {
     return { error: 'Content cannot be empty' }

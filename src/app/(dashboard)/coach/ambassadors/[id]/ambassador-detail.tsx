@@ -21,9 +21,11 @@ const statusVariants = {
 
 interface AmbassadorDetailProps {
   ambassador: Ambassador
+  /** Pause (Release 3): contact fields arrive empty; show this line instead, and no Edit or Delete. */
+  contactHiddenLine?: string
 }
 
-export function AmbassadorDetail({ ambassador }: AmbassadorDetailProps) {
+export function AmbassadorDetail({ ambassador, contactHiddenLine }: AmbassadorDetailProps) {
   const router = useRouter()
   const [isEditing, setIsEditing] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -92,7 +94,7 @@ export function AmbassadorDetail({ ambassador }: AmbassadorDetailProps) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {!isEditing && (
+          {!isEditing && !contactHiddenLine && (
             <>
               <Button variant="outline" onClick={() => setIsEditing(true)}>
                 Edit
@@ -204,6 +206,9 @@ export function AmbassadorDetail({ ambassador }: AmbassadorDetailProps) {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {contactHiddenLine ? (
+                <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900" data-contact-hidden>{contactHiddenLine}</p>
+              ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
                   <Mail className="h-5 w-5 text-gray-400" />
@@ -220,6 +225,7 @@ export function AmbassadorDetail({ ambassador }: AmbassadorDetailProps) {
                   </div>
                 </div>
               </div>
+              )}
 
               <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
                 <MapPin className="h-5 w-5 text-gray-400" />

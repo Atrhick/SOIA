@@ -5,6 +5,7 @@
  * and one line about the program (CoachProgram.messageLine). Used by the One-A-Day messages at once:
  * no review. Owner only (program-owner.ts), never while impersonating.
  */
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
@@ -70,6 +71,7 @@ const schema = z.object({
 })
 
 export async function saveProgramMessageInfo(input: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  { const paused = await refuseIfPaused(); if (paused) return { ok: false as const, error: paused } } // Pause (Release 3)
   const parsed = schema.safeParse(input)
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Check the form' }
   const ctx = await ownerContext(parsed.data.programId)

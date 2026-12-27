@@ -1,3 +1,4 @@
+import { MEETINGS_ON_HOLD_LINE, groupOnHold } from '@/lib/groups/on-hold'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { CalendarPlus, Check, BookOpen, Users, FileText, Lightbulb, Send } from 'lucide-react'
@@ -33,9 +34,12 @@ export default async function AmbassadorThisWeekPage() {
   const group = g
     ? await prisma.ambassadorGroup.findUnique({
         where: { id: g.id },
-        select: { id: true, name: true, startDate: true, weeks: true, timezone: true, meetingLink: true, location: true, secondAdultUserId: true, coach: { select: { firstName: true, lastName: true } } },
+        select: { id: true, name: true, startDate: true, weeks: true, timezone: true, meetingLink: true, location: true, secondAdultUserId: true, coachId: true, coach: { select: { firstName: true, lastName: true } } },
       })
     : null
+
+  // Pause (Release 3): the coach is paused, so the meeting is on hold (no link, no reason).
+  const onHold = group ? await groupOnHold(group.coachId) : false
 
   if (!group) {
     return (
@@ -129,12 +133,18 @@ export default async function AmbassadorThisWeekPage() {
           <p className="text-gray-700">
             Week {nextMeeting.weekNo ?? '-'} · {formatMeeting(nextMeeting.startsAt, group.timezone)}
           </p>
-          {group.meetingLink && (
-            <a href={group.meetingLink} target="_blank" rel="noreferrer" className="break-all text-sm text-primary-700 underline">
-              {group.meetingLink}
-            </a>
+          {onHold ? (
+            <p role="status" className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900" data-meetings-on-hold>{MEETINGS_ON_HOLD_LINE}</p>
+          ) : (
+            <>
+            {group.meetingLink && (
+              <a href={group.meetingLink} target="_blank" rel="noreferrer" className="break-all text-sm text-primary-700 underline">
+                {group.meetingLink}
+              </a>
+            )}
+            {group.location && <p className="text-sm text-gray-600">{group.location}</p>}
+            </>
           )}
-          {group.location && <p className="text-sm text-gray-600">{group.location}</p>}
           <a
             href={icsHref}
             className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-4 font-medium text-gray-700"

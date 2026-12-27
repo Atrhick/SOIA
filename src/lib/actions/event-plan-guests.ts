@@ -6,6 +6,7 @@
 // GUEST_*), revalidatePath. Nobody can mark consent confirmed by hand (P3-13 Q1). Every guest write bumps the
 // plan's guestSeq in the same transaction so the Check-in desks pick it up.
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import crypto from 'crypto'
 import { Prisma } from '@prisma/client'
 import { revalidatePath } from 'next/cache'
@@ -54,6 +55,7 @@ type GuestGate =
 
 /** Flag on, signed in, not viewing as someone, an adult on the plan with at least `need` guest access. */
 async function guestGate(planId: string, need: 'MANAGE' | 'FULL' | 'SIGNUP' | 'UPLOAD'): Promise<GuestGate> {
+  { const paused = await refuseIfPaused(); if (paused) return fail(paused) } // Pause (Release 3)
   if (!(await eventPlanningOn())) return fail('Event plans are turned off.')
   const viewer = await planViewerFromSession()
   if (!viewer) return fail('Unauthorized')

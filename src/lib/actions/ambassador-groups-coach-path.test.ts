@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+// Pause (Release 3) is tested in pause-policy.test.ts and collaboration-minor.test.ts; nobody here is paused.
+vi.mock('@/lib/coach-path/paused', () => ({ refuseIfPaused: async () => null, pausedRefusalFor: async () => null }))
 
 // Coach path, QA round 1 (B2): a coach who is catching up may start a group with, and add to a group,
 // ambassadors who are already theirs. Refused after a NOT_CLEAR background check, and never for

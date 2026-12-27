@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import crypto from 'crypto'
 import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/auth'
@@ -300,6 +301,7 @@ export async function getMyProgram(programId: string) {
 }
 
 export async function updateProgram(programId: string, data: unknown) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const ctx = await requireProgramOwner(programId)
   if (!ctx.ok) return { error: ctx.error }
 
@@ -333,6 +335,7 @@ export async function updateProgram(programId: string, data: unknown) {
 }
 
 export async function saveExtraQuestions(programId: string, questions: unknown) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const ctx = await requireProgramOwner(programId)
   if (!ctx.ok) return { error: ctx.error }
 

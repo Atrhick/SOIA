@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
@@ -83,6 +84,7 @@ function cleanForm(input: GroupInput): { error: string } | { data: z.output<type
 export async function createGroup(
   input: GroupInput & { ambassadorIds?: string[]; coachId?: string; secondAdultUserId?: string | null },
 ): Promise<Result<{ groupId: string }>> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const actor = await getActor(input.coachId)
   if ('error' in actor) return { error: actor.error ?? 'Something went wrong.' }
   // Coach path: a coach may group their OWN ambassadors while catching up (checked below); refused after a NOT_CLEAR check.
@@ -197,6 +199,7 @@ export async function createGroup(
  * calendar events. A new day/time is saved on the group but does not move meetings already made.
  */
 export async function updateGroup(groupId: string, input: GroupInput): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await getManagedGroup(groupId)
   if ('error' in g) return { error: g.error ?? 'Something went wrong.' }
   const cleaned = cleanForm(input)
@@ -252,6 +255,7 @@ export async function updateGroup(groupId: string, input: GroupInput): Promise<R
 }
 
 export async function archiveGroup(groupId: string, archived = true): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await getManagedGroup(groupId)
   if ('error' in g) return { error: g.error ?? 'Something went wrong.' }
   if (g.session.user.isImpersonating) return { error: 'You cannot archive a group while viewing as someone else.' }
@@ -275,6 +279,7 @@ async function syncMembership(groupId: string, alsoManaged: string[] = []) {
 }
 
 export async function addGroupMembers(groupId: string, ambassadorIds: string[]): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await getManagedGroup(groupId)
   if ('error' in g) return { error: g.error ?? 'Something went wrong.' }
   const ids = z.array(z.string().min(1)).min(1, 'Pick at least one ambassador').safeParse(ambassadorIds)
@@ -306,6 +311,7 @@ export async function addGroupMembers(groupId: string, ambassadorIds: string[]):
 }
 
 export async function removeGroupMember(groupId: string, ambassadorId: string): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await getManagedGroup(groupId)
   if ('error' in g) return { error: g.error ?? 'Something went wrong.' }
   if (g.session.user.isImpersonating) return { error: 'You cannot remove people while viewing as someone else.' }
@@ -328,6 +334,7 @@ const attendanceSchema = z.object({
 })
 
 export async function markAttendance(input: z.input<typeof attendanceSchema>): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const parsed = attendanceSchema.safeParse(input)
   if (!parsed.success) return { error: 'Something went wrong. Please try again.' }
   const { sessionId, ambassadorId, status } = parsed.data
@@ -360,6 +367,7 @@ export async function markAttendance(input: z.input<typeof attendanceSchema>): P
  * own coach, never NOT_CLEAR. The new one gets a notice and an email; the old one a notice.
  */
 export async function setGroupSecondAdult(groupId: string, userId: string | null): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await getManagedGroup(groupId)
   if ('error' in g) return { error: g.error ?? 'Something went wrong.' }
   if (g.session.user.isImpersonating) return { error: 'You cannot change this while viewing as someone else.' }

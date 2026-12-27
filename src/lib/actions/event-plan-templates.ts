@@ -4,6 +4,7 @@
 // (SPEC.md P3-9). Admins only, never while viewing as someone else. Each action: the EVENT_PLANNING flag,
 // the viewer, Zod, an audit row (entity PlanSavedTemplate, actions TEMPLATE_*), revalidatePath.
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
@@ -37,6 +38,7 @@ type Gate = { ok: true; viewer: PlanViewer } | { ok: false; error: string }
 
 /** Flag on, signed in, not viewing as someone, an adult admin in the admin view. */
 async function gate(): Promise<Gate> {
+  { const paused = await refuseIfPaused(); if (paused) return fail(paused) } // Pause (Release 3)
   if (!(await eventPlanningOn())) return fail('Event plans are turned off.')
   const viewer = await planViewerFromSession()
   if (!viewer) return fail('Unauthorized')

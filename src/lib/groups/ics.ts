@@ -26,6 +26,8 @@ export function buildGroupIcs(g: {
   location?: string | null
   meetings: IcsMeeting[]
   now?: Date
+  /** Pause (Release 3): no link or place, only this line. */
+  onHoldLine?: string | null
 }): string {
   const now = g.now ?? new Date()
   const lines = [
@@ -36,9 +38,10 @@ export function buildGroupIcs(g: {
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${icsEscape(g.name)}`,
   ]
-  const where = g.location || g.meetingLink || ''
+  const link = g.onHoldLine ? null : g.meetingLink
+  const where = g.onHoldLine ? '' : g.location || g.meetingLink || ''
   for (const m of g.meetings) {
-    const desc = ['Your weekly NowTRANSFORMED group meeting.', g.meetingLink ? `Join here: ${g.meetingLink}` : '']
+    const desc = ['Your weekly NowTRANSFORMED group meeting.', g.onHoldLine ?? '', link ? `Join here: ${link}` : '']
       .filter(Boolean)
       .join('\n')
     lines.push(
@@ -50,7 +53,7 @@ export function buildGroupIcs(g: {
       `SUMMARY:${icsEscape(m.weekNo ? `${g.name}: week ${m.weekNo}` : g.name)}`,
       `DESCRIPTION:${icsEscape(desc)}`,
       ...(where ? [`LOCATION:${icsEscape(where)}`] : []),
-      ...(g.meetingLink ? [`URL:${icsEscape(g.meetingLink)}`] : []),
+      ...(link ? [`URL:${icsEscape(link)}`] : []),
       `STATUS:${m.cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
       'END:VEVENT',
     )

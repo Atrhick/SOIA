@@ -5,6 +5,7 @@
  * site-wide mailing address / reply promise. ADMIN only (not SUB_ADMIN), blocked while impersonating.
  * Program owners can also set their own program's two prices (saveMyProgramPrices).
  */
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
@@ -142,6 +143,7 @@ export async function getMyProgramOffer(programId: string): Promise<MyProgramOff
 
 /** The program owner sets the full and sponsored price. Seats and the "why sponsored" line stay with admins. */
 export async function saveMyProgramPrices(input: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  { const paused = await refuseIfPaused(); if (paused) return { ok: false as const, error: paused } } // Pause (Release 3)
   const parsed = priceSchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Check the form' }
   const ctx = await ownedProgram(parsed.data.programId)
