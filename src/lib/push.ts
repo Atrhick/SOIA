@@ -35,7 +35,8 @@ const SEND_TIMEOUT_MS = 4000
 export async function sendPushToUsers(userIds: string[], payload: PushPayload): Promise<number> {
   if (!pushEnabled() || userIds.length === 0) return 0
   try {
-    const subs = await prisma.pushSubscription.findMany({ where: { userId: { in: Array.from(new Set(userIds)) } } })
+    // Never to a switched-off login (QA 2026-12-27).
+    const subs = await prisma.pushSubscription.findMany({ where: { userId: { in: Array.from(new Set(userIds)) }, user: { status: 'ACTIVE' } } })
     if (subs.length === 0) return 0
     // Short text only; the full detail stays behind the login.
     const body = JSON.stringify({ title: payload.title.slice(0, 120), body: payload.body.slice(0, 240), url: payload.url || '/', tag: payload.tag })

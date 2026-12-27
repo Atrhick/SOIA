@@ -803,6 +803,7 @@ export function UsersAdminClient({
                   <SelectItem value="AMBASSADOR">Ambassador - Ambassador dashboard access</SelectItem>
                 </SelectContent>
               </Select>
+              {newRole === 'AMBASSADOR' && <p className="text-sm text-gray-600">They can sign in once a coach adds them as an ambassador.</p>}
             </div>
 
             {/* Feature Permissions */}
