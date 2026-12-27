@@ -1,5 +1,6 @@
 'use client'
 
+import { DateOfBirthInput } from '@/components/ui/date-of-birth-input'
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -40,6 +41,7 @@ export function RolesEditor({ user, coaches, isSelf, onSaved }: {
   const [firstName, setFirstName] = useState(user.firstName ?? '')
   const [lastName, setLastName] = useState(user.lastName ?? '')
   const [coachId, setCoachId] = useState('')
+  const [dob, setDob] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -65,7 +67,7 @@ export function RolesEditor({ user, coaches, isSelf, onSaved }: {
   async function save() {
     setBusy(true)
     setMsg(null)
-    const r = await setUserRoles({ userId: user.id, roles, firstName, lastName, ambassadorCoachId: needsCoach ? coachId : undefined })
+    const r = await setUserRoles({ userId: user.id, roles, firstName, lastName, ambassadorCoachId: needsCoach ? coachId : undefined, dateOfBirth: needsCoach ? dob : undefined })
     setBusy(false)
     if ('error' in r && r.error) { setMsg({ ok: false, text: r.error }); return }
     if ('success' in r && r.success) {
@@ -118,6 +120,16 @@ export function RolesEditor({ user, coaches, isSelf, onSaved }: {
 
       {needsCoach && (
         <div>
+          <Label htmlFor="roles-dob">Date of birth</Label>
+          <DateOfBirthInput id="roles-dob" value={dob} onChange={setDob} minAge={5} maxAge={100} disabled={busy} />
+          <p className="mt-1 text-sm text-gray-600">
+            Only for someone 18 or over. Under 18? A parent has to agree first: use Create Ambassador on Admin &gt; Ambassadors.
+          </p>
+        </div>
+      )}
+
+      {needsCoach && (
+        <div>
           <Label htmlFor="roles-coach">Coach who leads them as an ambassador</Label>
           <select
             id="roles-coach"
@@ -134,7 +146,7 @@ export function RolesEditor({ user, coaches, isSelf, onSaved }: {
 
       {msg && <p className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-700'}`} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p>}
 
-      <Button type="button" onClick={save} disabled={busy || !changed || !roles.length || (needsCoach && !coachId)}>
+      <Button type="button" onClick={save} disabled={busy || !changed || !roles.length || (needsCoach && (!coachId || !dob))}>
         {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         Save roles
       </Button>

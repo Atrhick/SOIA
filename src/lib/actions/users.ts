@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { sendWelcomeInvite } from '@/lib/welcome-invite'
 import { z } from 'zod'
+import { ageOn } from '@/lib/messaging/guardians'
 import bcrypt from 'bcryptjs'
 import { upcomingHostCallsError, upcomingHostedCallsWhere } from '@/lib/prospect-pipeline'
 import { ROLE_VIEW_NAMES, SWITCHABLE_ROLES, rolesOf, splitRoles } from '@/lib/roles'
@@ -447,7 +448,14 @@ const setRolesSchema = z.object({
   lastName: z.string().trim().max(100).optional(),
   /** The coach who leads them, needed the first time someone is made an ambassador. */
   ambassadorCoachId: z.string().optional(),
+  /** YYYY-MM-DD, needed when this makes their ambassador profile (QA 2026-12-27): 18 or over only. */
+  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Add their date of birth first').optional(),
 })
+
+/** Roles can only make an ambassador profile for an adult; under-18s need a parent's yes (Create Ambassador). */
+const UNDER_18_ROLES_LINE =
+  "They're under 18, so a parent needs to agree first. Delete this login in Admin > Users, then add them from Admin > Ambassadors with Create Ambassador. That form asks for their parent and emails the parent to agree."
+
 
 /**
  * Gives one login any mix of the admin, coach and ambassador roles, so the person can switch views
@@ -495,6 +503,15 @@ export async function setUserRoles(input: z.infer<typeof setRolesSchema>) {
   const needsCoach = roles.includes('COACH') && !user.coachProfile
   const needsAmbassador = roles.includes('AMBASSADOR') && !user.ambassadorProfile
   if ((needsCoach || needsAmbassador) && !firstName) return { error: 'Add their first and last name first' }
+  // Age first (QA 2026-12-27): an ambassador profile made here is APPROVED at once, with no parent step, so it is
+  // only for someone 18 or over. Without a date of birth isMinor() can't tell, and they'd be treated as an adult.
+  let ambassadorDob: Date | null = null
+  if (needsAmbassador) {
+    const dob = parsed.data.dateOfBirth ? new Date(`${parsed.data.dateOfBirth}T12:00:00Z`) : null
+    if (!dob || Number.isNaN(dob.getTime()) || dob > new Date()) return { error: 'Add their date of birth first' }
+    if (ageOn(dob, new Date()) < 18) return { error: UNDER_18_ROLES_LINE }
+    ambassadorDob = dob
+  }
   if (needsAmbassador) {
     if (!ambassadorCoachId) return { error: 'Choose the coach who leads them as an ambassador' }
     const coach = await prisma.coachProfile.findUnique({ where: { id: ambassadorCoachId }, select: { id: true } })
@@ -524,6 +541,7 @@ export async function setUserRoles(input: z.infer<typeof setRolesSchema>) {
             firstName,
             lastName,
             email: user.email,
+            dateOfBirth: ambassadorDob,
             status: 'APPROVED',
           },
         })
