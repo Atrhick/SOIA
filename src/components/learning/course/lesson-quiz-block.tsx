@@ -46,6 +46,8 @@ interface Props {
   lessons?: LessonRef[]
   lessonHref?: (lessonId: string) => string
   onFinished?: (lessonComplete: boolean) => void
+  /** Replaces "There's no pass mark..." (Coach Ready: every question must be answered right). */
+  doneNote?: string
 }
 
 type Feedback = { questionId: string; right: boolean; picked: string[] } | null
@@ -53,7 +55,7 @@ type Feedback = { questionId: string; right: boolean; picked: string[] } | null
 /** Under a "Right." heading, a reason that also starts "Right." would read twice. */
 const withoutLeadingRight = (s: string) => s.replace(/^\s*(right|correct|yes)[.!:]\s*/i, '').replace(/^./, (c) => c.toUpperCase()) || s
 
-export function LessonQuizBlock({ blockId, content, initial, mode = 'live', listenerId, sayAs, lessons = [], lessonHref, onFinished }: Props) {
+export function LessonQuizBlock({ blockId, content, initial, mode = 'live', listenerId, sayAs, lessons = [], lessonHref, onFinished, doneNote }: Props) {
   const uid = useId()
   const [state, setState] = useState<QuizState>(initial ?? emptyQuizState(content))
   const [picked, setPicked] = useState<string[]>([])
@@ -282,7 +284,7 @@ export function LessonQuizBlock({ blockId, content, initial, mode = 'live', list
               ? `All ${summary.total} right first time.`
               : `You got ${summary.rightFirstTime} of ${summary.total} right first time.`}
           </p>
-          <p className="mt-1 text-sm text-gray-700">That&rsquo;s the quiz done for this lesson. There&rsquo;s no pass mark. Your coach can see which questions were tricky, so you can talk about them.</p>
+          <p className="mt-1 text-sm text-gray-700">That&rsquo;s the quiz done for this lesson. {doneNote ?? <>There&rsquo;s no pass mark. Your coach can see which questions were tricky, so you can talk about them.</>}</p>
           {summary.review.length > 0 && (
             <div className="mt-4">
               <p className="text-sm font-medium text-gray-900">Worth a second look:</p>

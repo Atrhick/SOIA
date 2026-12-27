@@ -164,8 +164,10 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
   const summary = 'error' in dashboard ? null : dashboard
 
   // Coach path (three steps): shown until Ready. Not on hold: that coach's own page has the neutral line.
-  const pathNext = coachPath?.view.next.kind
-  const showPath = !!coachPath && pathNext !== 'READY' && pathNext !== 'HOLD'
+  const pathNext = coachPath?.view.next
+  // Ready by an override with Coach Ready still open and not passed: keep pointing them at the course.
+  const courseOpenForReady = pathNext?.kind === 'READY' && !!pathNext.button
+  const showPath = !!coachPath && ((pathNext?.kind !== 'READY' && pathNext?.kind !== 'HOLD') || courseOpenForReady)
   const pathDone = coachPath?.view.doneCount ?? 0
 
   // Ambassador stats from database counts
@@ -214,8 +216,8 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
     alerts.push({
       variant: 'info' as const,
       iconName: 'CheckSquare',
-      message: `Your coach path: ${pathDone} of 3 steps done`,
-      action: { label: 'See my steps', href: '/coach/onboarding' },
+      message: courseOpenForReady ? 'Coach Ready is open for you' : `Your coach path: ${pathDone} of 3 steps done`,
+      action: { label: courseOpenForReady ? 'Open Coach Ready' : 'See my steps', href: '/coach/onboarding' },
     })
   }
 
@@ -317,8 +319,8 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
         {/* Only until the coach is Ready. */}
         {showPath && (
           <StatsCard
-            title="Coach path"
-            value={`${pathDone} of 3`}
+            title={courseOpenForReady ? 'Coach Ready' : 'Coach path'}
+            value={courseOpenForReady ? 'Open for you' : `${pathDone} of 3`}
             icon={CheckSquare}
             iconColor="primary"
             footer={{
@@ -326,7 +328,7 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
               href: '/coach/onboarding',
             }}
           >
-            <Progress value={(pathDone / 3) * 100} className="mt-2" />
+            {!courseOpenForReady && <Progress value={(pathDone / 3) * 100} className="mt-2" />}
           </StatsCard>
         )}
 

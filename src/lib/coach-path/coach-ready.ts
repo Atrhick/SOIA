@@ -91,6 +91,17 @@ export async function coachReadyRetry(userId: string, courseId: string): Promise
   return count && lessonId ? { count, lessonId } : null
 }
 
+/**
+ * Whether the coach still needs the "Coach path" link: not Ready yet, or Ready (by an override) while Coach Ready
+ * is open and they haven't passed it, so they can still find the course.
+ */
+export async function coachPathLinkWanted(coachId: string): Promise<boolean> {
+  const row = await prisma.coachPath.findUnique({ where: { coachId }, select: { readyAt: true, bgStatus: true, coachReadyPassedAt: true } })
+  if (!row?.readyAt || row.bgStatus !== 'CLEAR') return true
+  if (row.coachReadyPassedAt) return false
+  return !!(await loadCoachReadyCourse())?.open
+}
+
 export interface CoachPathPage {
   firstName: string
   view: CoachView

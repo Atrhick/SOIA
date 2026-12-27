@@ -7,6 +7,7 @@ const st = vi.hoisted(() => ({
   progress: [] as { contentBlockId: string; state: unknown; finishedAt?: Date | null }[],
   writes: [] as unknown[],
   refreshed: [] as string[],
+  pathRow: null as Record<string, unknown> | null,
 }))
 const q = (id: string) => ({ id, text: `Q ${id}`, why: '', lookBack: '', options: [{ id: `${id}1`, text: 'right', why: '', correct: true }, { id: `${id}2`, text: 'wrong', why: '', correct: false }] })
 vi.mock('@/lib/prisma', () => ({
@@ -17,6 +18,7 @@ vi.mock('@/lib/prisma', () => ({
     lMSQuizProgress: { findMany: vi.fn(async () => st.progress) },
     coachProfile: { findUnique: vi.fn(async () => ({ id: 'coach1', coachPath: { coachReadyPassedAt: st.passedAt } })) },
     coachPath: {
+      findUnique: vi.fn(async () => st.pathRow),
       upsert: vi.fn(async (a: unknown) => { st.writes.push(['upsert', a]) }),
       updateMany: vi.fn(async (a: { data: { coachReadyPassedAt: Date } }) => { st.writes.push(['updateMany', a]); st.passedAt = a.data.coachReadyPassedAt; return { count: 1 } }),
     },
@@ -25,7 +27,7 @@ vi.mock('@/lib/prisma', () => ({
 }))
 vi.mock('./server', () => ({ refreshCoachReady: vi.fn(async (id: string) => { st.refreshed.push(id); return 'SAME' }) }))
 
-import { checkCoachReadyPass, coachReadyRetry } from './coach-ready'
+import { checkCoachReadyPass, coachPathLinkWanted, coachReadyRetry } from './coach-ready'
 
 const qs = (best: Record<string, boolean>, revealed: Record<string, boolean> = {}) => ({
   round: 1, rounds: 1, finishedAt: null,
@@ -35,7 +37,7 @@ const qs = (best: Record<string, boolean>, revealed: Record<string, boolean> = {
 beforeEach(() => {
   st.settings = { courseId: 'cr' }
   st.course = { id: 'cr', title: 'Coach Ready', status: 'PUBLISHED', allowedRoles: ['COACH'] }
-  st.passedAt = null; st.progress = []; st.writes = []; st.refreshed = []
+  st.passedAt = null; st.progress = []; st.writes = []; st.refreshed = []; st.pathRow = null
 })
 
 describe('checkCoachReadyPass', () => {
@@ -84,5 +86,25 @@ describe('coachReadyRetry: finished every quiz but not passed', () => {
   it('everything right: null', async () => {
     st.progress = [{ contentBlockId: 'b1', state: qs({ a: true, b: true }), finishedAt: done }, { contentBlockId: 'b2', state: qs({ c: true }), finishedAt: done }]
     expect(await coachReadyRetry('u1', 'cr')).toBeNull()
+  })
+})
+
+describe('coachPathLinkWanted: the sidebar "Coach path" link', () => {
+  const d = new Date()
+  it('shown until Ready', async () => {
+    expect(await coachPathLinkWanted('coach1')).toBe(true)
+    st.pathRow = { readyAt: null, bgStatus: 'CLEAR', coachReadyPassedAt: null }
+    expect(await coachPathLinkWanted('coach1')).toBe(true)
+  })
+  it('Ready by override, Coach Ready open and not passed: still shown', async () => {
+    st.pathRow = { readyAt: d, bgStatus: 'CLEAR', coachReadyPassedAt: null }
+    expect(await coachPathLinkWanted('coach1')).toBe(true)
+  })
+  it('Ready and passed, or Ready with no open course: hidden', async () => {
+    st.pathRow = { readyAt: d, bgStatus: 'CLEAR', coachReadyPassedAt: d }
+    expect(await coachPathLinkWanted('coach1')).toBe(false)
+    st.pathRow = { readyAt: d, bgStatus: 'CLEAR', coachReadyPassedAt: null }
+    st.course = { ...st.course!, status: 'DRAFT' }
+    expect(await coachPathLinkWanted('coach1')).toBe(false)
   })
 })

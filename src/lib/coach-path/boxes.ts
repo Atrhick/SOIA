@@ -37,6 +37,11 @@ export interface CoachView {
   doneCount: number
 }
 
+/** Shown in the Coach Ready course when a lesson quiz is done (instead of "There's no pass mark..."). */
+export const COACH_READY_QUIZ_DONE = 'Get every question right to finish Coach Ready. Try again as often as you like.'
+/** A coach has no coach: only they and the team can read their exercise answers (canReadAnswers). */
+export const COACH_WHO_SEES = 'Only you and the NowTRANSFORMED team can see your answers.'
+
 export const HOLD_LINE = 'Please get in touch with the team about your next step.'
 export const OURS_NEXT = "Nothing for you to do right now. We'll contact you about the next step."
 

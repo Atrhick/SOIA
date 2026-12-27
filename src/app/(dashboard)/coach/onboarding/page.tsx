@@ -22,7 +22,9 @@ export default async function CoachPathPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="min-w-0">
         <h1 className="text-2xl font-bold text-gray-900">Coach path</h1>
-        {view.next.kind !== 'HOLD' && <p className="mt-1 text-gray-600">Three steps, and you&apos;re ready to welcome young people. {view.doneCount} of 3 done.</p>}
+        {view.next.kind === 'READY' && view.doneCount < 3 ? (
+          <p className="mt-1 text-gray-600">You&apos;re Ready already. These steps are still here for you.</p>
+        ) : view.next.kind !== 'HOLD' && <p className="mt-1 text-gray-600">Three steps, and you&apos;re ready to welcome young people. {view.doneCount} of 3 done.</p>}
       </div>
 
       {view.next.kind === 'HOLD' ? (

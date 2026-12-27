@@ -3,6 +3,9 @@ import { auth } from '@/lib/auth'
 import { getLessonContent } from '@/lib/actions/lms/enrollment'
 import { loadLessonAudioView } from '@/lib/lessons/audio-view'
 import { LessonViewerClient } from './lesson-viewer-client'
+import { loadAnswerLearner } from '@/lib/lms/server'
+import { coachReadyCourseId } from '@/lib/coach-path/coach-ready'
+import { COACH_READY_QUIZ_DONE, COACH_WHO_SEES } from '@/lib/coach-path/boxes'
 
 interface PageProps {
   params: Promise<{ courseId: string; lessonId: string }>
@@ -31,7 +34,10 @@ export default async function LessonViewerPage({ params }: PageProps) {
     notFound()
   }
 
-  const audioView = await loadLessonAudioView(lessonId, session.user.id)
+  const [audioView, learner, coachReadyId] = await Promise.all([loadLessonAudioView(lessonId, session.user.id), loadAnswerLearner(session.user.id), coachReadyCourseId()])
+  // A coach's answers: only they and admins can read them (canReadAnswers), unless this login also has a coach
+  // through an ambassador profile. The Coach Ready course needs every question right (coach path).
+  const notes = { whoSees: learner.coachUserId ? undefined : COACH_WHO_SEES, quizDone: coachReadyId === courseId ? COACH_READY_QUIZ_DONE : undefined }
 
   return (
     <LessonViewerClient
@@ -45,6 +51,7 @@ export default async function LessonViewerPage({ params }: PageProps) {
       exercises={result.exercises}
       quizzes={result.quizzes}
       readOnly={result.readOnly}
+      notes={notes}
     />
   )
 }
