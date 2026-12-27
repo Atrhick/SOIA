@@ -7,7 +7,7 @@ import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import {
-  GetInvolvedRoleValue, JourneyFacts, JourneyStage, RoleConfig, canChooseRole, canMarkNotAFit, coachQuestionsToAsk, canResendLink, isPaidRole, journeyPosition,
+  GetInvolvedRoleValue, JourneyFacts, JourneyStage, RoleConfig, canChooseRole, canMarkNotAFit, coachQuestionsToAsk, canResendLink, isPaidRole, paysAtJoin, journeyPosition,
   isCoachRole, linkStillValid, roleConfigSnapshot, rolesForAge, stagePath, statusAfterRoleChosen,
 } from './core'
 import * as mail from './emails'
@@ -108,7 +108,7 @@ export function journeyFactsFor(
     roleTermsAcceptedAt: p.roleTermsAcceptedAt,
     userId: p.userId,
     paymentStatus: p.payment?.status ?? null,
-    paid: cfg ? isPaidRole(cfg) : false,
+    paid: cfg ? paysAtJoin(cfg) : false,
   }
 }
 
@@ -144,6 +144,8 @@ export async function markNotAFit(tx: Prisma.TransactionClient, prospectId: stri
     where: { prospectId, status: { in: ['PENDING', 'PROCESSING'] } },
     data: { status: 'FAILED', failedAt: now, failureReason: 'Closed: not a fit' },
   })
+  // Any discount code held for them goes back.
+  await tx.discountUse.updateMany({ where: { prospectId, status: 'HELD' }, data: { status: 'RELEASED', releasedAt: now } })
   return true
 }
 

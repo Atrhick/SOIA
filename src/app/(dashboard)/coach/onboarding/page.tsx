@@ -3,19 +3,24 @@ import { redirect } from 'next/navigation'
 import { ArrowRight, Award, CheckCircle2, Clock, Hourglass, Sparkles, UserCircle } from 'lucide-react'
 import { auth } from '@/lib/auth'
 import { loadCoachPathPage } from '@/lib/coach-path/coach-ready'
+import { coachFeeCard } from '@/lib/coach-fee/server'
+import { CoachFeeCard } from '@/components/fees/coach-fee-card'
 import { keepLine, type BoxState, type CoachBox } from '@/lib/coach-path/boxes'
 
 /**
  * Coach path (Release 2): three boxes and one next step, in place of the old checklist. The coach never
  * ticks anything here; staff record Meet us and Practice night, and passing Coach Ready ticks itself.
  */
-export default async function CoachPathPage() {
+export default async function CoachPathPage({ searchParams }: { searchParams?: { paid?: string; cancelled?: string } }) {
   const session = await auth()
   if (!session || session.user.role !== 'COACH') redirect('/login')
 
   const data = await loadCoachPathPage(session.user.id)
   if (!data) redirect('/login')
   const { view, ambassadors, groups, profile, firstName } = data
+  // Coach fee: shown once Meet us is complete (never with a NOT_CLEAR check), under the next step.
+  const fee = view.next.kind === 'HOLD' ? null : await coachFeeCard(session.user.id, !!session.user.isImpersonating)
+  const returned = searchParams?.paid === '1' ? 'paid' as const : searchParams?.cancelled === '1' ? 'cancelled' as const : null
   const keep = view.next.kind === 'READY' || view.next.kind === 'HOLD' ? null : keepLine(ambassadors, groups)
 
   return (
@@ -38,6 +43,8 @@ export default async function CoachPathPage() {
         <>
           {/* The one thing a tired coach needs to see comes first, above the boxes. */}
           <NextStepPanel next={view.next} firstName={firstName} />
+
+          {fee && <CoachFeeCard fee={fee} returned={returned} />}
 
           {keep && <p className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900">{keep}</p>}
 

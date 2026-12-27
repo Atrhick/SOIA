@@ -356,6 +356,19 @@ export function isPaidRole(cfg: Pick<RoleConfig, 'billing' | 'priceCents'>): boo
   return (cfg.billing === 'ONE_TIME' || cfg.billing === 'MONTHLY' || cfg.billing === 'YEARLY') && cfg.priceCents > 0
 }
 
+/**
+ * Coach roles with a one-time price get their login at Join and pay later, once Meet us is complete
+ * (coach fee, src/lib/coach-fee/server.ts). The fee in cents, 0 = no such fee.
+ */
+export function coachFeeAfterJoinCents(cfg: Pick<RoleConfig, 'role' | 'billing' | 'priceCents'>): number {
+  return isCoachRole(cfg.role) && cfg.billing === 'ONE_TIME' && cfg.priceCents > 0 ? cfg.priceCents : 0
+}
+
+/** Pays before the login is made (the Join payment step). Every paid role except coach roles with a one-time fee. */
+export function paysAtJoin(cfg: Pick<RoleConfig, 'role' | 'billing' | 'priceCents'>): boolean {
+  return isPaidRole(cfg) && coachFeeAfterJoinCents(cfg) === 0
+}
+
 /** SPONSOR gets no login: they are handed to the donation page instead. */
 export function roleHasLogin(role: GetInvolvedRoleValue): boolean {
   return role !== 'SPONSOR'

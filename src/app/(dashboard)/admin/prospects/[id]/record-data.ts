@@ -1,3 +1,5 @@
+import { getLiveTerms } from '@/lib/get-involved/roles'
+import { termsNotReady } from '@/lib/get-involved/terms-ready'
 /**
  * Loads one Get Involved prospect for the admin record page and turns it into plain, serialisable
  * data (dates as ISO strings, Decimal as number). Server only; the page checks ADMIN first.
@@ -5,7 +7,7 @@
 import prisma from '@/lib/prisma'
 import {
   ASSESSMENT_REMINDER_DAYS, JourneyStage, STAGE_LABELS, StoredAnswer, ageRangeLabel, canAnswerAssessment, canChooseRole, canMarkNotAFit,
-  isCoachRole, isGetInvolvedRole, isPaidRole, journeyPosition, journeyStages, priceLabel, roleLabel, rolesForAge, stagePath, LINK_VALID_DAYS,
+  isCoachRole, isGetInvolvedRole, isPaidRole, paysAtJoin, journeyPosition, journeyStages, priceLabel, roleLabel, rolesForAge, stagePath, LINK_VALID_DAYS,
   waitingForCoach,
 } from '@/lib/get-involved/core'
 import { journeyFactsFor, journeyLinkUsable } from '@/lib/get-involved/journey'
@@ -125,7 +127,11 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
 
   const cfg = await prospectRoleConfig(p)
   const facts = journeyFactsFor(p, cfg)
-  const pos = journeyPosition(facts)
+  let pos = journeyPosition(facts)
+  // At Join but the role's terms are still placeholder text: nobody can accept them, so it's on staff.
+  if (pos.stage === 'TERMS' && cfg && termsNotReady((await getLiveTerms(cfg.role)).body)) {
+    pos = { ...pos, waitingOn: 'STAFF', nextStep: `Waiting for the ${cfg.label} terms` }
+  }
   // An ambassador who did their part but has no Ready coach yet (see login.ts; free, or paid and paid).
   const needsCoach = waitingForCoach(facts)
   const coachOptions = needsCoach
@@ -133,7 +139,7 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
         .map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}`.trim() }))
     : []
   const minor = p.ageRange === 'UNDER_18'
-  const paid = cfg ? isPaidRole(cfg) : false
+  const paid = cfg ? paysAtJoin(cfg) : false
   const listStage = listStageFor({ ...p, needsCoach })
 
   // ----- progress steps (Book a call is folded into Discovery call, as in the mockup) -----

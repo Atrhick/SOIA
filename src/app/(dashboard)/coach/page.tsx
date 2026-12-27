@@ -1,3 +1,5 @@
+import { coachFeeCard } from '@/lib/coach-fee/server'
+import { CoachFeeCard } from '@/components/fees/coach-fee-card'
 import { isUpcomingEvent, upcomingQueryFrom } from '@/lib/event-plans/dates'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -141,10 +143,11 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
   const params = await searchParams
   const skipRedirect = params.skip === 'true'
 
-  const [coachData, coachPath, upcomingEvents] = await Promise.all([
+  const [coachData, coachPath, upcomingEvents, fee] = await Promise.all([
     getCoachData(session.user.id),
     loadCoachPathPage(session.user.id),
     getUpcomingEvents(session.user.id),
+    coachFeeCard(session.user.id, !!session.user.isImpersonating),
   ])
 
   if (!coachData) {
@@ -238,6 +241,9 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
           </Badge>
         }
       />
+
+      {/* Coach fee: on the home page only until it's settled. */}
+      {fee && fee.status === 'DUE' && <CoachFeeCard fee={fee} />}
 
       {/* Alerts */}
       {alerts.length > 0 && (

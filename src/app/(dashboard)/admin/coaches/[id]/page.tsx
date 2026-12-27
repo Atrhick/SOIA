@@ -4,6 +4,8 @@ import prisma from '@/lib/prisma'
 import { CoachDetail } from './coach-detail'
 import { loadCoachPathCard } from '@/lib/coach-path/admin-data'
 import { CoachPathCard } from '@/components/coach-path/coach-path-card'
+import { staffFeePanel } from '@/lib/coach-fee/server'
+import { CoachFeeStaff } from '@/components/fees/coach-fee-staff'
 
 async function getCoach(coachId: string) {
   return prisma.coachProfile.findUnique({
@@ -54,13 +56,15 @@ export default async function CoachPage({
   if (!coach) {
     notFound()
   }
+  const fee = await staffFeePanel(coach.userId)
+  const readOnly = !!session.user.isImpersonating
 
   return (
     <CoachDetail
       coach={coach}
       onboardingTasks={tasks}
       pathLabel={path?.stateLabel ?? null}
-      pathCard={path ? <CoachPathCard d={path} readOnly={!!session.user.isImpersonating} /> : null}
+      pathCard={path || fee ? <div className="space-y-4">{path && <CoachPathCard d={path} readOnly={readOnly} />}{fee && <CoachFeeStaff fee={fee} readOnly={readOnly} />}</div> : null}
     />
   )
 }

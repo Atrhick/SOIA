@@ -9,7 +9,7 @@ import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import { sendWelcomeInvite } from '@/lib/welcome-invite'
-import { billingLabel, canCreateLogin, formatDollars, isPaidRole, roleHasLogin, userRoleFor } from './core'
+import { billingLabel, canCreateLogin, formatDollars, isPaidRole, paysAtJoin, roleHasLogin, userRoleFor } from './core'
 import { appUrl } from './emails'
 import { accountReadyEmail, firstStepLine } from './emails/joined'
 import { sendInviterJoined } from './emails/team'
@@ -75,7 +75,7 @@ export async function createJourneyLogin(prospectId: string, opts: { passwordHas
   if (!p) return { ok: false, error: 'We could not find your details.' }
   const cfg = await prospectRoleConfig(p)
   if (!cfg || !roleHasLogin(cfg.role)) return { ok: false, error: 'This role does not come with a login.' }
-  const paid = isPaidRole(cfg)
+  const paid = paysAtJoin(cfg)
   if (!p.roleTermsAcceptedAt || !canCreateLogin({ status: p.status, paid, userId: p.userId, journeyRole: p.journeyRole })) {
     return { ok: false, error: p.userId ? 'Your login already exists. Please sign in.' : 'This step is not ready yet.' }
   }
@@ -165,8 +165,14 @@ export async function completeJourney(prospectId: string, opts: { passwordHash?:
     const cfg = await prospectRoleConfig(p)
     const label = cfg?.label ?? 'member'
     const pay = p.payment?.status === 'COMPLETED' ? p.payment : null
+    const paidCents = pay ? pay.amountDueCents ?? Math.round(Number(pay.amount) * 100) : 0
+    const off = pay?.discountCents ?? 0
+    const when = pay ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(pay.paidAt ?? new Date()) : ''
+    // Fee, discount and amount paid (never "Payment received" when a code covered it).
     const receipt = pay && cfg
-      ? `${label} program, ${formatDollars(Math.round(Number(pay.amount) * 100))} (${billingLabel(cfg.billing)}) · ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(pay.paidAt ?? new Date())}`
+      ? off > 0
+        ? `${label} program: fee ${formatDollars(paidCents + off)}, discount -${formatDollars(off)}, ${pay.method === 'COVERED' ? 'nothing to pay' : `paid ${formatDollars(paidCents)}`} (${billingLabel(cfg.billing)}) · ${when}`
+        : `${label} program, ${formatDollars(paidCents)} (${billingLabel(cfg.billing)}) · ${when}`
       : null
     if (r.needsPasswordSetup) {
       await sendWelcomeInvite(r.userId, p.firstName, label)

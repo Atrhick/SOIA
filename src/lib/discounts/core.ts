@@ -1,0 +1,173 @@
+/**
+ * Discount codes and the coach fee: pure rules (no Prisma, no Next), tested in core.test.ts.
+ * Server side: ./server.ts (claims with row locks), src/lib/coach-fee/server.ts (the coach fee).
+ *
+ * Money is always worked out here, on the server, from the payment's list price and the code.
+ * Nothing priced by the browser is ever trusted.
+ */
+
+export type DiscountKindValue = 'PERCENT' | 'AMOUNT' | 'FULL'
+export type DiscountReasonValue = 'SCHOLARSHIP' | 'PARTNER' | 'EVENT' | 'STAFF' | 'OTHER'
+export type DiscountUseStatusValue = 'HELD' | 'USED' | 'RELEASED'
+
+export const DISCOUNT_KINDS: { value: DiscountKindValue; label: string }[] = [
+  { value: 'PERCENT', label: 'Percent off' },
+  { value: 'AMOUNT', label: 'Amount off' },
+  { value: 'FULL', label: 'Whole fee' },
+]
+export const DISCOUNT_REASONS: { value: DiscountReasonValue; label: string }[] = [
+  { value: 'SCHOLARSHIP', label: 'Scholarship' },
+  { value: 'PARTNER', label: 'Partner' },
+  { value: 'EVENT', label: 'Event' },
+  { value: 'STAFF', label: 'Staff' },
+  { value: 'OTHER', label: 'Other' },
+]
+export const reasonLabel = (r: string) => DISCOUNT_REASONS.find((x) => x.value === r)?.label ?? r
+
+/** Every failure a person can hit when typing a code shows this one line (never which check failed). */
+export const CODE_NOT_WORKING = "That code isn't working. Check the spelling, or ask the person who gave it to you."
+export const TOO_MANY_TRIES = 'Too many tries. Please wait 15 minutes and try again.'
+
+/** A card payment smaller than this can't be taken, so anything left under it counts as fully covered. */
+export const CARD_MIN_CENTS = 299 // = INVO_CARD_MINIMUM_CENTS (checked in core.test.ts; kept here so the browser can use these rules)
+
+/** How long a code is held for an online checkout (Invo links last about 15 minutes). */
+export const HOLD_MINUTES = 30
+
+/** Failed tries allowed per person and per IP in TRY_WINDOW_MS (recorded in the database). */
+export const MAX_TRIES = 10
+export const TRY_WINDOW_MS = 15 * 60_000
+
+// ---------- codes ----------
+
+/** Trim, drop inner spaces, ignore capitals. */
+export function normalizeCode(raw: unknown): string {
+  return String(raw ?? '').replace(/\s+/g, '').toUpperCase().slice(0, 40)
+}
+
+/** No look-alikes: no 0/O, 1/I/L, 5/S, 2/Z, 8/B. */
+export const CODE_ALPHABET = 'ACDEFGHJKMNPQRTUVWXY34679'
+export const APP_CODE_LENGTH = 10
+
+/** An app-made code: crypto random from CODE_ALPHABET. `randomInt(n)` returns 0..n-1 (crypto.randomInt on the server). */
+export function generateCode(randomInt: (n: number) => number, length = APP_CODE_LENGTH): string {
+  let s = ''
+  for (let i = 0; i < length; i++) s += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]
+  return s
+}
+
+/** A code typed by staff: 6 to 40 letters, numbers or hyphens once normalized. */
+export function staffCodeProblem(raw: string): string | null {
+  const c = normalizeCode(raw)
+  if (c.length < 6) return 'Use at least 6 characters, or leave it empty and the app will make one.'
+  if (!/^[A-Z0-9-]+$/.test(c)) return 'Use only letters, numbers and hyphens.'
+  return null
+}
+
+// ---------- amounts ----------
+
+/** What the code takes off a list price, never more than the price. */
+export function discountFor(kind: DiscountKindValue, value: number, listCents: number): number {
+  const list = Math.max(0, Math.round(listCents))
+  if (kind === 'FULL') return list
+  if (kind === 'PERCENT') return Math.min(list, Math.round((list * Math.max(0, Math.min(100, value))) / 100))
+  return Math.min(list, Math.max(0, Math.round(value)))
+}
+
+export interface Price {
+  listCents: number
+  /** What is taken off, including any leftover under the card minimum. listCents - dueCents. */
+  discountCents: number
+  dueCents: number
+  /** Part of discountCents that is only the leftover under the card minimum (for the note). */
+  coveredRestCents: number
+}
+
+/** List price minus the code. Anything left under the card minimum is covered too. */
+export function priceAfter(listCents: number, codeCents: number): Price {
+  const list = Math.max(0, Math.round(listCents))
+  const off = Math.max(0, Math.min(list, Math.round(codeCents)))
+  let due = list - off
+  let rest = 0
+  if (off > 0 && due > 0 && due < CARD_MIN_CENTS) { rest = due; due = 0 }
+  return { listCents: list, discountCents: list - due, dueCents: due, coveredRestCents: rest }
+}
+
+export const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`
+
+// ---------- who may use a code ----------
+
+export interface CodeFacts {
+  active: boolean
+  endsAt: Date | null
+  maxUses: number
+  roles: string[]
+  givenToProspectId: string | null
+}
+export interface UseFacts { status: DiscountUseStatusValue; heldUntil: Date | null; paymentId: string; prospectId: string }
+
+/** A use counts toward maxUses while USED, or HELD with no end (manual payment) or an end still to come. */
+export function countsTowardLimit(u: Pick<UseFacts, 'status' | 'heldUntil'>, now: Date): boolean {
+  if (u.status === 'USED') return true
+  return u.status === 'HELD' && (!u.heldUntil || u.heldUntil.getTime() > now.getTime())
+}
+
+export type Refusal = 'OFF' | 'ENDED' | 'WRONG_ROLE' | 'SOMEONE_ELSE' | 'USED_UP' | 'ALREADY_USED'
+
+/**
+ * Why this person can't take a NEW use of the code (null = they can). `uses` = every use of the code.
+ * This payment's own uses don't count against it (re-applying, or renewing an expired hold).
+ * Every reason shows the person the same CODE_NOT_WORKING line.
+ */
+export function codeRefusal(code: CodeFacts, ctx: { role: string; prospectId: string; paymentId: string; now: Date }, uses: UseFacts[]): Refusal | null {
+  if (!code.active) return 'OFF'
+  if (code.endsAt && code.endsAt.getTime() <= ctx.now.getTime()) return 'ENDED'
+  if (!code.roles.includes(ctx.role)) return 'WRONG_ROLE'
+  if (code.givenToProspectId && code.givenToProspectId !== ctx.prospectId) return 'SOMEONE_ELSE'
+  // One live use per code per person (a second payment, should one ever exist, can't reuse it).
+  if (uses.some((u) => u.prospectId === ctx.prospectId && u.paymentId !== ctx.paymentId && countsTowardLimit(u, ctx.now))) return 'ALREADY_USED'
+  const live = uses.filter((u) => u.paymentId !== ctx.paymentId && countsTowardLimit(u, ctx.now)).length
+  if (live >= code.maxUses) return 'USED_UP'
+  return null
+}
+
+// ---------- staff editing ----------
+
+/** Once a code has been used, only on/off, the end date and total uses may change, and never below uses so far. */
+export function codeEditProblem(usedSoFar: number, change: { kindOrValueOrRolesChanged: boolean; maxUses: number }): string | null {
+  if (usedSoFar > 0 && change.kindOrValueOrRolesChanged) return 'This code has been used, so only on/off, the end date and total uses can change.'
+  if (change.maxUses < Math.max(1, usedSoFar)) return `Total uses can't be lower than ${Math.max(1, usedSoFar)} (uses so far).`
+  return null
+}
+
+/** Describes a code's discount in plain words: "25% off", "$40 off", "Whole fee". */
+export function discountWords(kind: DiscountKindValue, value: number): string {
+  if (kind === 'FULL') return 'Whole fee'
+  if (kind === 'PERCENT') return `${value}% off`
+  return `${dollars(value)} off`
+}
+
+// ---------- refund rule (owner 2026-12-27) ----------
+
+export const REFUND_RULE_LINE = "Change your mind before your Practice night and you'll get back everything you paid. After that, the fee isn't refunded."
+export const REFUND_RECORD_CONFIRM = 'This only records the refund. Send the money back yourself first.'
+export const REFUND_DEACTIVATE_LINE = "If they're no longer coaching, deactivate their login."
+
+/** What staff see: full refund until Practice night happened (DONE or SECOND_TRY = they attended). Information, not a lock. */
+export function refundRuleForStaff(practiceStatus: string | null | undefined, practiceAt: Date | null | undefined, fmt: (d: Date) => string): string {
+  if (practiceStatus === 'DONE' || practiceStatus === 'SECOND_TRY') return `Refund: none (Practice night was on ${practiceAt ? fmt(practiceAt) : 'a date not recorded'})`
+  return 'Refund: full'
+}
+
+// ---------- coach fee visibility ----------
+
+/**
+ * The coach sees the fee card (and staff see "Fee due") only when it is due (dueAt set, i.e. Meet us complete),
+ * still open, and the background check isn't NOT_CLEAR.
+ */
+export function coachFeeShowing(pay: { dueAfterJoin: boolean; status: string; dueAt: Date | null } | null, bgStatus: string | null | undefined): boolean {
+  return !!pay && pay.dueAfterJoin && pay.status === 'PENDING' && !!pay.dueAt && bgStatus !== 'NOT_CLEAR'
+}
+
+/** Coach fee reminder: one, this many days after the fee became due. */
+export const COACH_FEE_REMINDER_DAYS = 7

@@ -21,8 +21,15 @@ interface Props {
   history: TermsVersionRow[]
   /** role -> prospects mid-journey with that role */
   inProgress: Record<string, number>
+  /** role -> people at Join (terms not accepted, no login): they can't join while the terms are placeholder text */
+  waiting: Record<string, { id: string; name: string }[]>
+  /** role -> people who accepted a terms version that still had [placeholder] text (nobody is asked to re-accept) */
+  placeholderAccepted: Record<string, number>
   initialRole: GetInvolvedRoleValue
 }
+
+/** Same test as the server's (role-approval-core hasPlaceholder; that file uses Node crypto, so it can't be imported here). */
+const termsUnwritten = (t: string | null | undefined) => !String(t ?? '').trim() || /\[[^\]\n]{2,}\]/.test(String(t ?? ''))
 
 type Saved = Record<string, { config: RoleConfig; terms: LiveTermsRow }>
 
@@ -37,7 +44,7 @@ function fmtDate(iso: string): string {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(iso))
 }
 
-export function RoleSettingsClient({ configs, liveTerms, history, inProgress, initialRole }: Props) {
+export function RoleSettingsClient({ configs, liveTerms, history, inProgress, waiting: waitingAtJoin, placeholderAccepted, initialRole }: Props) {
   const router = useRouter()
   const [saved, setSaved] = useState<Saved>(() => Object.fromEntries(configs.map((c) => [c.role, { config: c, terms: liveTerms.find((t) => t.role === c.role)! }])))
   const [role, setRole] = useState<GetInvolvedRoleValue>(initialRole)
@@ -357,6 +364,19 @@ export function RoleSettingsClient({ configs, liveTerms, history, inProgress, in
                     aria-invalid={!!err('terms')} aria-describedby={described('terms', true)}
                     className={`w-full min-h-[160px] rounded-lg border px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600 ${border('terms')}`} />
                   <p id={`${fid('terms')}-hint`} className="mt-1 text-xs text-gray-600">{termsLine}</p>
+                  {termsUnwritten(live.body) && <p className="mt-1 text-sm text-amber-800">These terms still have [placeholder] text, so nobody can join as {saved[role].config.label} until they&apos;re written.</p>}
+                  {(waitingAtJoin[role]?.length ?? 0) > 0 && (
+                    <div className="mt-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-800">
+                      <p className="font-semibold">
+                        {waitingAtJoin[role].length} {waitingAtJoin[role].length === 1 ? 'person is' : 'people are'} at the Join step for this role{termsUnwritten(live.body) ? ', waiting for these terms' : ''}.
+                      </p>
+                      <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">{waitingAtJoin[role].map((w) => <li key={w.id}><a className="text-primary-700 hover:underline" href={`/admin/prospects/${w.id}`}>{w.name}</a></li>)}</ul>
+                      {!termsUnwritten(live.body) && <p className="mt-1 text-xs text-gray-600">No email goes out when terms are saved. Their Join link works again now; contact them, or send a fresh link from their record.</p>}
+                    </div>
+                  )}
+                  {(placeholderAccepted[role] ?? 0) > 0 && (
+                    <p className="mt-1 text-xs text-gray-600">{placeholderAccepted[role]} {placeholderAccepted[role] === 1 ? 'person' : 'people'} accepted an earlier version that still had placeholder text. They keep their login; nobody is asked to accept again.</p>
+                  )}
                   {termsDirty && form.terms.trim() && <p className="mt-1 text-sm font-semibold text-amber-800">Saving publishes version {live.version + 1}.{live.version > 0 ? ` Anyone who accepted version ${live.version} keeps it.` : ''}</p>}
                   <ErrorText k="terms" />
                 </div>

@@ -18,6 +18,7 @@ vi.mock('@/lib/prisma', () => ({
 vi.mock('@/lib/email', () => ({ sendEmail: vi.fn(async (m: { to: string; subject: string; html: string }) => { db.sent.push(m); return { sent: true } }) }))
 vi.mock('./emails/footer-settings', () => ({ primeEmailFooter: vi.fn(async () => {}) }))
 vi.mock('./roles', () => ({ prospectRoleConfig: vi.fn(async () => ({ label: 'Coach', questions: [], orientationMinutes: 10 })) }))
+vi.mock('@/lib/coach-fee/server', () => ({ coachFeeReminders: vi.fn(async () => 0) }))
 
 import { runJourneyReminders } from './journey-steps'
 import { coachJoinEmail, coachJoinReminderEmail } from './emails/coach-join'

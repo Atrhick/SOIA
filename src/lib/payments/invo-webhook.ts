@@ -20,6 +20,15 @@ export interface WebhookPayment {
   billing: string | null
   journeyRole: string | null
   invoOrderId: string | null
+  /** Coach fee (login already made at Join): waiting = the payment is PENDING, not the prospect PAYMENT_PENDING. */
+  dueAfterJoin: boolean
+}
+
+/** One Pay click: the webhook is matched to it by client_request_id and its amount is the one accepted. */
+export interface WebhookAttempt {
+  id: string
+  amountCents: number
+  payment: WebhookPayment
 }
 
 export interface MarkPaidResult {
@@ -36,7 +45,8 @@ export interface InvoWebhookDeps {
   /** Undo a claim after a crash so Invo's retry is processed. */
   releaseEvent(key: string): Promise<void>
   findPayment(q: { paymentId?: string; clientRequestId?: string; orderId?: string }): Promise<WebhookPayment | null>
-  markPaid(p: WebhookPayment, orderId: string): Promise<MarkPaidResult>
+  findAttempt(clientRequestId: string): Promise<WebhookAttempt | null>
+  markPaid(p: WebhookPayment, orderId: string, attemptId: string | null): Promise<MarkPaidResult>
   markRefunded(p: WebhookPayment, info: { orderId: string; amountLabel: string }): Promise<void>
   notifyAdmins(title: string, message: string, prospectId: string): Promise<void>
   log(message: string, details?: Record<string, unknown>): void
@@ -105,7 +115,10 @@ async function handlePurchased(data: Record<string, unknown>, deps: InvoWebhookD
     return 'ignored_no_order'
   }
 
-  const payment = (paymentId ? await deps.findPayment({ paymentId }) : null) ?? (clientRequestId ? await deps.findPayment({ clientRequestId }) : null)
+  // The Pay click this order came from (discount codes: its amount is the one to accept, whatever the payment
+  // row says now). Rows from before attempts existed fall back to matching the payment itself.
+  const attempt = clientRequestId ? await deps.findAttempt(clientRequestId) : null
+  const payment = attempt?.payment ?? (paymentId ? await deps.findPayment({ paymentId }) : null) ?? (clientRequestId ? await deps.findPayment({ clientRequestId }) : null)
   const totalCents = usdToCents(data.total_price_usd)
   const itemCents = usdToCents(data.item_price_usd)
   const paidLabel = totalCents !== null ? dollars(totalCents) : String(data.total_price_usd ?? 'unknown amount')
@@ -122,15 +135,18 @@ async function handlePurchased(data: Record<string, unknown>, deps: InvoWebhookD
   }
 
   if (prospectId && prospectId !== payment.prospectId) return alert('prospect_mismatch', 'the order belongs to a different prospect than the payment it names.')
+  if (attempt && paymentId && paymentId !== payment.id) return alert('payment_mismatch', 'the order names a different payment than the checkout it came from.')
+  const expectedCents = attempt ? attempt.amountCents : payment.amountCents
   if (payment.invoOrderId === orderId) return 'already_processed'
   if (payment.status === 'COMPLETED') return alert('already_paid', 'this payment was already recorded, so this may be a second payment.')
   if (!payment.journeyRole || payment.billing !== 'ONE_TIME') return alert('billing_mismatch', 'this is not a one-time Get Involved payment.')
   // Invo may add tax on top: total_price_usd is what the buyer paid, item_price_usd the sale less tax.
-  const amountOk = payment.currency === 'USD' && (totalCents === payment.amountCents || itemCents === payment.amountCents)
-  if (!amountOk) return alert('amount_mismatch', `the amount paid does not match the ${dollars(payment.amountCents)} due.`)
-  if (payment.prospectStatus !== 'PAYMENT_PENDING') return alert('wrong_status', `the prospect is not waiting for payment (status ${payment.prospectStatus}).`)
+  const amountOk = payment.currency === 'USD' && (totalCents === expectedCents || itemCents === expectedCents)
+  if (!amountOk) return alert('amount_mismatch', `the amount paid does not match the ${dollars(expectedCents)} due.`)
+  const waiting = payment.dueAfterJoin ? payment.status === 'PENDING' : payment.prospectStatus === 'PAYMENT_PENDING'
+  if (!waiting) return alert('wrong_status', `the payment is not waiting to be paid (status ${payment.dueAfterJoin ? payment.status : payment.prospectStatus}).`)
 
-  const r = await deps.markPaid(payment, orderId)
+  const r = await deps.markPaid(payment, orderId, attempt?.id ?? null)
   if (!r.recorded) return alert('not_recorded', `it could not be recorded (${r.error ?? 'unknown reason'}).`)
   if (!r.loginCreated) {
     await deps.notifyAdmins('Paid, but the login was not created', `${payment.prospectName} paid ${paidLabel} (Invo order ${orderId}), but the login could not be created: ${r.error ?? 'unknown reason'} They can finish from their Join link.`, payment.prospectId)

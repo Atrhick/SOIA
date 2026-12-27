@@ -172,6 +172,7 @@ const ADMIN_MENU: RoleMenu = {
       icon: Wallet,
       items: [
         { href: '/admin/journey-payments', label: 'Get Involved payments', icon: Wallet },
+        { href: '/admin/discount-codes', label: 'Discount codes', icon: Wallet },
         { href: '/admin/sponsorship', label: 'Sponsorship requests', icon: HandCoins },
         { href: '/admin/running-costs', label: 'Running costs', icon: Wallet },
       ],

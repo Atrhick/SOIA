@@ -50,6 +50,8 @@ const factsSelect = {
 export async function refreshCoachReady(coachId: string): Promise<'GAINED' | 'LOST' | 'SAME'> {
   const row = await prisma.coachPath.findUnique({ where: { coachId }, select: factsSelect })
   if (!row) return 'SAME'
+  // Coach fee: due once Meet us is complete. Separate from Ready on purpose (the fee never changes Ready).
+  await import('@/lib/coach-fee/server').then((m) => m.syncCoachFeeDue(coachId)).catch((e) => console.error('[COACH-FEE] due check failed', e))
   const ready = readyNow(row as CoachPathFacts)
   // A Ready coach is an active coach: lift the old onboarding status so /coach stops sending them to
   // the checklist and events open to them. Losing Ready leaves this status alone (the Ready check blocks).

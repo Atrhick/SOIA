@@ -3,7 +3,7 @@
  * export route; both check ADMIN before calling it. Not a 'use server' file.
  */
 import prisma from '@/lib/prisma'
-import { ageRangeLabel, isPaidRole, journeyPosition, roleConfigFromRow, roleLabel, isGetInvolvedRole, waitingForCoach } from '@/lib/get-involved/core'
+import { ageRangeLabel, isPaidRole, paysAtJoin, journeyPosition, roleConfigFromRow, roleLabel, isGetInvolvedRole, waitingForCoach } from '@/lib/get-involved/core'
 import { journeyFactsFor } from '@/lib/get-involved/journey'
 import { userDisplayName } from '@/lib/get-involved/server'
 import { JourneyRow, ListStage, lastActivity, listStageFor, stageBadgeClass, stageBadgeLabel } from './journey-list'
@@ -39,8 +39,8 @@ export async function loadJourneyRows(now = new Date()): Promise<JourneyRow[]> {
       ? roleConfigFromRow(p.journeyRole, p.roleConfigSnapshot && typeof p.roleConfigSnapshot === 'object' && !Array.isArray(p.roleConfigSnapshot) ? (p.roleConfigSnapshot as Record<string, unknown>) : null)
       : null
     const facts = journeyFactsFor(p, cfg)
-    const pos = journeyPosition({ ...facts, paid: cfg ? isPaidRole(cfg) : false })
-    const stage: ListStage = listStageFor({ ...p, needsCoach: waitingForCoach({ ...facts, paid: cfg ? isPaidRole(cfg) : false }) })
+    const pos = journeyPosition({ ...facts, paid: cfg ? paysAtJoin(cfg) : false })
+    const stage: ListStage = listStageFor({ ...p, needsCoach: waitingForCoach({ ...facts, paid: cfg ? paysAtJoin(cfg) : false }) })
     const booked = p.discoveryCalls.filter((c) => c.status === 'BOOKED').sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())[0]
     const missed = p.discoveryCalls.find((c) => c.status === 'NO_SHOW')
     const act = lastActivity({

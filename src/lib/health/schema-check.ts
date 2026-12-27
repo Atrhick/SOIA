@@ -37,6 +37,12 @@ export const SCHEMA_PROBES: Probe[] = [
   () => prisma.adminNotification.findFirst({ where: { type: 'COACH_PATH' }, select: { id: true } }),
   // Coach path release 2: the coach join link reminder, read by the cron job.
   () => prisma.prospect.findFirst({ where: { joinReminderSentAt: null }, select: { id: true, joinLinkSentAt: true, joinReminderSentAt: true } }),
+  // Fee + discount codes: the four tables, the new payment columns and PaymentMethod.COVERED.
+  () => prisma.discountCode.findFirst({ where: { kind: 'FULL', reason: 'STAFF' }, select: { id: true, givenToProspectId: true, maxUses: true } }),
+  () => prisma.discountUse.findFirst({ where: { status: 'HELD' }, select: { id: true, heldUntil: true, amountDueCents: true } }),
+  () => prisma.paymentAttempt.findFirst({ select: { id: true, clientRequestId: true, amountCents: true, discountUseId: true } }),
+  () => prisma.discountCodeTry.findFirst({ select: { id: true } }),
+  () => prisma.prospectPayment.findFirst({ where: { method: 'COVERED' }, select: { id: true, listPriceCents: true, discountCents: true, amountDueCents: true, dueAfterJoin: true, dueAt: true, feeReminderSentAt: true, refundedAt: true, refundedById: true, refundReason: true } }),
 ]
 
 export const CACHE_MS = 60_000

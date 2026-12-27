@@ -51,15 +51,16 @@ model User {
   safeguardingLeadApprovedById String?
 
   // Relations
-  coachProfile        CoachProfile?
-  ambassadorProfile   Ambassador?          @relation("AmbassadorUser")
-  parentOfAmbassador  Ambassador?          @relation("ParentUser")
-  sentMessages        Message[]            @relation("SentMessages")
-  messageThreads      MessageThread[]      @relation("ThreadParticipants")
-  passwordResetTokens PasswordResetToken[]
-  associateProfile    AssociateProfile?
-  timeEntries         TimeEntry[]
-  timeEntryEdits      TimeEntryChange[]    @relation("TimeEntryEditor")
+  coachProfile         CoachProfile?
+  ambassadorProfile    Ambassador?          @relation("AmbassadorUser")
+  parentOfAmbassador   Ambassador?          @relation("ParentUser")
+  sentMessages         Message[]            @relation("SentMessages")
+  messageThreads       MessageThread[]      @relation("ThreadParticipants")
+  passwordResetTokens  PasswordResetToken[]
+  createdDiscountCodes DiscountCode[]       @relation("DiscountCodeCreatedBy")
+  associateProfile     AssociateProfile?
+  timeEntries          TimeEntry[]
+  timeEntryEdits       TimeEntryChange[]    @relation("TimeEntryEditor")
 
   // Get Involved / One-A-Day
   inviteSlug              String?               @unique
@@ -2237,6 +2238,7 @@ enum PaymentMethod {
   PAYPAL
   MANUAL
   INVO
+  COVERED // nothing to pay: a discount code covered it (or what was left was under the card minimum)
 }
 
 enum ProspectPaymentStatus {
@@ -2340,9 +2342,11 @@ model Prospect {
   nonRefundAcknowledgedAt DateTime?
 
   // Payment & Account
-  payment        ProspectPayment?
-  coachProfileId String?          @unique
-  coachProfile   CoachProfile?    @relation(fields: [coachProfileId], references: [id])
+  payment            ProspectPayment?
+  discountUses       DiscountUse[]
+  givenDiscountCodes DiscountCode[]   @relation("DiscountCodeGivenTo")
+  coachProfileId     String?          @unique
+  coachProfile       CoachProfile?    @relation(fields: [coachProfileId], references: [id])
 
   // Admin tracking
   assignedAdminId String?
@@ -2591,7 +2595,121 @@ model ProspectPayment {
   invoClientRequestId String?
   invoOrderId         String? @unique
 
+  // Fee + discount codes (2026-12-27). Cents; amount above stays in step with amountDueCents.
+  listPriceCents    Int?
+  discountCents     Int?
+  amountDueCents    Int?
+  // Coach roles: login at Join, fee due once Meet us is complete (dueAt), one reminder 7 days later.
+  dueAfterJoin      Boolean   @default(false)
+  dueAt             DateTime?
+  feeReminderSentAt DateTime?
+  // A refund recorded by staff (money sent back outside the app) or by Invo.
+  refundedAt        DateTime?
+  refundedById      String?
+  refundReason      String?   @db.Text
+
+  discountUses DiscountUse[]
+  attempts     PaymentAttempt[]
+
   @@map("prospect_payments")
+}
+
+enum DiscountKind {
+  PERCENT
+  AMOUNT
+  FULL
+}
+
+enum DiscountReason {
+  SCHOLARSHIP
+  PARTNER
+  EVENT
+  STAFF
+  OTHER
+}
+
+enum DiscountUseStatus {
+  HELD
+  USED
+  RELEASED
+}
+
+/// A discount code for one-time role fees. Stored uppercase. value = percent (PERCENT) or cents (AMOUNT); FULL ignores it.
+model DiscountCode {
+  id                String            @id @default(cuid())
+  code              String            @unique
+  kind              DiscountKind
+  value             Int               @default(0)
+  reason            DiscountReason
+  note              String?           @db.Text
+  roles             GetInvolvedRole[]
+  endsAt            DateTime?
+  maxUses           Int               @default(1)
+  active            Boolean           @default(true)
+  createdById       String?
+  createdBy         User?             @relation("DiscountCodeCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  // Given to one person (staff "Give a discount", or made for someone): nobody else can use it.
+  givenToProspectId String?
+  givenToProspect   Prospect?         @relation("DiscountCodeGivenTo", fields: [givenToProspectId], references: [id], onDelete: SetNull)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  uses              DiscountUse[]
+
+  @@index([givenToProspectId])
+  @@map("discount_codes")
+}
+
+/// One code applied to one payment. Counts toward maxUses while USED, or HELD with heldUntil null or in the future.
+model DiscountUse {
+  id             String            @id @default(cuid())
+  codeId         String
+  code           DiscountCode      @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  paymentId      String
+  payment        ProspectPayment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  prospectId     String
+  prospect       Prospect          @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  status         DiscountUseStatus @default(HELD)
+  heldUntil      DateTime? // null while HELD = held until staff act (manual payment)
+  listPriceCents Int
+  discountCents  Int
+  amountDueCents Int
+  usedAt         DateTime?
+  releasedAt     DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  attempts       PaymentAttempt[]
+
+  @@index([codeId, status])
+  @@index([paymentId, status])
+  @@index([prospectId])
+  @@map("discount_uses")
+}
+
+/// One row per Pay click: the webhook is matched to it by client_request_id and its amount is the one accepted.
+model PaymentAttempt {
+  id              String          @id @default(cuid())
+  paymentId       String
+  payment         ProspectPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  clientRequestId String          @unique
+  amountCents     Int
+  discountUseId   String?
+  discountUse     DiscountUse?    @relation(fields: [discountUseId], references: [id], onDelete: SetNull)
+  invoSessionId   String?
+  paidAt          DateTime?
+  createdAt       DateTime        @default(now())
+
+  @@index([paymentId])
+  @@map("payment_attempts")
+}
+
+/// Failed discount code tries (per person and per IP), so the limit holds across server instances.
+model DiscountCodeTry {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+  @@map("discount_code_tries")
 }
 
 model AdminNotification {

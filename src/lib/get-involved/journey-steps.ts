@@ -188,11 +188,12 @@ async function coachJoinReminders(now: Date): Promise<number> {
 }
 
 /** All reminder kinds; errors in one kind do not stop the others. */
-export async function runJourneyReminders(now = new Date()): Promise<{ assessment: number; orientation: number; coachJoin: number }> {
-  let assessment = 0, orientation = 0, coachJoin = 0
+export async function runJourneyReminders(now = new Date()): Promise<{ assessment: number; orientation: number; coachJoin: number; coachFee: number }> {
+  let assessment = 0, orientation = 0, coachJoin = 0, coachFee = 0
   await primeEmailFooter()
+  try { coachFee = await (await import('@/lib/coach-fee/server')).coachFeeReminders(now) } catch (e) { console.error('[CRON] coach fee reminders failed', e) }
   try { coachJoin = await coachJoinReminders(now) } catch (e) { console.error('[CRON] coach join reminders failed', e) }
   try { assessment = await assessmentReminders(now) } catch (e) { console.error('[CRON] assessment reminders failed', e) }
   try { orientation = await orientationReminders(now) } catch (e) { console.error('[CRON] orientation reminders failed', e) }
-  return { assessment, orientation, coachJoin }
+  return { assessment, orientation, coachJoin, coachFee }
 }
