@@ -2,7 +2,14 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { auth } from '@/lib/auth'
-import { loadCoachPathOverview } from '@/lib/coach-path/admin-data'
+import { loadCoachPathOverview, loadCourseChoices, loadEarlierChecklistCounts } from '@/lib/coach-path/admin-data'
+import { loadCoachReadyCourse } from '@/lib/coach-path/coach-ready'
+import { loadSafetyPage } from '@/lib/coach-path/safety-page-server'
+import { CoachReadyCoursePicker } from '@/components/coach-path/coach-ready-course-picker'
+import { groupsMissingSecondAdult } from '@/lib/groups/second-adult-server'
+import { checkInOverview, type CheckInRow } from '@/lib/groups/check-in-server'
+import { ANSWER_LABEL, type CheckInAnswer } from '@/lib/groups/check-in'
+import { CheckInHandledButton } from '@/components/groups/check-in-handled-button'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,7 +32,8 @@ function Stat({ label, value, warn, href }: { label: string; value: number; warn
 export default async function CoachPathPage() {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') redirect('/login')
-  const o = await loadCoachPathOverview()
+  const [o, course, courses, earlier, noSecond, ci, safety] = await Promise.all([loadCoachPathOverview(), loadCoachReadyCourse(), loadCourseChoices(), loadEarlierChecklistCounts(), groupsMissingSecondAdult(), checkInOverview(), loadSafetyPage()])
+  const readOnly = !!session.user.isImpersonating
   const c = o.counts
   return (
     <div className="space-y-6">
@@ -75,13 +83,75 @@ export default async function CoachPathPage() {
           <Stat label="Ambassadors with a coach who isn't Ready" value={c.ambassadorsWithNotReadyCoach} />
           <Stat label="Of them, under 18" value={c.under18WithNotReadyCoach} warn />
           <Stat label="Active groups led by a coach who isn't Ready" value={c.activeGroupsNotReady} />
+          <Stat label="Active groups with an under-18 and no working second adult" value={noSecond.length} warn href="#second-h" />
           <Stat label="New ambassadors waiting for a Ready coach" value={c.waitingForCoach} warn href="#waiting-h" />
-          <Stat label="Background check not recorded" value={c.bgNotRecorded} />
-          <Stat label="Background check pending" value={c.bgPending} />
-          <Stat label="Background check not clear" value={c.bgNotClear} warn />
+          <Stat label="Three steps done, waiting for the final check" value={c.waitingFinalCheck} warn href="#final-h" />
+          <Stat label="Ready, fee due (no new ambassadors yet)" value={c.readyFeeDue} />
+          <Stat label="Paused" value={c.paused} warn />
+          <Stat label="Final check not recorded" value={c.bgNotRecorded} />
+          <Stat label="Final check pending" value={c.bgPending} />
+          <Stat label="Final check not clear" value={c.bgNotClear} warn />
           <Stat label="Coaches (active logins)" value={c.coaches} />
         </div>
       </section>
+
+      <section id="check-ins" aria-labelledby="ci-h" className={`${card} scroll-mt-24`}>
+        <h2 id="ci-h" className="text-lg font-semibold text-gray-900">After-meeting check-ins</h2>
+        <p className="text-sm text-gray-600">Coaches and second adults answer separately after each weekly meeting. Neither sees the other&apos;s answer. Nothing here changes Ready.</p>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Stat label="Great (30 days)" value={ci.great} />
+          <Stat label="Okay (30 days)" value={ci.okay} />
+          <Stat label="Need help, still open" value={ci.openHelp.length} warn href="#help-h" />
+          <Stat label="Second adult not there (30 days)" value={ci.noSecondAdult.length} warn href="#nosecond-h" />
+        </div>
+        {ci.openHelp.length > 0 && (
+          <div className="mt-4">
+            <h3 id="help-h" className="scroll-mt-24 font-semibold text-gray-900">Asked for help ({ci.openHelp.length})</h3>
+            <p className="text-sm text-gray-600">Get in touch with them, then mark it handled.</p>
+            <ul className="mt-2 divide-y divide-gray-100">
+              {ci.openHelp.map((x) => <CheckInLine key={x.id} x={x} action={<CheckInHandledButton id={x.id} readOnly={readOnly} />} />)}
+            </ul>
+          </div>
+        )}
+        {ci.noSecondAdult.length > 0 && (
+          <div className="mt-4">
+            <h3 id="nosecond-h" className="scroll-mt-24 font-semibold text-gray-900">Second adult not there the whole time ({ci.noSecondAdult.length}, last 30 days)</h3>
+            <ul className="mt-2 divide-y divide-gray-100">
+              {ci.noSecondAdult.map((x) => <CheckInLine key={x.id} x={x} />)}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      {noSecond.length > 0 && (
+        <section aria-labelledby="second-h" className={card}>
+          <h2 id="second-h" className="text-lg font-semibold text-gray-900 scroll-mt-24">Groups with an under-18 and no working second adult ({noSecond.length})</h2>
+          <p className="text-sm text-gray-600">Nothing is blocked. Open a group to choose a Ready coach or someone from the admin team as its second adult (on the coach&apos;s record, under Weekly groups).</p>
+          <ul className="mt-3 divide-y divide-gray-100">
+            {noSecond.map((g) => (
+              <li key={g.id} className="py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <Link href={`/admin/coaches/${g.coachId}#groups`} className="min-w-0 break-words font-semibold text-primary-700 underline">{g.name}</Link>
+                <span className="text-sm text-gray-700">{g.gap} · Coach: {g.coachName} · {g.members} member{g.members === 1 ? '' : 's'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {o.waitingFinalCheck.length > 0 && (
+        <section aria-labelledby="final-h" className={card}>
+          <h2 id="final-h" className="text-lg font-semibold text-gray-900 scroll-mt-24">Waiting for the final check ({o.waitingFinalCheck.length})</h2>
+          <p className="text-sm text-gray-600">These coaches finished Meet us, Coach Ready and Practice night. Send each one the background check permission form, then record the result on their coach record. Ready comes only with a clear check.</p>
+          <ul className="mt-3 divide-y divide-gray-100">
+            {o.waitingFinalCheck.map((w) => (
+              <li key={w.coachId} className="py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <Link href={`/admin/coaches/${w.coachId}`} className="min-w-0 break-words font-semibold text-primary-700 underline">{w.name}</Link>
+                <span className="text-sm text-gray-700">Final check: {w.bgLabel}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {o.waiting.length > 0 && (
         <section aria-labelledby="waiting-h" className={card}>
@@ -100,6 +170,26 @@ export default async function CoachPathPage() {
           </ul>
         </section>
       )}
+
+      <section aria-labelledby="course-h" className={card}>
+        <h2 id="course-h" className="text-lg font-semibold text-gray-900">Coach Ready course</h2>
+        <p className="text-sm text-gray-700">
+          {!course
+            ? 'No course chosen. Coaches see "Coming soon" in their Coach Ready box.'
+            : course.open
+              ? `Open to coaches: ${course.title} (${course.quizQuestions} quiz questions). A coach passes when every question has been answered right by them at least once.`
+              : `Chosen: ${course.title}. Coaches still see "Coming soon" because ${course.status !== 'PUBLISHED' ? 'it is not published' : course.quizQuestions === 0 ? 'it has no quiz questions' : 'it is not open to coaches'}.`}
+        </p>
+        <CoachReadyCoursePicker current={course?.id ?? null} courses={courses} disabled={!!session.user.isImpersonating} />
+      </section>
+
+      <section aria-labelledby="safety-h" className={card}>
+        <h2 id="safety-h" className="text-lg font-semibold text-gray-900">Safety page</h2>
+        <p className="text-sm text-gray-700">
+          {safety.publishedAt ? 'Published. Ambassadors, parents and coaches see "Who to tell" in their menu.' : 'Not published. Nobody but admins can see it. It needs the safety contact and a backup, each with a phone number, and Pervis\'s approval.'}
+        </p>
+        <Link href="/admin/coach-path/safety" className="mt-2 inline-block text-sm font-semibold text-primary-700 underline">Edit the safety page</Link>
+      </section>
 
       <section aria-labelledby="list-h" className={card}>
         <h2 id="list-h" className="text-lg font-semibold text-gray-900">Coaches</h2>
@@ -123,6 +213,39 @@ export default async function CoachPathPage() {
           </ul>
         )}
       </section>
+
+      <section aria-labelledby="earlier-h" className={card}>
+        <h2 id="earlier-h" className="text-lg font-semibold text-gray-900">Earlier checklist (no longer used for Ready)</h2>
+        <p className="text-sm text-gray-600">Counts only. Every past tick is kept; coaches no longer see these steps.</p>
+        <div className="relative mt-3 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-gray-600">
+              <tr><th className="py-1 pr-3 font-medium">Step</th><th className="py-1 pr-3 font-medium">Approved</th><th className="py-1 pr-3 font-medium">Submitted</th><th className="py-1 pr-3 font-medium">In progress</th><th className="py-1 font-medium">Not started</th></tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 text-gray-800">
+              {earlier.map((t) => (
+                <tr key={t.id}>
+                  <td className="py-1 pr-3">{t.label}{t.isActive ? '' : <span className="text-gray-500"> (was already switched off)</span>}</td>
+                  <td className="py-1 pr-3">{t.approved}</td><td className="py-1 pr-3">{t.submitted}</td><td className="py-1 pr-3">{t.inProgress}</td><td className="py-1">{t.notStarted}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
+  )
+}
+
+function CheckInLine({ x, action }: { x: CheckInRow; action?: React.ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+      <span className="min-w-0 break-words text-sm text-gray-800">
+        <Link href={`/admin/coaches/${x.coachId}`} className="font-semibold text-primary-700 underline">{x.adultName}</Link>
+        {x.asRole === 'SECOND_ADULT' ? ' (second adult)' : ''} · {x.groupName} · {x.when} · {ANSWER_LABEL[x.answer as CheckInAnswer] ?? x.answer}
+        {x.secondAdultThere === false ? ' · second adult not there' : ''}
+      </span>
+      {action}
+    </li>
   )
 }

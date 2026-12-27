@@ -64,6 +64,8 @@ export interface MenuLink {
    * ambassadors, the person is on an active plan. The layout works that out (MenuOptions.showEventPlans).
    */
   onlyWithEventPlans?: boolean
+  /** Release 3: shown only once an admin has published the safety page (MenuOptions.showSafetyPage). */
+  onlyWithSafetyPage?: boolean
 }
 
 export interface MenuGroup {
@@ -172,6 +174,7 @@ const ADMIN_MENU: RoleMenu = {
       icon: Wallet,
       items: [
         { href: '/admin/journey-payments', label: 'Get Involved payments', icon: Wallet },
+        { href: '/admin/discount-codes', label: 'Discount codes', icon: Wallet },
         { href: '/admin/sponsorship', label: 'Sponsorship requests', icon: HandCoins },
         { href: '/admin/running-costs', label: 'Running costs', icon: Wallet },
       ],
@@ -208,7 +211,7 @@ const ADMIN_MENU: RoleMenu = {
 const COACH_MENU: RoleMenu = {
   top: [
     { href: '/coach', label: 'Home', icon: Home },
-    { href: '/coach/onboarding', label: 'Onboarding', icon: CheckSquare, onlyWhileOnboarding: true },
+    { href: '/coach/onboarding', label: 'Coach path', icon: CheckSquare, onlyWhileOnboarding: true },
     { href: '/coach/tasks', label: 'My tasks', icon: ListChecks, feature: 'PROJECT_MANAGEMENT' },
     { href: '/coach/time', label: 'Timesheet', icon: Clock, feature: 'TIME_CLOCK' },
     { href: '/coach/events', label: 'Events', icon: Calendar },
@@ -274,7 +277,10 @@ const COACH_MENU: RoleMenu = {
       ],
     },
   ],
-  footer: [{ href: '/coach/support', label: 'Get help', icon: LifeBuoy }],
+  footer: [
+    { href: '/coach/support', label: 'Get help', icon: LifeBuoy },
+    { href: '/safety', label: 'Who to tell', icon: ShieldCheck, onlyWithSafetyPage: true },
+  ],
 }
 
 const AMBASSADOR_MENU: RoleMenu = {
@@ -335,6 +341,7 @@ const AMBASSADOR_MENU: RoleMenu = {
   footer: [
     { href: '/ambassador/profile', label: 'Profile', icon: User },
     { href: '/ambassador/support', label: 'Get help', icon: LifeBuoy },
+    { href: '/safety', label: 'Who to tell', icon: ShieldCheck, onlyWithSafetyPage: true },
   ],
 }
 
@@ -388,6 +395,8 @@ export interface MenuOptions {
   showEventPlans?: boolean
   /** Release B: true drops the Invites group (a 17-and-under whose invite page is off). */
   hideInvites?: boolean
+  /** True once the safety page ("Who to tell") is published. Left out = hidden. */
+  showSafetyPage?: boolean
 }
 
 /**
@@ -399,7 +408,8 @@ export function visibleMenu(menu: RoleMenu, opts: MenuOptions): RoleMenu {
   const keep = (l: MenuLink) =>
     (!l.feature || !on || on.has(l.feature)) &&
     (!l.onlyWhileOnboarding || opts.showOnboarding) &&
-    (!l.onlyWithEventPlans || opts.showEventPlans === true)
+    (!l.onlyWithEventPlans || opts.showEventPlans === true) &&
+    (!l.onlyWithSafetyPage || opts.showSafetyPage === true)
   return {
     top: menu.top.filter(keep),
     groups: [...menu.groups, ...(opts.extraGroups ?? [])]

@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+// Pause (Release 3) is tested in pause-policy.test.ts and collaboration-minor.test.ts; nobody here is paused.
+vi.mock('@/lib/coach-path/paused', () => ({ refuseIfPaused: async () => null, pausedRefusalFor: async () => null }))
 
 // Release B, QA round 1: a teen whose invite page is off can't reach any outreach write by hand.
 const { db } = vi.hoisted(() => {

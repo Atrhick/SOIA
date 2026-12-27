@@ -4,6 +4,8 @@ import prisma from '@/lib/prisma'
 import { billingLabel, formatDollars, roleLabel, type RoleBillingValue } from '@/lib/get-involved/core'
 import { userDisplayName } from '@/lib/get-involved/server'
 import { paymentProviderStatus } from '@/lib/payments'
+import { listCentsOf } from '@/lib/discounts/server'
+import { staffFeeLine } from '@/lib/coach-fee/server'
 import { JourneyPaymentsClient, PaymentRow } from './journey-payments-client'
 
 export const dynamic = 'force-dynamic'
@@ -18,22 +20,38 @@ export default async function JourneyPaymentsPage() {
       journeyRole: { not: null },
       prospect: { journeyToken: { not: null } },
       OR: [{ status: { in: ['PENDING', 'PROCESSING'] } }, { updatedAt: { gte: since } }],
+      // A coach fee only shows once it's due (Meet us complete).
+      NOT: { dueAfterJoin: true, status: 'PENDING', dueAt: null },
     },
     orderBy: { createdAt: 'asc' },
     take: 300,
-    include: { prospect: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, status: true, roleTermsAcceptedAt: true, userId: true, invitedById: true } } },
+    include: { discountUses: { where: { status: { in: ['HELD', 'USED'] } }, orderBy: { createdAt: 'desc' }, take: 1, include: { code: { select: { code: true, givenToProspectId: true } } } }, prospect: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, status: true, roleTermsAcceptedAt: true, userId: true, invitedById: true } } },
   })
   const names = new Map<string, string>()
   for (const id of Array.from(new Set(payments.map((x) => x.prospect.invitedById).filter(Boolean) as string[]))) {
     names.set(id, (await userDisplayName(id))?.full ?? 'Unknown')
   }
-  const rows: PaymentRow[] = payments.map((x) => ({
+  const feeLines = new Map<string, Awaited<ReturnType<typeof staffFeeLine>>>()
+  for (const x of payments.filter((p) => p.dueAfterJoin)) feeLines.set(x.id, await staffFeeLine(x.prospectId))
+  const rows: PaymentRow[] = payments.map((x) => {
+    const list = listCentsOf(x)
+    const due = x.amountDueCents ?? list
+    const use = x.discountUses[0] ?? null
+    return {
     prospectId: x.prospect.id,
     name: `${x.prospect.firstName} ${x.prospect.lastName}`,
     email: x.prospect.email,
     phone: x.prospect.phone,
     role: roleLabel(x.journeyRole),
-    amount: `${formatDollars(Math.round(Number(x.amount) * 100))}${x.billing ? ` · ${billingLabel(x.billing as RoleBillingValue)}` : ''}`,
+    paymentId: x.id,
+    coachFee: x.dueAfterJoin,
+    amount: `${formatDollars(due)}${x.billing ? ` · ${billingLabel(x.billing as RoleBillingValue)}` : ''}`,
+    priceNote: due !== list ? `Fee ${formatDollars(list)}, discount ${formatDollars(list - due)}${use ? ` (code ${use.code.code})` : ''}` : null,
+    dueCents: due,
+    code: x.status === 'PENDING' && use ? use.code.code : null,
+    refundRule: feeLines.get(x.id)?.refundRule ?? null,
+    refundReason: x.refundReason,
+    refundable: x.status === 'COMPLETED' && x.method !== 'COVERED' && due > 0,
     method: x.method,
     status: x.status,
     prospectStatus: x.prospect.status,
@@ -43,7 +61,7 @@ export default async function JourneyPaymentsPage() {
     reference: x.manualReference ?? (x.invoOrderId ? `Invo order ${x.invoOrderId}` : null),
     failureReason: x.failureReason,
     inviter: x.prospect.invitedById ? names.get(x.prospect.invitedById) ?? null : null,
-  }))
+  }})
   const ps = paymentProviderStatus()
   const modeLabel = ps.mode === 'live' ? 'Live' : ps.mode === 'test' ? 'Test (sandbox)' : ps.keySet ? 'Key not recognised' : 'Off'
   return (

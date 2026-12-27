@@ -1,4 +1,6 @@
+import { MEETINGS_ON_HOLD_LINE, groupOnHold } from '@/lib/groups/on-hold'
 import Link from 'next/link'
+import { SafetyHint } from '@/components/coach-path/safety-hint'
 import { redirect } from 'next/navigation'
 import { CalendarPlus, Check, BookOpen, Users, FileText, Lightbulb, Send } from 'lucide-react'
 import { auth } from '@/lib/auth'
@@ -7,6 +9,8 @@ import { currentWeek } from '@/lib/groups/current-week'
 import { activeGroupFor } from '@/lib/groups/portfolio-server'
 import { loadWeekStatuses } from '@/lib/groups/week-status-server'
 import { formatMeeting } from '../../coach/groups/group-access'
+import { adultName } from '@/lib/groups/second-adult-server'
+import { groupAdultsLine } from '@/lib/groups/second-adult'
 
 type Row = {
   key: string
@@ -31,14 +35,18 @@ export default async function AmbassadorThisWeekPage() {
   const group = g
     ? await prisma.ambassadorGroup.findUnique({
         where: { id: g.id },
-        select: { id: true, name: true, startDate: true, weeks: true, timezone: true, meetingLink: true, location: true },
+        select: { id: true, name: true, startDate: true, weeks: true, timezone: true, meetingLink: true, location: true, secondAdultUserId: true, coachId: true, coach: { select: { firstName: true, lastName: true } } },
       })
     : null
+
+  // Pause (Release 3): the coach is paused, so the meeting is on hold (no link, no reason).
+  const onHold = group ? await groupOnHold(group.coachId) : false
 
   if (!group) {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-bold text-gray-900">This week</h1>
+        <SafetyHint />
         <div className="rounded-xl border bg-white p-5">
           <p className="text-gray-700">
             You are not in a group yet. Your coach will add you to one soon, and then your week will show up here.
@@ -49,6 +57,7 @@ export default async function AmbassadorThisWeekPage() {
   }
 
   const now = new Date()
+  const adults = groupAdultsLine(`${group.coach.firstName} ${group.coach.lastName}`.trim() || null, await adultName(group.secondAdultUserId))
   const live = currentWeek(group.startDate, group.weeks, now)
   const before = now.getTime() < group.startDate.getTime()
   const weekNo = live ?? (before ? 1 : group.weeks)
@@ -117,6 +126,8 @@ export default async function AmbassadorThisWeekPage() {
         <p className="text-gray-600">
           {group.name} · {live ? `Week ${weekNo} of ${group.weeks}` : before ? `Starts ${formatMeeting(group.startDate, group.timezone)}` : 'Your weeks are finished'}
         </p>
+        {adults && <p className="text-sm text-gray-600">{adults}</p>}
+        <SafetyHint />
       </div>
 
       {nextMeeting && (
@@ -125,12 +136,18 @@ export default async function AmbassadorThisWeekPage() {
           <p className="text-gray-700">
             Week {nextMeeting.weekNo ?? '-'} · {formatMeeting(nextMeeting.startsAt, group.timezone)}
           </p>
-          {group.meetingLink && (
-            <a href={group.meetingLink} target="_blank" rel="noreferrer" className="break-all text-sm text-primary-700 underline">
-              {group.meetingLink}
-            </a>
+          {onHold ? (
+            <p role="status" className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900" data-meetings-on-hold>{MEETINGS_ON_HOLD_LINE}</p>
+          ) : (
+            <>
+            {group.meetingLink && (
+              <a href={group.meetingLink} target="_blank" rel="noreferrer" className="break-all text-sm text-primary-700 underline">
+                {group.meetingLink}
+              </a>
+            )}
+            {group.location && <p className="text-sm text-gray-600">{group.location}</p>}
+            </>
           )}
-          {group.location && <p className="text-sm text-gray-600">{group.location}</p>}
           <a
             href={icsHref}
             className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-4 font-medium text-gray-700"

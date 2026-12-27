@@ -1,8 +1,11 @@
 import Link from 'next/link'
+import { SafetyHint } from '@/components/coach-path/safety-hint'
 import { redirect } from 'next/navigation'
 import { Mail } from 'lucide-react'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
+import { adultName } from '@/lib/groups/second-adult-server'
+import { groupAdultsLine } from '@/lib/groups/second-adult'
 
 /** "Tue, Nov 25, 6:00 PM" in the group's own time zone. */
 function formatMeeting(d: Date, tz: string) {
@@ -43,6 +46,8 @@ export default async function ParentHomePage() {
               id: true,
               name: true,
               timezone: true,
+              secondAdultUserId: true,
+              coach: { select: { firstName: true, lastName: true } },
               sessions: {
                 where: { startsAt: { gte: now }, cancelled: false },
                 orderBy: { startsAt: 'asc' },
@@ -57,6 +62,15 @@ export default async function ParentHomePage() {
     orderBy: { firstName: 'asc' },
   })
 
+  // The group's adults, by name only (coach + second adult), for each group shown.
+  const adultsByGroup = new Map<string, string | null>()
+  for (const c of children) {
+    for (const { group } of c.groupMemberships) {
+      if (adultsByGroup.has(group.id)) continue
+      adultsByGroup.set(group.id, groupAdultsLine(`${group.coach.firstName} ${group.coach.lastName}`.trim() || null, await adultName(group.secondAdultUserId)))
+    }
+  }
+
   const parentName = children.find((c) => c.parentFirstName)?.parentFirstName
 
   return (
@@ -67,6 +81,7 @@ export default async function ParentHomePage() {
           Here you can see how your child is connected in the program: who their coach is, which group they meet with, and when
           they meet next.
         </p>
+        <SafetyHint />
       </div>
 
       {children.length === 0 ? (
@@ -108,6 +123,12 @@ export default async function ParentHomePage() {
                             <dt className="text-gray-600">Group:</dt>
                             <dd className="break-words text-gray-900">{group.name}</dd>
                           </div>
+                          {adultsByGroup.get(group.id) && (
+                            <div className="flex flex-wrap gap-x-2">
+                              <dt className="text-gray-600">Adults:</dt>
+                              <dd className="break-words text-gray-900">{adultsByGroup.get(group.id)}</dd>
+                            </div>
+                          )}
                           <div className="flex flex-wrap gap-x-2">
                             <dt className="text-gray-600">Next meeting:</dt>
                             <dd className="text-gray-900">

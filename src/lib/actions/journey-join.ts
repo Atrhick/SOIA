@@ -15,8 +15,11 @@ import prisma from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { sendEmail } from '@/lib/email'
 import {
-  billingLabel, canAcceptTerms, canCreateLogin, canPay, defaultTermsBody, formatDollars, isPaidRole, priceLabel, roleHasLogin, termsStillMatch,
+  billingLabel, canAcceptTerms, canCreateLogin, canPay, defaultTermsBody, formatDollars, paysAtJoin, priceLabel, roleHasLogin, termsStillMatch,
 } from '@/lib/get-involved/core'
+import { openCoachFee, settleCoachFee } from '@/lib/coach-fee/server'
+import { endHoldOnCancel, GIVEN_BY_TEAM, prepareCheckout, removeCode, typedCode } from '@/lib/discounts/server'
+import { termsNotReady, TERMS_NOT_READY } from '@/lib/get-involved/terms-ready'
 import { paymentArrangedEmail } from '@/lib/get-involved/emails/account'
 import { clientIp, emailInviter, isStatusConflict, notifyAdmins, rateLimited } from '@/lib/get-involved/server'
 import { ensureLiveTerms, getLiveTerms, prospectRoleConfig } from '@/lib/get-involved/roles'
@@ -33,6 +36,7 @@ export type JoinResult =
   | { ok: false; error: string; fieldErrors?: { accept?: string; password?: string } }
 
 const GENERIC = 'This link is no longer valid. Please ask for a new one below.'
+export type CodeResult = { ok: true } | { ok: false; error: string }
 const TERMS_CHANGED = 'TERMS_CHANGED'
 const TERMS_UPDATED = 'The terms were updated while you were reading. Please reload the page and read the new version.'
 
@@ -88,9 +92,11 @@ export async function acceptTermsAndJoin(token: string, input: unknown): Promise
   if (fieldErrors.accept || fieldErrors.password) return { ok: false, error: 'Please fix the highlighted fields.', fieldErrors }
 
   const live = await getLiveTerms(cfg.role)
+  // Terms still in [placeholder] text can't be accepted, for any role (the page says so too).
+  if (termsNotReady(live.body)) return { ok: false, error: TERMS_NOT_READY }
   if (live.version !== parsed.data.termsVersion) return { ok: false, error: TERMS_UPDATED }
 
-  const paid = isPaidRole(cfg)
+  const paid = paysAtJoin(cfg)
   const passwordHash = await hashJourneyPassword(pw.data!)
   const online = paid && onlinePaymentAvailableFor(cfg.billing)
 
@@ -110,6 +116,8 @@ export async function acceptTermsAndJoin(token: string, input: unknown): Promise
         data: { roleTermsAcceptedAt: new Date(), acceptedTermsId: terms.id, pendingPasswordHash: passwordHash },
       })
       if (r.count !== 1) return false
+      // Coach roles with a one-time fee: the login comes now, the fee once approved (Ready).
+      await openCoachFee(tx, p.id, cfg)
       if (paid) {
         await openJourneyPayment(tx, p.id, cfg, online ? 'INVO' : 'MANUAL', null)
         // Same token: the prospect is on this page now and the email below links back to it.
@@ -165,7 +173,7 @@ export async function createMyLogin(token: string, input: unknown): Promise<Join
   if (!p || !journeyLinkUsable(p)) return { ok: false, error: GENERIC }
   const cfg = await prospectRoleConfig(p)
   if (!cfg) return { ok: false, error: 'This step is not open for your role.' }
-  if (!p.roleTermsAcceptedAt || !canCreateLogin({ status: p.status, paid: isPaidRole(cfg), userId: p.userId, journeyRole: p.journeyRole })) {
+  if (!p.roleTermsAcceptedAt || !canCreateLogin({ status: p.status, paid: paysAtJoin(cfg), userId: p.userId, journeyRole: p.journeyRole })) {
     return { ok: false, error: p.userId ? 'Your login already exists. Please sign in.' : 'This step is not open yet. Please reload the page.' }
   }
   const pw = passwordSchema.safeParse(parsed.data.password)
@@ -231,41 +239,97 @@ export async function startJourneyCheckout(token: string): Promise<CheckoutResul
   const p = await prospectForJourney(t.data)
   if (!p || !journeyLinkUsable(p)) return { ok: false, error: GENERIC }
   const cfg = await prospectRoleConfig(p)
-  if (!cfg || !isPaidRole(cfg) || !p.roleTermsAcceptedAt || p.userId) return { ok: false, error: 'This step is not open. Please reload the page.' }
+  if (!cfg || !paysAtJoin(cfg) || !p.roleTermsAcceptedAt || p.userId) return { ok: false, error: 'This step is not open. Please reload the page.' }
   const pay = p.payment
   if (!canPay(p.status) || !pay || !pay.journeyRole) return { ok: false, error: 'This payment is not waiting to be made. Please reload the page.' }
   if (pay.status === 'COMPLETED') return { ok: false, error: 'Your payment is already recorded. Please reload the page.' }
   if (pay.status !== 'PENDING') return { ok: false, error: 'Our team will be in touch about your payment.' }
 
   const provider = getPaymentProvider()
-  if (!provider || !provider.supports(cfg.billing)) return { ok: false, error: 'Online payment is not available for this role. Our team will contact you about payment.' }
-  // The amount charged is the snapshot price; it must match the payment row opened at terms acceptance.
-  const rowCents = Math.round(Number(pay.amount) * 100)
-  if (rowCents !== cfg.priceCents || pay.currency !== 'USD') {
-    console.error('[JOURNEY-PAY] amount mismatch', { prospectId: p.id, rowCents, priceCents: cfg.priceCents })
+  const online = !!provider && provider.supports(cfg.billing)
+  // The amount is worked out here from the payment's list price and any code held on it (never from the browser).
+  const prep = await prepareCheckout(pay.id, { online, newClientRequestId })
+  if (!prep.ok && prep.why === 'PRICE_CHANGED') return { ok: false, error: `Your price has changed to ${formatDollars(prep.dueCents)}. Please reload the page to check it, then pay again.` }
+  if (!prep.ok) return { ok: false, error: prep.why === 'CODE_DROPPED' ? `${CODE_NOT_WORKING_SHORT} Your price is back to the full fee. Please reload the page.` : 'This payment is not waiting to be made. Please reload the page.' }
+  if (prep.listCents !== cfg.priceCents || pay.currency !== 'USD') {
+    console.error('[JOURNEY-PAY] list price mismatch', { prospectId: p.id, listCents: prep.listCents, priceCents: cfg.priceCents })
     return { ok: false, error: 'We could not start the payment. Our team has been told and will contact you.' }
   }
+  // Nothing to pay (a code covers it, or what's left is under the card minimum): finish now, no checkout, no staff step.
+  if (prep.dueCents === 0) {
+    const r = await markJourneyPaid(p.id, { method: 'COVERED', reference: 'Covered by a discount code' })
+    if (r.ok) await afterLoginExtras(p.id)
+    else if (!('code' in r) || (r.code !== 'NEEDS_COACH' && r.code !== 'NEEDS_PARENT')) {
+      const now = await prisma.prospect.findUnique({ where: { id: p.id }, select: { status: true } })
+      if (now?.status !== 'PAYMENT_COMPLETED') return { ok: false, error: r.error }
+    }
+    revalidatePath('/admin/journey-payments')
+    return { ok: true, url: `${journeyLink(t.data, 'join')}?covered=1` }
+  }
+  if (!online || !provider || !prep.attempt) return { ok: false, error: 'Online payment is not available for this role. Our team will contact you about payment.' }
 
-  const clientRequestId = newClientRequestId(pay.id)
+  const clientRequestId = prep.attempt.clientRequestId
   await prisma.prospectPayment.update({ where: { id: pay.id }, data: { invoClientRequestId: clientRequestId, method: 'INVO' } })
   try {
     const s = await provider.createCheckout({
       paymentId: pay.id, prospectId: p.id, clientRequestId,
       email: p.email, name: `${p.firstName} ${p.lastName}`.trim(),
       description: `${cfg.label} program`, itemId: `get-involved-${cfg.role}`,
-      amountCents: cfg.priceCents, currency: 'USD', billing: cfg.billing,
+      amountCents: prep.dueCents, currency: 'USD', billing: cfg.billing,
       successUrl: `${journeyLink(t.data, 'join')}?paid=1`, cancelUrl: `${journeyLink(t.data, 'join')}?cancelled=1`,
     })
     await prisma.prospectPayment.update({ where: { id: pay.id }, data: { invoSessionId: s.sessionId, checkoutUrl: null } })
+    await prisma.paymentAttempt.update({ where: { id: prep.attempt.id }, data: { invoSessionId: s.sessionId } })
     return { ok: true, url: s.url }
   } catch (e) {
     console.error('[JOURNEY-PAY] checkout failed', { prospectId: p.id, error: e instanceof Error ? e.message : String(e) })
     // A setup problem (bad key, account not platform-tagged, amount refused) needs staff: tell admins, at most hourly per prospect.
     if (e instanceof CheckoutError && e.needsStaff && !rateLimited(`pay-alert:${p.id}`, 1, 60 * 60_000)) {
-      await notifyAdmins('Online payment failed', `${p.firstName} ${p.lastName} tried to pay ${formatDollars(cfg.priceCents)} for ${cfg.label} online, but Invo refused to start the checkout (${e.message.slice(0, 200)}). Check the Invo settings, or contact them about payment and mark it received.`, p.id).catch(() => {})
+      await notifyAdmins('Online payment failed', `${p.firstName} ${p.lastName} tried to pay ${formatDollars(prep.dueCents)} for ${cfg.label} online, but Invo refused to start the checkout (${e.message.slice(0, 200)}). Check the Invo settings, or contact them about payment and mark it received.`, p.id).catch(() => {})
     }
     return { ok: false, error: e instanceof CheckoutError ? e.safeMessage : 'We could not start the payment. Please try again in a minute.' }
   }
+}
+
+const CODE_NOT_WORKING_SHORT = "That code isn't working any more."
+
+/** Join page, one-time paid roles: apply a discount code to the open payment. Adults only; same failure line for everything. */
+export async function applyJoinDiscount(token: string, code: unknown): Promise<CodeResult> {
+  const t = tokenSchema.safeParse(token)
+  if (!t.success) return { ok: false, error: GENERIC }
+  const p = await prospectForJourney(t.data)
+  if (!p || !journeyLinkUsable(p)) return { ok: false, error: GENERIC }
+  const cfg = await prospectRoleConfig(p)
+  const pay = p.payment
+  if (!cfg || p.ageRange === 'UNDER_18' || !paysAtJoin(cfg) || cfg.billing !== 'ONE_TIME' || !canPay(p.status) || !pay || pay.status !== 'PENDING') {
+    return { ok: false, error: 'This step is not open. Please reload the page.' }
+  }
+  const r = await typedCode({ raw: String(code ?? ''), ctx: { paymentId: pay.id, prospectId: p.id, role: cfg.role }, ip: await clientIp(), online: onlinePaymentAvailableFor(cfg.billing) })
+  if (!r.ok) return r
+  revalidatePath('/admin/journey-payments')
+  return { ok: true }
+}
+
+/** Join page: remove the code (back to the full fee). */
+export async function removeJoinDiscount(token: string): Promise<CodeResult> {
+  const t = tokenSchema.safeParse(token)
+  if (!t.success) return { ok: false, error: GENERIC }
+  const p = await prospectForJourney(t.data)
+  if (!p || !journeyLinkUsable(p) || !p.payment || p.payment.status !== 'PENDING' || !canPay(p.status)) return { ok: false, error: 'This step is not open. Please reload the page.' }
+  // A code staff gave this person stays (they can't remove a gift by accident).
+  const given = await prisma.discountUse.findFirst({ where: { paymentId: p.payment.id, status: 'HELD', code: { givenToProspectId: p.id } }, select: { id: true } })
+  if (given) return { ok: false, error: GIVEN_BY_TEAM }
+  await removeCode(p.payment.id)
+  revalidatePath('/admin/journey-payments')
+  return { ok: true }
+}
+
+/** Back from checkout with "cancelled": the hold ends now, so the use goes back until they tap Pay again. */
+export async function journeyCheckoutCancelled(token: string): Promise<void> {
+  const t = tokenSchema.safeParse(token)
+  if (!t.success) return
+  const p = await prospectForJourney(t.data)
+  if (p?.payment?.status === 'PENDING') await endHoldOnCancel(p.payment.id)
 }
 
 // ---------- admin ----------
@@ -288,9 +352,17 @@ export async function markJourneyPaymentReceived(input: unknown): Promise<{ succ
   if (!parsed.success) return { error: 'Please check the reference and try again.' }
   const { prospectId, reference } = parsed.data
 
-  const p = await prisma.prospect.findUnique({ where: { id: prospectId }, select: { id: true, journeyToken: true, status: true, firstName: true, lastName: true, payment: { select: { status: true, journeyRole: true } } } })
+  const p = await prisma.prospect.findUnique({ where: { id: prospectId }, select: { id: true, journeyToken: true, status: true, firstName: true, lastName: true, payment: { select: { id: true, status: true, journeyRole: true, dueAfterJoin: true } } } })
   if (!p || !p.journeyToken || !p.payment?.journeyRole) return { error: 'This is not a Get Involved payment.' }
   if (p.payment.status === 'COMPLETED') return { error: 'This payment is already recorded.' }
+  // Coach fee (login made at Join): record it; any code held on it becomes used, and the receipt is emailed.
+  if (p.payment.dueAfterJoin) {
+    const s = await settleCoachFee(p.payment.id, { method: 'MANUAL', reference: reference || 'Recorded by staff', byUserId: session.user.id })
+    revalidatePath('/admin/journey-payments')
+    revalidatePath(`/admin/prospects/${p.id}`)
+    if (!s.ok) return { error: s.error }
+    return { success: true, message: `Coach fee recorded. ${p.firstName} has been emailed a receipt.` }
+  }
   if (p.status !== 'PAYMENT_PENDING') return { error: 'This prospect is not waiting for payment.' }
 
   const r = await markJourneyPaid(p.id, { method: 'MANUAL', reference: reference || `Recorded by staff`, byUserId: session.user.id })

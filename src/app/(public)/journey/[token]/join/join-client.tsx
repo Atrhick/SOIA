@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, CreditCard, Eye, EyeOff, Loader2, Mail } from 'lucide-react'
-import { acceptTermsAndJoin, createMyLogin, sendParentRoleApproval, startJourneyCheckout } from '@/lib/actions/journey-join'
+import { acceptTermsAndJoin, applyJoinDiscount, createMyLogin, journeyCheckoutCancelled, removeJoinDiscount, sendParentRoleApproval, startJourneyCheckout } from '@/lib/actions/journey-join'
+import { DiscountBox } from '@/components/fees/discount-box'
+import { FeeLines } from '@/components/fees/fee-lines'
 import { journeyBtn, journeyCard } from '@/components/get-involved/join-shell'
 
 interface Base { firstName: string; inviterName: string | null; roleLabel: string; email: string }
@@ -16,8 +18,13 @@ export type JoinView =
       parentConsent: boolean
       terms: { version: number; body: string; title: string }
       price: { amount: string; billing: string; label: string; online: boolean } | null
+      /** Coach roles: the fee is paid after acceptance (coach path), shown here so nobody is surprised. */
+      coachFee: { amount: string; full: string | null; refundLine: string | null; orderLine: string } | null
     })
-  | (Base & { kind: 'payment'; amount: string; billing: string; termsVersion: number | null; acceptedAt: string | null; online: boolean; failed: boolean; notice: 'paid' | 'cancelled' | null })
+  | (Base & {
+      kind: 'payment'; amount: string; billing: string; termsVersion: number | null; acceptedAt: string | null; online: boolean; failed: boolean; notice: 'paid' | 'cancelled' | 'covered' | null
+      list: string; discount: string | null; dueCents: number; coveredRest: string | null; code: string | null; givenByTeam: boolean; codesAllowed: boolean
+    })
   | (Base & { kind: 'login'; paymentReceived: boolean })
   | (Base & { kind: 'coach'; passwordSaved: boolean; paymentReceived: boolean })
   /** Release B: a 17-and-under waits here until their parent approves the role. */
@@ -150,7 +157,9 @@ function Terms({ token, v }: { token: string; v: Extract<JoinView, { kind: 'term
       <p className="text-gray-700">
         {v.paid
           ? `Read and accept the ${v.terms.title.toLowerCase()} and choose a password. ${v.price?.online ? 'Then pay online and we\'ll create your login.' : 'Then we\'ll arrange payment and create your login.'}`
-          : `There's no fee for this role. Read and accept the ${v.terms.title.toLowerCase()}, then we'll create your login.`}
+          : v.coachFee
+            ? `Read and accept the ${v.terms.title.toLowerCase()} and choose a password. We'll create your login straight away.`
+            : `There's no fee for this role. Read and accept the ${v.terms.title.toLowerCase()}, then we'll create your login.`}
       </p>
       {v.minor && v.parentConsent && (
         <p className="inline-flex items-center gap-1.5 rounded-full bg-green-50 border border-green-200 px-3 py-1 text-sm font-semibold text-green-800">
@@ -178,6 +187,17 @@ function Terms({ token, v }: { token: string; v: Extract<JoinView, { kind: 'term
         </label>
         {fe.accept && <p id="accept-error" className="mt-1.5 text-sm text-red-700">{fe.accept}</p>}
       </div>
+
+      {v.coachFee && (
+        <section aria-labelledby="fee-title" className="rounded-xl border border-gray-200 p-4 space-y-2">
+          <h2 id="fee-title" className="font-bold text-gray-900">Coach fee</h2>
+          <p className="text-gray-800">
+            Coach fee: {v.coachFee.full && <s className="text-gray-500 mr-1">{v.coachFee.full}</s>}<strong>{v.coachFee.amount}</strong>, once. You pay it once you&apos;re approved, not today.
+          </p>
+          <p className="text-sm text-gray-700">{v.coachFee.orderLine}</p>
+          {v.coachFee.refundLine && <p className="text-sm text-gray-600">{v.coachFee.refundLine}</p>}
+        </section>
+      )}
 
       {v.price && (
         <section aria-labelledby="pay-title" className="rounded-xl border border-gray-200 p-4 space-y-2">
@@ -235,11 +255,15 @@ function Payment({ token, v }: { token: string; v: Extract<JoinView, { kind: 'pa
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [polls, setPolls] = useState(0)
-  const waiting = v.notice === 'paid'
+  const waiting = v.notice === 'paid' || v.notice === 'covered'
+  const zero = v.dueCents === 0
   const when = v.acceptedAt ? new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(v.acceptedAt)) : null
 
   // Back from the payment page: the webhook does the work; refresh until the login exists
   // (the server page then shows "Payment received" with the welcome link).
+  // Back from checkout with "cancelled": the 30-minute hold on any code ends now.
+  useEffect(() => { if (v.notice === 'cancelled') journeyCheckoutCancelled(token).catch(() => {}) }, [v.notice, token])
+
   useEffect(() => {
     if (!waiting || polls >= PAID_POLL_MAX) return
     const id = setTimeout(() => { setPolls((n) => n + 1); router.refresh() }, PAID_POLL_MS)
@@ -261,7 +285,7 @@ function Payment({ token, v }: { token: string; v: Extract<JoinView, { kind: 'pa
   if (waiting) {
     return (
       <div className={journeyCard}>
-        <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Payment received</h1>
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-900">{v.notice === 'covered' ? "You're all set" : 'Payment received'}</h1>
         <p role="status" aria-live="polite" className="flex items-start gap-2 rounded-lg bg-green-50 border border-green-200 px-3 py-2 text-sm text-green-800">
           {polls < PAID_POLL_MAX
             ? <><Loader2 className="h-4 w-4 mt-0.5 flex-none animate-spin" aria-hidden /><span>Thank you, {v.firstName}. We&apos;re setting up your login. This page updates by itself.</span></>
@@ -285,17 +309,26 @@ function Payment({ token, v }: { token: string; v: Extract<JoinView, { kind: 'pa
       )}
       <section aria-labelledby="pay-title" className="rounded-xl border border-gray-200 p-4 space-y-3">
         <h2 id="pay-title" className="font-bold text-gray-900">Payment</h2>
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="text-sm text-gray-700">{v.roleLabel} fee · {v.billing}</span>
-          <span className="text-2xl font-bold text-gray-900">{v.amount}</span>
-        </div>
+        <FeeLines label={`${v.roleLabel} fee · ${v.billing}`} list={v.list} discount={v.discount} due={v.amount} coveredRest={v.coveredRest} />
+        {v.codesAllowed && (
+          <DiscountBox code={v.code} locked={v.givenByTeam} onApply={(c) => applyJoinDiscount(token, c)} onRemove={() => removeJoinDiscount(token)} />
+        )}
         {v.failed && <p role="alert" className="text-sm text-red-700">Your last payment didn&apos;t go through. Our team will be in touch.</p>}
-        {v.online ? (
+        {zero ? (
+          <div className="space-y-2">
+            {error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
+            <button type="button" onClick={pay} disabled={busy} className={`${journeyBtn} w-full`}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
+              Finish and create my login
+            </button>
+            <p className="text-xs text-gray-500">Your discount covers the fee, so there&apos;s nothing to pay.</p>
+          </div>
+        ) : v.online ? (
           <div className="space-y-2">
             {error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
             <button type="button" onClick={pay} disabled={busy} className={`${journeyBtn} w-full`}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CreditCard className="h-4 w-4" aria-hidden />}
-              Pay {v.amount} and create my login
+              Pay {v.amount}
             </button>
             <p className="text-xs text-gray-500">You&apos;ll pay by card on our payment partner&apos;s secure page, then come back here.</p>
           </div>
@@ -309,7 +342,7 @@ function Payment({ token, v }: { token: string; v: Extract<JoinView, { kind: 'pa
           </div>
         )}
       </section>
-      {!v.online && <p className="text-sm text-gray-600">There&apos;s nothing else to do for now. You can come back to this link at any time to see where things stand.</p>}
+      {!v.online && !zero && <p className="text-sm text-gray-600">There&apos;s nothing else to do for now. You can come back to this link at any time to see where things stand.</p>}
     </div>
   )
 }
@@ -355,3 +388,4 @@ function Login({ token, v }: { token: string; v: Extract<JoinView, { kind: 'logi
     </form>
   )
 }
+

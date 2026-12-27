@@ -4,9 +4,20 @@ import { CalendarPlus, ClipboardCheck, ArrowLeft, ListChecks } from 'lucide-reac
 import { requireGroupPageAccess, formatMeeting } from '../group-access'
 import { WEEKDAYS } from '@/lib/groups/weekdays'
 import { GroupDetailClient } from './group-detail-client'
+import { adultName, eligibleSecondAdults } from '@/lib/groups/second-adult-server'
+import { SecondAdultPicker } from '@/components/groups/second-adult-picker'
+import { pendingCheckIns } from '@/lib/groups/check-in-server'
+import { CheckInCards } from '@/components/groups/check-in-card'
+import { MEETINGS_ON_HOLD_LINE, groupOnHold } from '@/lib/groups/on-hold'
 
 export default async function GroupDetailPage({ params }: { params: { id: string } }) {
-  const { group } = await requireGroupPageAccess(params.id)
+  const { group, session } = await requireGroupPageAccess(params.id)
+  const secondName = await adultName(group.secondAdultUserId)
+  // The group's own coach chooses one while there is none; after that only admins change it (coach record).
+  const coachMayPick = !group.secondAdultUserId && session.user.role === 'COACH' && !session.user.isImpersonating
+  const pickOptions = coachMayPick ? await eligibleSecondAdults(group.coach.userId) : []
+  // Pause (Release 3): the coach sees the meetings on hold, not the link; admins still see it.
+  const onHold = session.user.role !== 'ADMIN' && (await groupOnHold(group.coachId))
 
   const [members, coachAmbassadors, sessions] = await Promise.all([
     prisma.ambassadorGroupMember.findMany({
@@ -39,12 +50,18 @@ export default async function GroupDetailPage({ params }: { params: { id: string
           <p className="text-gray-600">
             {WEEKDAYS[group.meetingWeekday]}s at {group.meetingTime} ({group.timezone}) · {group.durationMin} minutes
           </p>
-          {group.meetingLink && (
-            <a href={group.meetingLink} target="_blank" rel="noreferrer" className="break-all text-sm text-primary-700 underline">
-              {group.meetingLink}
-            </a>
+          {onHold ? (
+            <p role="status" className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900" data-meetings-on-hold>{MEETINGS_ON_HOLD_LINE}</p>
+          ) : (
+            <>
+            {group.meetingLink && (
+              <a href={group.meetingLink} target="_blank" rel="noreferrer" className="break-all text-sm text-primary-700 underline">
+                {group.meetingLink}
+              </a>
+            )}
+            {group.location && <p className="text-sm text-gray-600">{group.location}</p>}
+            </>
           )}
-          {group.location && <p className="text-sm text-gray-600">{group.location}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
@@ -67,6 +84,17 @@ export default async function GroupDetailPage({ params }: { params: { id: string
           </a>
         </div>
       </div>
+
+      {/* The coach's own check-ins for this group (an admin looking at the page sees only their own, if any). */}
+      <CheckInCards items={(await pendingCheckIns(session.user.id)).filter((c) => c.groupId === group.id)} readOnly={!!session.user.isImpersonating} />
+
+      <section className="space-y-3 rounded-xl border bg-white p-4">
+        <h2 className="text-lg font-semibold text-gray-900">Second adult</h2>
+        <p className="text-gray-700">
+          {secondName ? `${secondName} joins the group chat and the meetings.` : 'No second adult yet. Anyone under 18 can join this group once it has one.'}
+        </p>
+        {coachMayPick && (pickOptions.length ? <SecondAdultPicker groupId={group.id} current={null} options={pickOptions} forCoach /> : <p className="text-sm text-gray-600">Nobody can be picked yet. Please get in touch with the team.</p>)}
+      </section>
 
       <section className="rounded-xl border bg-white p-4">
         <h2 className="mb-3 text-lg font-semibold text-gray-900">Upcoming meetings</h2>
@@ -101,7 +129,7 @@ export default async function GroupDetailPage({ params }: { params: { id: string
           meetingTime: group.meetingTime,
           timezone: group.timezone,
           durationMin: group.durationMin,
-          meetingLink: group.meetingLink || '',
+          meetingLink: onHold ? '' : group.meetingLink || '',
           location: group.location || '',
           startDate: group.startDate.toISOString().slice(0, 10),
           weeks: group.weeks,

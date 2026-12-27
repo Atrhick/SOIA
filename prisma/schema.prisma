@@ -51,15 +51,18 @@ model User {
   safeguardingLeadApprovedById String?
 
   // Relations
-  coachProfile        CoachProfile?
-  ambassadorProfile   Ambassador?          @relation("AmbassadorUser")
-  parentOfAmbassador  Ambassador?          @relation("ParentUser")
-  sentMessages        Message[]            @relation("SentMessages")
-  messageThreads      MessageThread[]      @relation("ThreadParticipants")
-  passwordResetTokens PasswordResetToken[]
-  associateProfile    AssociateProfile?
-  timeEntries         TimeEntry[]
-  timeEntryEdits      TimeEntryChange[]    @relation("TimeEntryEditor")
+  coachProfile         CoachProfile?
+  ambassadorProfile    Ambassador?          @relation("AmbassadorUser")
+  parentOfAmbassador   Ambassador?          @relation("ParentUser")
+  sentMessages         Message[]            @relation("SentMessages")
+  messageThreads       MessageThread[]      @relation("ThreadParticipants")
+  passwordResetTokens  PasswordResetToken[]
+  createdDiscountCodes DiscountCode[]       @relation("DiscountCodeCreatedBy")
+  secondAdultGroups    AmbassadorGroup[]    @relation("GroupSecondAdult")
+  meetingCheckIns      MeetingCheckIn[]
+  associateProfile     AssociateProfile?
+  timeEntries          TimeEntry[]
+  timeEntryEdits       TimeEntryChange[]    @relation("TimeEntryEditor")
 
   // Get Involved / One-A-Day
   inviteSlug              String?               @unique
@@ -1629,6 +1632,9 @@ model CollaborationChannel {
 
   // Access control - which roles can access (for channels only)
   allowedRoles String[] // ["ADMIN", "COACH", "AMBASSADOR"]
+  // Deleting a channel archives it (QA 2026-12-27): hidden from everyone, every message kept.
+  archivedAt   DateTime?
+  archivedById String?
 
   // Default meeting link for channel huddles
   defaultMeetingLink String?
@@ -1665,12 +1671,17 @@ model ChannelPost {
   channel   CollaborationChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
   authorId  String // User ID
 
-  content  String    @db.Text
-  isPinned Boolean   @default(false)
-  isEdited Boolean   @default(false)
-  editedAt DateTime?
+  content     String    @db.Text
+  isPinned    Boolean   @default(false)
+  isEdited    Boolean   @default(false)
+  editedAt    DateTime?
+  // Deleting hides, never erases (QA 2026-12-27): the thread shows "This message was deleted.", replies stay,
+  // admins can open the text (audited). deletedById = who pressed delete.
+  deletedAt   DateTime?
+  deletedById String?
 
   replies      ChannelPostReply[]
+  edits        PostEdit[]
   reactions    PostReaction[]
   mentions     PostMention[]
   attachments  PostAttachment[]
@@ -1698,11 +1709,28 @@ model ChannelPostReply {
   reactions   PostReaction[]
   mentions    PostMention[]
   attachments PostAttachment[]
+  edits       PostEdit[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@map("channel_post_replies")
+}
+
+/// The text a post or reply had before each edit (QA 2026-12-27). Admins only, audited when opened.
+model PostEdit {
+  id              String            @id @default(cuid())
+  postId          String?
+  post            ChannelPost?      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  replyId         String?
+  reply           ChannelPostReply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  previousContent String            @db.Text
+  editedById      String
+  editedAt        DateTime          @default(now())
+
+  @@index([postId])
+  @@index([replyId])
+  @@map("post_edits")
 }
 
 model SharedDocument {
@@ -1766,13 +1794,16 @@ model PostMention {
 
 // File attachments linking SharedDocument to posts/replies
 model PostAttachment {
-  id         String            @id @default(cuid())
-  postId     String?
-  post       ChannelPost?      @relation(fields: [postId], references: [id], onDelete: Cascade)
-  replyId    String?
-  reply      ChannelPostReply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
-  documentId String
-  document   SharedDocument    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  id          String            @id @default(cuid())
+  postId      String?
+  post        ChannelPost?      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  replyId     String?
+  reply       ChannelPostReply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  documentId  String
+  document    SharedDocument    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  // Removing hides, never erases (QA 2026-12-27).
+  deletedAt   DateTime?
+  deletedById String?
 
   createdAt DateTime @default(now())
 
@@ -2237,6 +2268,7 @@ enum PaymentMethod {
   PAYPAL
   MANUAL
   INVO
+  COVERED // nothing to pay: a discount code covered it (or what was left was under the card minimum)
 }
 
 enum ProspectPaymentStatus {
@@ -2340,9 +2372,11 @@ model Prospect {
   nonRefundAcknowledgedAt DateTime?
 
   // Payment & Account
-  payment        ProspectPayment?
-  coachProfileId String?          @unique
-  coachProfile   CoachProfile?    @relation(fields: [coachProfileId], references: [id])
+  payment            ProspectPayment?
+  discountUses       DiscountUse[]
+  givenDiscountCodes DiscountCode[]   @relation("DiscountCodeGivenTo")
+  coachProfileId     String?          @unique
+  coachProfile       CoachProfile?    @relation(fields: [coachProfileId], references: [id])
 
   // Admin tracking
   assignedAdminId String?
@@ -2409,6 +2443,9 @@ model Prospect {
   orientationRemindAt       DateTime? // "remind me later" date they picked
   orientationReminderSentAt DateTime?
   orientationCheckAnswer    String?               @db.Text
+  // Coach roles (coach path, Release 2): when the link to Join last went out, and the one reminder 3 days later.
+  joinLinkSentAt            DateTime?
+  joinReminderSentAt        DateTime?
   roleTermsAcceptedAt       DateTime?
   acceptedTermsId           String?
   acceptedTerms             GetInvolvedRoleTerms? @relation(fields: [acceptedTermsId], references: [id], onDelete: Restrict)
@@ -2588,7 +2625,121 @@ model ProspectPayment {
   invoClientRequestId String?
   invoOrderId         String? @unique
 
+  // Fee + discount codes (2026-12-27). Cents; amount above stays in step with amountDueCents.
+  listPriceCents    Int?
+  discountCents     Int?
+  amountDueCents    Int?
+  // Coach roles: login at Join, fee due once Meet us is complete (dueAt), one reminder 7 days later.
+  dueAfterJoin      Boolean   @default(false)
+  dueAt             DateTime?
+  feeReminderSentAt DateTime?
+  // A refund recorded by staff (money sent back outside the app) or by Invo.
+  refundedAt        DateTime?
+  refundedById      String?
+  refundReason      String?   @db.Text
+
+  discountUses DiscountUse[]
+  attempts     PaymentAttempt[]
+
   @@map("prospect_payments")
+}
+
+enum DiscountKind {
+  PERCENT
+  AMOUNT
+  FULL
+}
+
+enum DiscountReason {
+  SCHOLARSHIP
+  PARTNER
+  EVENT
+  STAFF
+  OTHER
+}
+
+enum DiscountUseStatus {
+  HELD
+  USED
+  RELEASED
+}
+
+/// A discount code for one-time role fees. Stored uppercase. value = percent (PERCENT) or cents (AMOUNT); FULL ignores it.
+model DiscountCode {
+  id                String            @id @default(cuid())
+  code              String            @unique
+  kind              DiscountKind
+  value             Int               @default(0)
+  reason            DiscountReason
+  note              String?           @db.Text
+  roles             GetInvolvedRole[]
+  endsAt            DateTime?
+  maxUses           Int               @default(1)
+  active            Boolean           @default(true)
+  createdById       String?
+  createdBy         User?             @relation("DiscountCodeCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  // Given to one person (staff "Give a discount", or made for someone): nobody else can use it.
+  givenToProspectId String?
+  givenToProspect   Prospect?         @relation("DiscountCodeGivenTo", fields: [givenToProspectId], references: [id], onDelete: SetNull)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  uses              DiscountUse[]
+
+  @@index([givenToProspectId])
+  @@map("discount_codes")
+}
+
+/// One code applied to one payment. Counts toward maxUses while USED, or HELD with heldUntil null or in the future.
+model DiscountUse {
+  id             String            @id @default(cuid())
+  codeId         String
+  code           DiscountCode      @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  paymentId      String
+  payment        ProspectPayment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  prospectId     String
+  prospect       Prospect          @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  status         DiscountUseStatus @default(HELD)
+  heldUntil      DateTime? // null while HELD = held until staff act (manual payment)
+  listPriceCents Int
+  discountCents  Int
+  amountDueCents Int
+  usedAt         DateTime?
+  releasedAt     DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  attempts       PaymentAttempt[]
+
+  @@index([codeId, status])
+  @@index([paymentId, status])
+  @@index([prospectId])
+  @@map("discount_uses")
+}
+
+/// One row per Pay click: the webhook is matched to it by client_request_id and its amount is the one accepted.
+model PaymentAttempt {
+  id              String          @id @default(cuid())
+  paymentId       String
+  payment         ProspectPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  clientRequestId String          @unique
+  amountCents     Int
+  discountUseId   String?
+  discountUse     DiscountUse?    @relation(fields: [discountUseId], references: [id], onDelete: SetNull)
+  invoSessionId   String?
+  paidAt          DateTime?
+  createdAt       DateTime        @default(now())
+
+  @@index([paymentId])
+  @@map("payment_attempts")
+}
+
+/// Failed discount code tries (per person and per IP), so the limit holds across server instances.
+model DiscountCodeTry {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+  @@map("discount_code_tries")
 }
 
 model AdminNotification {
@@ -3650,6 +3801,14 @@ model AmbassadorGroup {
   channelId String? @unique // CollaborationChannel for the group chat
   isActive  Boolean @default(true)
 
+  // Second adult (coach path part 3): a Ready coach or an admin, never the group's own coach. In the chat and the
+  // calendar only (no register, no editing). Their login deleted: back to null, the group carries on.
+  secondAdultUserId String?
+  secondAdult       User?     @relation("GroupSecondAdult", fields: [secondAdultUserId], references: [id], onDelete: SetNull)
+  // When the current second adult was set (check-ins only ask them about meetings that started after it).
+  // Null on older groups: worked out from the last GROUP_SECOND_ADULT audit row, else createdAt, and filled in.
+  secondAdultSince  DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -3658,6 +3817,7 @@ model AmbassadorGroup {
   portfolio PortfolioSubmission[]
 
   @@index([coachId])
+  @@index([secondAdultUserId])
   @@map("ambassador_groups")
 }
 
@@ -3688,6 +3848,7 @@ model GroupSession {
   notes           String?         @db.Text
 
   attendance GroupAttendance[]
+  checkIns   MeetingCheckIn[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3695,6 +3856,29 @@ model GroupSession {
   @@unique([groupId, startsAt])
   @@index([startsAt])
   @@map("group_sessions")
+}
+
+/// After-meeting check-in (Release 3): one tap from the coach and, separately, from the second adult. Neither sees the
+/// other's answer; only admins do. NEED_HELP stays open until an admin marks it handled. Never affects Ready.
+model MeetingCheckIn {
+  id               String       @id @default(cuid())
+  sessionId        String
+  session          GroupSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  groupId          String
+  asRole           String // COACH | SECOND_ADULT
+  answer           String // GREAT | OKAY | NEED_HELP
+  secondAdultThere Boolean? // asked only when the group had someone under 18
+  answeredAt       DateTime     @default(now())
+  handledAt        DateTime?
+  handledById      String?
+
+  @@unique([sessionId, userId])
+  @@index([groupId])
+  @@index([answer, handledAt])
+  @@index([answeredAt])
+  @@map("meeting_check_ins")
 }
 
 model GroupAttendance {
@@ -4356,6 +4540,9 @@ model AmbassadorParentConsent {
   signature    String?
   relationship String?
   declinedAt   DateTime?
+  /// Set when an admin's edit makes them 18 or over before the parent said yes (QA 2026-12-27): the request
+  /// no longer blocks sign-in or approval, the link says it's no longer needed. A new request clears it.
+  closedAt     DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -4452,6 +4639,18 @@ model CoachPath {
   readyOverrideAt     DateTime?
   readyOverrideById   String?
   readyOverrideReason String?   @db.Text
+
+  // Sent once (QA 2026-12-27): the "You're approved to coach" email + bell on the first Ready (coaches already
+  // Ready get it filled in silently, never emailed), and the admins' "send the background check form" bell.
+  approvedNoticeAt  DateTime?
+  finalCheckAskedAt DateTime?
+
+  // Pause (Release 3): an admin pauses a coach while something is looked into. No finding needed. While paused the
+  // coach counts as not Ready everywhere (readyAt is left alone), hosts nothing and can't post or message in the
+  // collaboration area. Unpause puts everything back. pauseReason is staff-only.
+  pausedAt    DateTime?
+  pausedById  String?
+  pauseReason String?   @db.Text
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

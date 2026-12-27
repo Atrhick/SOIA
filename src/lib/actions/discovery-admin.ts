@@ -5,19 +5,20 @@
  * Admins can do everything. A coach who is a host can manage their own availability and
  * days off, and record or cancel the calls they host. Choosing hosts and moving calls stay admin-only.
  */
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
 import prisma from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import type { Session } from 'next-auth'
 import { sendEmail } from '@/lib/email'
-import { AgeRangeValue, CALL_MINUTES, GetInvolvedRoleValue, MAX_NO_SHOWS, dayKeyIn, generateSlots, isDayKey, isGetInvolvedRole, pickHost, rolesForAge } from '@/lib/get-involved/core'
+import { AgeRangeValue, CALL_MINUTES, GetInvolvedRoleValue, MAX_NO_SHOWS, coachAnswerErrors, coachQuestionsToAsk, dayKeyIn, generateSlots, isCoachRole, isDayKey, isGetInvolvedRole, pickHost, rolesForAge, AGE_ON_CALL_UNDER_18 } from '@/lib/get-involved/core'
 import { validateCallRecord } from '@/lib/get-involved/call-record'
-import { sendAssessmentInviteAfterCall, sendGiveLinkAfterCall, tellInviterRoleChosen } from '@/lib/get-involved/call-outcome'
+import { sendAssessmentInviteAfterCall, sendCoachJoinLinkAfterCall, sendGiveLinkAfterCall, tellInviterRoleChosen } from '@/lib/get-involved/call-outcome'
 import * as mail from '@/lib/get-involved/emails'
 import { afterNotAFitEmails, chooseRole, markNotAFit } from '@/lib/get-involved/journey'
 import { listRoleConfigs } from '@/lib/get-involved/roles'
-import { afterCancelEmails, busyBlocks, eligibleHosts, emailInviter, isStatusConflict, journeyUrl, mustTransition, upcomingCounts } from '@/lib/get-involved/server'
+import { afterCancelEmails, busyBlocks, eligibleHosts, emailInviter, isStatusConflict, journeyUrl, mustTransition, notifyAdmins, upcomingCounts } from '@/lib/get-involved/server'
 import { afterStaffMoveEmails, blockedDaysByUser, bookedCallsOnDays, countWaitingProspects, hostsForSlots, lockBookings, notifyWaitingProspects, openSlotsWithBlocks } from '@/lib/get-involved/discovery-slots'
 
 type Result = { success: true } | { error: string }
@@ -135,6 +136,7 @@ const mySettingsSchema = z.object({
 
 /** A host (admin or coach) updates their own time zone and meeting link. Age ranges and on/off stay with admins. */
 export async function saveMyHostSettings(input: z.input<typeof mySettingsSchema>): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireStaff()
   if (!g.session) return { error: g.error }
   const parsed = mySettingsSchema.safeParse(input)
@@ -165,6 +167,7 @@ const windowSchema = z.object({
 
 /** Replace a host's weekly availability. Admins can edit anyone's; a coach host edits their own. */
 export async function saveAvailability(hostUserId: string, windows: z.input<typeof windowSchema>[]): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireHostAccess(hostUserId)
   if (!g.session) return { error: g.error }
   const parsed = z.array(windowSchema).max(50).safeParse(windows)
@@ -194,6 +197,8 @@ const recordSchema = z.object({
   parentAttended: z.boolean().nullable().optional().default(null),
   parentName: z.string().trim().max(200).optional().default(''),
   parentRelationship: z.string().trim().max(40).optional().default(''),
+  /** Coach roles: the host's typed answers to the role's questions, in order (coach path, Release 2). */
+  coachAnswers: z.array(z.string().max(4000)).max(10).optional().default([]),
 })
 export type CallRecordPayload = z.input<typeof recordSchema>
 type RecordResult = { success: true; message: string } | { error: string; fieldErrors?: Record<string, string> }
@@ -206,16 +211,60 @@ function refreshCall(callId: string, prospectId: string) {
   revalidatePath('/admin/prospects')
 }
 
+/**
+ * No age on file (QA 2026-12-27): the host asks on the call and saves it here; the roles then appear. Only
+ * while the prospect has no age (never changes one), only adult ranges. "Under 18" saves nothing: the host is
+ * told a parent must sign them up first, and admins get a notice (first name only).
+ */
+export async function setAgeOnCall(callId: string, ageRange: string): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
+  const g = await requireStaff()
+  if (!g.session) return { error: g.error }
+  const call = await prisma.discoveryCall.findUnique({ where: { id: String(callId ?? '') }, select: { id: true, hostId: true, prospect: { select: { id: true, firstName: true, ageRange: true } } } })
+  if (!call) return { error: 'Call not found.' }
+  if (!canActOnCall(g, call)) return { error: NOT_YOUR_CALL }
+  const p = AGE.safeParse(ageRange)
+  if (!p.success) return { error: 'Choose their age.' }
+  if (call.prospect.ageRange) return { error: 'Their age is already on file. Please reload.' }
+  if (p.data === 'UNDER_18') {
+    // Once per call: pressing it again tells the host again but never repeats the admins' notice.
+    const told = await prisma.auditLog.count({ where: { action: 'PROSPECT_UNDER18_ON_CALL', entityType: 'DiscoveryCall', entityId: call.id } })
+    if (told) return { error: AGE_ON_CALL_UNDER_18 }
+    await prisma.auditLog.create({ data: { userId: g.session.user.id, action: 'PROSPECT_UNDER18_ON_CALL', entityType: 'DiscoveryCall', entityId: call.id, details: JSON.stringify({ prospectId: call.prospect.id }) } })
+    await notifyAdmins('Under 18 on a discovery call', `${call.prospect.firstName} said on their call that they are under 18, but signed up without a parent. Nothing was saved; a parent needs to sign them up.`, call.prospect.id).catch(() => {})
+    return { error: AGE_ON_CALL_UNDER_18 }
+  }
+  const r = await prisma.prospect.updateMany({ where: { id: call.prospect.id, ageRange: null }, data: { ageRange: p.data } })
+  if (!r.count) return { error: 'Their age is already on file. Please reload.' }
+  await prisma.auditLog.create({ data: { userId: g.session.user.id, action: 'PROSPECT_AGE_SET_ON_CALL', entityType: 'Prospect', entityId: call.prospect.id, details: JSON.stringify({ callId: call.id, ageRange: p.data }) } })
+  refreshCall(call.id, call.prospect.id)
+  return { success: true }
+}
+
 async function allowedRolesFor(ageRange: string | null) {
   return rolesForAge(await listRoleConfigs(), ageRange)
 }
 
 /** After the transaction: email the next step for the role and tell the inviter. */
-async function afterRoleChosen(p: { id: string; firstName: string; lastName: string; invitedById: string | null }, chosen: { status: string; config: { label: string } }, hostId: string) {
+/** Returns false only when a coach's link to Join could not be emailed (the host is told). */
+async function afterRoleChosen(p: { id: string; firstName: string; lastName: string; invitedById: string | null }, chosen: { status: string; config: { label: string } }, hostId: string): Promise<boolean> {
   const sponsor = chosen.status === 'DONATION_HANDOFF'
+  const coach = chosen.status === 'ORIENTATION_COMPLETED'
+  let sent = true
   if (sponsor) await sendGiveLinkAfterCall(p.id)
+  else if (coach) sent = await sendCoachJoinLinkAfterCall(p.id)
   else await sendAssessmentInviteAfterCall(p.id, hostId)
-  await tellInviterRoleChosen(p, chosen.config.label, sponsor)
+  await tellInviterRoleChosen(p, chosen.config.label, sponsor, coach)
+  return sent
+}
+
+/** "Saved. We emailed ..." for the chosen role. */
+function roleSavedMessage(firstName: string, chosen: { status: string; config: { label: string } }, minor: boolean, sent = true): string {
+  if (chosen.status === 'DONATION_HANDOFF') return `Saved. We sent ${firstName} the giving page.`
+  if (chosen.status === 'ORIENTATION_COMPLETED') return sent
+    ? `Saved. We emailed ${firstName} the link to join as ${chosen.config.label}.`
+    : `Saved as ${chosen.config.label}, but the email with the link to join didn't go out. An admin can send it again with "Resend the link to join" on their record.`
+  return `Saved. We emailed ${firstName} the ${chosen.config.label} questions${minor ? ' and copied their parent' : ''}.`
 }
 
 /**
@@ -223,6 +272,7 @@ async function afterRoleChosen(p: { id: string; firstName: string; lastName: str
  * under, and the role, which sends the assessment), No-show, Not a fit, or Reschedule.
  */
 export async function saveCallRecord(callId: string, input: CallRecordPayload): Promise<RecordResult> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireStaff()
   if (!g.session) return { error: g.error }
   const parsed = recordSchema.safeParse(input)
@@ -239,6 +289,12 @@ export async function saveCallRecord(callId: string, input: CallRecordPayload): 
     { outcome: d.outcome, role: (d.role || null) as GetInvolvedRoleValue | null, topics: d.topics, notes: d.notes, parentAttended: d.parentAttended, parentName: d.parentName, parentRelationship: d.parentRelationship },
     { minor, started: call.startsAt <= now, allowedRoles: allowed.map((c) => c.role) },
   )
+  // Coach roles: the host types the answers to the role's questions here (no assessment email).
+  if (d.outcome === 'KEPT' && d.role && isCoachRole(d.role)) {
+    const cfg = allowed.find((c) => c.role === d.role)
+    const problem = cfg ? coachAnswerErrors(coachQuestionsToAsk(cfg.questions).length, d.coachAnswers) : null
+    if (problem) fieldErrors.coachAnswers = problem
+  }
   if (Object.keys(fieldErrors).length) return { error: Object.values(fieldErrors)[0], fieldErrors }
   const by = g.session.user.id
   const name = `${p.firstName} ${p.lastName}`
@@ -310,7 +366,7 @@ export async function saveCallRecord(callId: string, input: CallRecordPayload): 
       const r = await tx.discoveryCall.updateMany({ where: { id: call.id, status: 'BOOKED' }, data: kept })
       if (r.count === 0) throw new Error('STALE')
       if (role) {
-        const c = await chooseRole(tx, p.id, role, by)
+        const c = await chooseRole(tx, p.id, role, by, isCoachRole(role) ? d.coachAnswers : null)
         if (!c.ok) throw new Error(`ROLE:${c.error}`)
         return c
       }
@@ -324,9 +380,9 @@ export async function saveCallRecord(callId: string, input: CallRecordPayload): 
     throw e
   }
   if (chosen?.ok) {
-    await afterRoleChosen(p, chosen, by)
+    const sent = await afterRoleChosen(p, chosen, by)
     refreshCall(call.id, p.id)
-    return { success: true, message: chosen.status === 'DONATION_HANDOFF' ? `Saved. We sent ${p.firstName} the giving page.` : `Saved. We emailed ${p.firstName} the ${chosen.config.label} questions${minor ? ' and copied their parent' : ''}.` }
+    return { success: true, message: roleSavedMessage(p.firstName, chosen, minor, sent) }
   }
   await emailInviter(p.invitedById, name, 'had their discovery call')
   refreshCall(call.id, p.id)
@@ -336,6 +392,7 @@ export async function saveCallRecord(callId: string, input: CallRecordPayload): 
 const afterCallSchema = z.object({
   decision: z.string().min(1).max(40),
   notes: z.string().trim().max(4000).optional().default(''),
+  coachAnswers: z.array(z.string().max(4000)).max(10).optional().default([]),
 })
 
 /**
@@ -343,6 +400,7 @@ const afterCallSchema = z.object({
  * (sends the assessment) or close as Not a fit. Changing an existing role is done on the prospect record.
  */
 export async function decideAfterCall(callId: string, input: z.input<typeof afterCallSchema>): Promise<RecordResult> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireStaff()
   if (!g.session) return { error: g.error }
   const parsed = afterCallSchema.safeParse(input)
@@ -365,21 +423,28 @@ export async function decideAfterCall(callId: string, input: z.input<typeof afte
 
   const allowed = (await allowedRolesFor(p.ageRange)).map((c) => c.role as string)
   if (!isGetInvolvedRole(decision) || !allowed.includes(decision)) return { error: 'That role is not open to this age range.', fieldErrors: { role: 'That role is not open to this age range.' } }
+  const coachRole = isCoachRole(decision)
+  if (coachRole) {
+    const cfg = (await allowedRolesFor(p.ageRange)).find((c) => c.role === decision)
+    const problem = cfg ? coachAnswerErrors(coachQuestionsToAsk(cfg.questions).length, parsed.data.coachAnswers) : null
+    if (problem) return { error: problem, fieldErrors: { coachAnswers: problem } }
+  }
   const chosen = await prisma.$transaction(async (tx) => {
-    const c = await chooseRole(tx, p.id, decision, by)
+    const c = await chooseRole(tx, p.id, decision, by, coachRole ? parsed.data.coachAnswers : null)
     if (c.ok && notes) await tx.prospectNote.create({ data: { prospectId: p.id, authorId: by, body: notes } })
     return c
   })
   if (!chosen.ok) return { error: chosen.error }
-  await afterRoleChosen(p, chosen, by)
+  const sent = await afterRoleChosen(p, chosen, by)
   refreshCall(call.id, p.id)
-  return { success: true, message: chosen.status === 'DONATION_HANDOFF' ? `Saved. We sent ${p.firstName} the giving page.` : `Saved. We emailed ${p.firstName} the ${chosen.config.label} questions.` }
+  return { success: true, message: roleSavedMessage(p.firstName, chosen, p.ageRange === 'UNDER_18', sent) }
 }
 
 const staffCancelSchema = z.object({ reason: z.string().trim().max(300).optional().default(''), noParent: z.boolean().optional().default(false) })
 
 /** Staff cancel (including "no parent joined, reschedule"). The prospect gets a link to pick a new time. */
 export async function staffCancelCall(callId: string, input: z.input<typeof staffCancelSchema>): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireStaff()
   if (!g.session) return { error: g.error }
   const parsed = staffCancelSchema.safeParse(input)
@@ -418,6 +483,7 @@ type MessageResult = { success: true; message: string } | { error: string }
 
 /** Block off one whole day for a host. No new slots that day; calls already booked stay and are listed. */
 export async function blockDiscoveryDate(hostUserId: string, input: z.input<typeof blockSchema>): Promise<MessageResult> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireHostAccess(hostUserId)
   if (!g.session) return { error: g.error }
   const parsed = blockSchema.safeParse(input)
@@ -444,6 +510,7 @@ export async function blockDiscoveryDate(hostUserId: string, input: z.input<type
 }
 
 export async function unblockDiscoveryDate(hostUserId: string, day: string): Promise<Result> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await requireHostAccess(hostUserId)
   if (!g.session) return { error: g.error }
   if (typeof day !== 'string' || !isDayKey(day)) return { error: 'Pick a date' }

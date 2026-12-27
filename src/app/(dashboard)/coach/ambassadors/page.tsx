@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { auth } from '@/lib/auth'
+import { pausedRefusalFor } from '@/lib/coach-path/paused'
+import { withoutContact } from '@/lib/coach-path/contact-hidden'
 import prisma from '@/lib/prisma'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -39,7 +41,9 @@ export default async function AmbassadorsPage({
     redirect('/login')
   }
 
-  const allAmbassadors = await getAmbassadors(session.user.id)
+  // Pause (Release 3): no contact details while paused.
+  const paused = await pausedRefusalFor(session.user)
+  const allAmbassadors = (await getAmbassadors(session.user.id)).map((a) => (paused ? withoutContact(a) : a))
 
   // Filter ambassadors based on search params
   let ambassadors = allAmbassadors

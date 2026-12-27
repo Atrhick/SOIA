@@ -66,6 +66,22 @@ export async function notifyDirectMessage(channelId: string, authorId: string, c
   }
 }
 
+/**
+ * A message was deleted or edited (QA 2026-12-27): any bell notice showing its old text shows the new words
+ * instead (read or not; the unread-message email reads these). A phone notification already sent can't be
+ * taken back. Never throws.
+ */
+export async function replaceMessagePreview(channelId: string, oldContent: string, newContent: string): Promise<void> {
+  try {
+    await prisma.adminNotification.updateMany({
+      where: { type: 'MESSAGE', entityId: channelId, message: messagePreview(oldContent) },
+      data: { message: messagePreview(newContent) },
+    })
+  } catch (e) {
+    console.error('[MESSAGES] preview update failed', e)
+  }
+}
+
 /** They opened the conversation: mark its bell notices read. Never throws. */
 export async function markDirectMessageNoticesRead(channelId: string, userId: string): Promise<void> {
   try {

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+// Pause (Release 3) is tested in pause-policy.test.ts and collaboration-minor.test.ts; nobody here is paused.
+vi.mock('@/lib/coach-path/paused', () => ({ refuseIfPaused: async () => null, pausedRefusalFor: async () => null }))
 
 // Event plans Phase 3, staff guest actions (QA round 3):
 // - N1: "Add even though the event is full" (overCapacity) is FULL access only, enforced on the server;

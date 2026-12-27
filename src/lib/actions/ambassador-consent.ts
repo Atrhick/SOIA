@@ -10,7 +10,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import { clientIp, rateLimited } from '@/lib/get-involved/server'
-import { canResend, confirmOutcome, declineOutcome, hashConsentToken, looksLikeToken, RELATIONSHIPS, RESEND_MAX, RESEND_WINDOW_MS } from '@/lib/ambassador-consent/core'
+import { canResend, CONSENT_CLOSED_LINE, confirmOutcome, declineOutcome, hashConsentToken, looksLikeToken, RELATIONSHIPS, RESEND_MAX, RESEND_WINDOW_MS } from '@/lib/ambassador-consent/core'
 import { emailParentLink, noticeToTeam, openConsentRequest } from '@/lib/ambassador-consent/server'
 import { canSignInEmail } from '@/lib/ambassador-consent/emails'
 
@@ -28,7 +28,7 @@ const consentSchema = z.object({
 const rowByToken = (token: string) =>
   prisma.ambassadorParentConsent.findUnique({
     where: { tokenHash: hashConsentToken(token) },
-    select: { id: true, ambassadorId: true, tokenHash: true, requestedAt: true, givenAt: true, declinedAt: true },
+    select: { id: true, ambassadorId: true, tokenHash: true, requestedAt: true, givenAt: true, declinedAt: true, closedAt: true },
   })
 
 /** The parent's "I agree". Records consent with their typed name and relationship; safe to click twice. */
@@ -42,13 +42,14 @@ export async function confirmParentConsent(token: string, formData: FormData): P
   const now = new Date()
   const outcome = confirmOutcome(row, now)
   if (outcome === 'ALREADY_GIVEN') return { success: true }
+  if (outcome === 'CLOSED') return { error: CONSENT_CLOSED_LINE }
   if (outcome === 'EXPIRED') return { error: EXPIRED }
   if (outcome !== 'OK' || !row) return { error: INVALID }
 
   // Guarded write: a second click, a decline or a new link committed meanwhile makes this a no-op.
   const done = await prisma.$transaction(async (tx) => {
     const r = await tx.ambassadorParentConsent.updateMany({
-      where: { id: row.id, tokenHash: row.tokenHash, givenAt: null, declinedAt: null },
+      where: { id: row.id, tokenHash: row.tokenHash, givenAt: null, declinedAt: null, closedAt: null },
       data: { givenAt: now, signature: parsed.data.signature, relationship: parsed.data.relationship },
     })
     if (r.count !== 1) return false
@@ -79,9 +80,10 @@ export async function declineParentConsentForAmbassador(token: string): Promise<
   const outcome = declineOutcome(row, now)
   if (outcome === 'ALREADY_DECLINED') return { success: true }
   if (outcome === 'ALREADY_GIVEN') return { error: 'Consent was already given. Reply to any of our emails to withdraw it.' }
+  if (outcome === 'CLOSED') return { error: CONSENT_CLOSED_LINE }
   if (outcome === 'EXPIRED') return { error: EXPIRED }
   if (outcome !== 'OK' || !row) return { error: INVALID }
-  const r = await prisma.ambassadorParentConsent.updateMany({ where: { id: row.id, tokenHash: row.tokenHash, givenAt: null, declinedAt: null }, data: { declinedAt: now } })
+  const r = await prisma.ambassadorParentConsent.updateMany({ where: { id: row.id, tokenHash: row.tokenHash, givenAt: null, declinedAt: null, closedAt: null }, data: { declinedAt: now } })
   if (r.count !== 1) {
     const again = await prisma.ambassadorParentConsent.findUnique({ where: { id: row.id }, select: { declinedAt: true } })
     return again?.declinedAt ? { success: true } : { error: INVALID }
@@ -103,8 +105,9 @@ export async function resendParentConsent(
   if (!session || session.user.role !== 'ADMIN') return { error: 'Unauthorized' }
   if (session.user.isImpersonating) return { error: 'You can’t do this while viewing as someone else.' }
   const id = String(ambassadorId ?? '')
-  const row = await prisma.ambassadorParentConsent.findUnique({ where: { ambassadorId: id }, select: { givenAt: true, requestedAt: true, declinedAt: true } })
+  const row = await prisma.ambassadorParentConsent.findUnique({ where: { ambassadorId: id }, select: { givenAt: true, requestedAt: true, declinedAt: true, closedAt: true } })
   if (!row) return { error: 'This ambassador doesn’t have a parent consent request.' }
+  if (row.closedAt && !row.givenAt) { const closed = canResend(row, new Date()); if (!closed.ok) return { error: closed.reason } }
   // Asking again after a "no" clears that answer, so the admin must confirm it first.
   if (row.declinedAt && !row.givenAt && !opts.askAgainAfterNo) return { error: 'The parent said no. Confirm that you want to ask them again.', saidNoOn: row.declinedAt.toISOString() }
   const check = canResend(row, new Date())

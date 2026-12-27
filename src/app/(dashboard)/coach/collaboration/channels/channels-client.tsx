@@ -1,5 +1,6 @@
 'use client'
 
+import { MessageText } from '@/components/collaboration/message-text'
 import { useEffect, useState } from 'react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -262,8 +263,8 @@ export function ChannelsClient({
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="p-2 bg-blue-100 rounded-lg">
                   {selectedChannel.isPrivate ? (
                     <Lock className="h-5 w-5 text-blue-600" />
@@ -271,8 +272,8 @@ export function ChannelsClient({
                     <Hash className="h-5 w-5 text-blue-600" />
                   )}
                 </div>
-                <div>
-                  <CardTitle className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <CardTitle className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
                     {selectedChannel.name}
                     {selectedChannel.isPrivate && (
                       <Badge variant="secondary" className="text-xs">Private</Badge>
@@ -363,7 +364,7 @@ export function ChannelsClient({
                               Pinned
                             </div>
                           )}
-                          <p className="text-sm whitespace-pre-wrap mt-1">{renderMentions(post.content)}</p>
+                          <MessageText item={post} kind="post" className="text-sm whitespace-pre-wrap mt-1">{renderMentions(post.content)}</MessageText>
                         </div>
                       </div>
                     </div>
@@ -393,14 +394,14 @@ export function ChannelsClient({
                               <span className="text-xs text-gray-500">{formatDate(reply.createdAt)}</span>
                               {reply.isEdited && <span className="text-xs text-gray-500">(edited)</span>}
                             </div>
-                            <p className="text-sm ml-8">{renderMentions(reply.content)}</p>
+                            <MessageText item={reply} kind="reply" className="text-sm ml-8">{renderMentions(reply.content)}</MessageText>
                           </div>
                         ))}
                       </div>
                     )}
 
-                    {/* Reply Input */}
-                    {showReplyFor === post.id ? (
+                    {/* Reply Input (none on a deleted message; its replies stay readable) */}
+                    {(post as { deleted?: boolean }).deleted ? null : showReplyFor === post.id ? (
                       <div className="mt-3 ml-11 flex gap-2">
                         <MentionInput
                           value={replyContent[post.id] || ''}
@@ -488,9 +489,9 @@ export function ChannelsClient({
                 <button
                   key={channel.id}
                   onClick={() => handleSelectChannel(channel)}
-                  className="w-full flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors text-left"
+                  className="w-full flex items-center justify-between gap-3 flex-wrap p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors text-left"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <div className="p-2 bg-blue-100 rounded-lg">
                       {channel.isPrivate ? (
                         <Lock className="h-4 w-4 text-blue-600" />
@@ -498,9 +499,9 @@ export function ChannelsClient({
                         <Hash className="h-4 w-4 text-blue-600" />
                       )}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{channel.name}</span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium [overflow-wrap:anywhere]">{channel.name}</span>
                         {channel.isPrivate && (
                           <Badge variant="secondary" className="text-xs">Private</Badge>
                         )}

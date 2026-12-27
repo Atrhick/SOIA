@@ -1,5 +1,6 @@
 'use client'
 
+import { MessageText } from '@/components/collaboration/message-text'
 import { useState, useEffect } from 'react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -414,7 +415,7 @@ export function CollaborationAdminClient({
                       {!message.isCurrentUser && (
                         <p className="text-xs font-medium mb-1 opacity-70">{message.authorName}</p>
                       )}
-                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                      <MessageText item={message} kind="post" className="text-sm whitespace-pre-wrap">{message.content}</MessageText>
                       <p className={`text-xs mt-1 ${message.isCurrentUser ? 'opacity-70' : 'text-gray-500'}`}>
                         {formatDate(message.createdAt)}
                       </p>
@@ -531,9 +532,9 @@ export function CollaborationAdminClient({
                 {channels.map((channel) => (
                   <div
                     key={channel.id}
-                    className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
+                    className="flex items-center justify-between gap-3 flex-wrap p-3 bg-gray-50 rounded-lg"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <div className="p-2 bg-blue-100 rounded-lg">
                         {channel.isPrivate ? (
                           <Lock className="h-4 w-4 text-blue-600" />
@@ -541,9 +542,9 @@ export function CollaborationAdminClient({
                           <Hash className="h-4 w-4 text-blue-600" />
                         )}
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{channel.name}</span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium [overflow-wrap:anywhere]">{channel.name}</span>
                           {channel.isPrivate && (
                             <Badge variant="secondary" className="text-xs">Private</Badge>
                           )}

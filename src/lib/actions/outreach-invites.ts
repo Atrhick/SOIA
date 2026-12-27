@@ -7,6 +7,7 @@
  * silently). Every SENT invitation is also logged as an OutreachShare (EMAIL, FIRST) so it counts for
  * the day and shows up in Follow-ups.
  */
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import crypto from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
@@ -54,6 +55,7 @@ const schema = z.object({
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export async function sendInvites(input: unknown): Promise<Response> {
+  { const paused = await refuseIfPaused(); if (paused) return { ok: false as const, error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || (session.user.role !== 'COACH' && session.user.role !== 'AMBASSADOR')) return { ok: false, error: 'Unauthorized' }
   if (session.user.isImpersonating) return { ok: false, error: 'Switch back to your own account to send invitations.' }

@@ -1,5 +1,6 @@
 'use server'
 
+import { validYmd } from '@/lib/ambassador-age/core'
 import { forgetLogin } from '@/lib/login-status'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -10,8 +11,7 @@ import { ageOn } from '@/lib/messaging/guardians'
 import bcrypt from 'bcryptjs'
 import { upcomingHostCallsError, upcomingHostedCallsWhere } from '@/lib/prospect-pipeline'
 import { ROLE_VIEW_NAMES, SWITCHABLE_ROLES, rolesOf, splitRoles } from '@/lib/roles'
-import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
-import { COACH_NOT_READY } from '@/lib/coach-path/core'
+import { newAmbassadorRefusal } from '@/lib/coach-path/server'
 
 const createUserSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -135,11 +135,15 @@ export async function createUser(formData: FormData) {
     // Email them a one-time link to set their own password. After the user is
     // created, so a mail failure can never roll back the account - the admin
     // still has the password they typed as a fallback.
-    const invite = await sendWelcomeInvite(
-      user.id,
-      validated.data.firstName || '',
-      validated.data.role.toLowerCase()
-    )
+    // An ambassador made here has no ambassador profile yet, so the link would lead nowhere: hold the email until a
+    // coach adds them as an ambassador (QA 2026-12-27). The form says so.
+    const invite = validated.data.role === 'AMBASSADOR'
+      ? { sent: false, error: undefined }
+      : await sendWelcomeInvite(
+          user.id,
+          validated.data.firstName || '',
+          validated.data.role.toLowerCase()
+        )
 
     revalidatePath('/admin/users')
     return {
@@ -504,7 +508,8 @@ export async function setUserRoles(input: z.infer<typeof setRolesSchema>) {
   // only for someone 18 or over. Without a date of birth isMinor() can't tell, and they'd be treated as an adult.
   let ambassadorDob: Date | null = null
   if (needsAmbassador) {
-    const dob = parsed.data.dateOfBirth ? new Date(`${parsed.data.dateOfBirth}T12:00:00Z`) : null
+    // A real calendar day only: 2001-02-31 is refused, not rolled over to March (QA).
+    const dob = parsed.data.dateOfBirth && validYmd(parsed.data.dateOfBirth) ? new Date(`${parsed.data.dateOfBirth}T12:00:00Z`) : null
     if (!dob || Number.isNaN(dob.getTime()) || dob > new Date()) return { error: 'Add their date of birth first' }
     if (ageOn(dob, new Date()) < 18) return { error: UNDER_18_ROLES_LINE }
     ambassadorDob = dob
@@ -517,7 +522,8 @@ export async function setUserRoles(input: z.infer<typeof setRolesSchema>) {
     // Coach path: the coach who leads them must be Ready. 'SELF' = their own coach profile, which must be Ready too
     // (a coach profile made in this same step never is).
     const leadCoachId = ambassadorCoachId === 'SELF' ? user.coachProfile?.id ?? null : ambassadorCoachId
-    if (!(await coachMayTakeYoungPeople(leadCoachId))) return { error: COACH_NOT_READY }
+    const refusal = await newAmbassadorRefusal(leadCoachId, true)
+    if (refusal) return { error: refusal }
   }
 
   try {

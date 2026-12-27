@@ -410,3 +410,10 @@ table {
   text-decoration: underline;
   text-decoration-thickness: 2px;
 }
+
+/* Coach path: the Coach Ready badge pops in once, small, and only for people who haven't asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .coach-badge-in {
+    animation: scale-in 0.4s ease-out both;
+  }
+}

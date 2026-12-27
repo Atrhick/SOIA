@@ -5,9 +5,12 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { markJourneyPaymentReceived } from '@/lib/actions/journey-join'
+import { recordRefund, removePaymentDiscount } from '@/lib/actions/discount-codes'
+import { REFUND_DEACTIVATE_LINE, REFUND_RECORD_CONFIRM } from '@/lib/discounts/core'
 
 export interface PaymentRow {
   prospectId: string; name: string; email: string; phone: string | null; role: string; amount: string; method: string; status: string
+  paymentId: string; coachFee: boolean; priceNote: string | null; dueCents: number; code: string | null; refundRule: string | null; refundReason: string | null; refundable: boolean
   prospectStatus: string; loginCreated: boolean; acceptedAt: string | null; paidAt: string | null; reference: string | null; failureReason: string | null; inviter: string | null
 }
 
@@ -42,9 +45,13 @@ export function JourneyPaymentsClient({ rows }: { rows: PaymentRow[] }) {
                 <div className="min-w-0">
                   <p className="font-semibold text-gray-900"><Link href={`/admin/prospects/${r.prospectId}`} className="hover:underline">{r.name}</Link></p>
                   <p className="text-xs text-gray-600 break-words">{r.role} · {r.amount}{r.paidAt ? ` · Paid ${day(r.paidAt)}` : ''}{r.reference ? ` · Ref: ${r.reference}` : ''}{r.failureReason ? ` · ${r.failureReason}` : ''}</p>
+                  {r.priceNote && <p className="text-xs text-gray-600">{r.priceNote}</p>}
                   {r.status === 'COMPLETED' && !r.loginCreated && <p className="text-xs text-orange-800">Login not created yet: they can finish from their Join link.</p>}
+                  {r.refundRule && r.status === 'COMPLETED' && r.refundable && <p className="text-xs text-gray-700">{r.refundRule}</p>}
+                  {r.status === 'REFUNDED' && r.refundReason && <p className="text-xs text-gray-600">Refund reason: {r.refundReason}</p>}
+                  {r.refundable && <RefundButton r={r} onDone={setDone} />}
                 </div>
-                <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${BADGE[r.status] ?? 'bg-gray-100 text-gray-700'}`}>{LABEL[r.status] ?? r.status}</span>
+                <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${BADGE[r.status] ?? 'bg-gray-100 text-gray-700'}`}>{r.method === 'COVERED' && r.status === 'COMPLETED' ? 'Covered' : LABEL[r.status] ?? r.status}</span>
               </li>
             ))}
           </ul>
@@ -92,7 +99,9 @@ function WaitingCard({ r, onDone }: { r: PaymentRow; onDone: (msg: string) => vo
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-semibold text-gray-900"><Link href={`/admin/prospects/${r.prospectId}`} className="hover:underline">{r.name}</Link></p>
-          <p className="text-sm text-gray-700">{r.role} · <strong>{r.amount}</strong></p>
+          <p className="text-sm text-gray-700">{r.coachFee ? 'Fee due · ' : ''}{r.role} · <strong>{r.amount}</strong></p>
+          {r.priceNote && <p className="text-xs text-gray-600">{r.priceNote}</p>}
+          {r.refundRule && <p className="text-xs text-gray-700">{r.refundRule}</p>}
           <p className="text-xs text-gray-600 break-all">
             <a className="text-primary-700 hover:underline" href={`mailto:${r.email}`}>{r.email}</a>{r.phone && <> · <a className="text-primary-700 hover:underline" href={`tel:${r.phone}`}>{r.phone}</a></>}
           </p>
@@ -105,6 +114,7 @@ function WaitingCard({ r, onDone }: { r: PaymentRow; onDone: (msg: string) => vo
         className={`h-10 px-4 rounded-lg text-sm font-semibold disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 ${open ? 'border border-gray-300 bg-white text-gray-800' : 'bg-primary-700 hover:bg-primary-800 text-white'}`}>
         Mark payment received
       </button>
+      {r.code && <RemoveCodeButton r={r} onDone={onDone} />}
       {open && (
         <div id={panelId} onKeyDown={(e) => { if (e.key === 'Escape' && !busy) { e.preventDefault(); close() } }} className="rounded-lg bg-gray-50 border border-gray-200 p-3 space-y-3">
           <div>
@@ -112,7 +122,9 @@ function WaitingCard({ r, onDone }: { r: PaymentRow; onDone: (msg: string) => vo
             <input ref={inputRef} id={ref} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={200} placeholder="e.g. Cheque 1042 or Zelle confirmation"
               className="w-full h-10 rounded-lg border border-gray-300 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary-600" />
           </div>
-          <p className="text-sm text-gray-700">This records {r.amount} as paid, creates {r.name.split(' ')[0]}&apos;s login and emails them how to sign in.</p>
+          <p className="text-sm text-gray-700">{r.coachFee
+            ? <>This records {r.amount.split(' · ')[0]} as paid and emails {r.name.split(' ')[0]} a receipt. They already have their login.</>
+            : <>This records {r.amount.split(' · ')[0]} as paid, creates {r.name.split(' ')[0]}&apos;s login and emails them how to sign in.</>}</p>
           {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={confirm} disabled={busy}
@@ -125,5 +137,56 @@ function WaitingCard({ r, onDone }: { r: PaymentRow; onDone: (msg: string) => vo
         </div>
       )}
     </li>
+  )
+}
+
+function RemoveCodeButton({ r, onDone }: { r: PaymentRow; onDone: (msg: string) => void }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  return (
+    <span className="ml-2 inline-flex flex-wrap items-center gap-2">
+      <button type="button" disabled={busy} onClick={async () => {
+        setBusy(true); setErr(null)
+        const res = await removePaymentDiscount(r.paymentId).catch(() => ({ error: 'Something went wrong. Please try again.' }))
+        if ('error' in res) setErr(res.error); else { onDone(res.message); router.refresh() }
+        setBusy(false)
+      }} className="h-10 px-3 rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-800 disabled:opacity-60">
+        Remove code {r.code}
+      </button>
+      {err && <span role="alert" className="text-sm text-red-700">{err}</span>}
+    </span>
+  )
+}
+
+/** "Record a refund": the money was sent back outside the app. The login and coach path stay. */
+export function RefundButton({ r, onDone }: { r: Pick<PaymentRow, 'paymentId' | 'amount' | 'coachFee'>; onDone: (msg: string) => void }) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const id = `refund-${r.paymentId}`
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="mt-1 text-xs font-semibold text-primary-700 underline underline-offset-2">Record a refund</button>
+  return (
+    <div className="mt-2 rounded-lg bg-gray-50 border border-gray-200 p-3 space-y-2 max-w-md">
+      <label htmlFor={id} className="block text-sm font-semibold text-gray-700">Why was it refunded?</label>
+      <input id={id} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} autoFocus
+        className="w-full h-10 rounded-lg border border-gray-300 px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary-600" />
+      <p className="text-sm text-gray-800 font-medium">{REFUND_RECORD_CONFIRM}</p>
+      {r.coachFee && <p className="text-xs text-gray-600">{REFUND_DEACTIVATE_LINE}</p>}
+      {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={busy || reason.trim().length < 3} onClick={async () => {
+          setBusy(true); setErr(null)
+          const res = await recordRefund({ paymentId: r.paymentId, reason }).catch(() => ({ error: 'Something went wrong. Please try again.' }))
+          if ('error' in res) setErr(res.error); else { onDone(res.message); setOpen(false); router.refresh() }
+          setBusy(false)
+        }} className="h-10 px-4 rounded-lg bg-gray-900 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-60">
+          {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Record the refund of {r.amount.split(' · ')[0]}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} disabled={busy} className="h-10 px-4 rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-800">Cancel</button>
+      </div>
+    </div>
   )
 }

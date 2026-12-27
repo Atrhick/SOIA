@@ -2,7 +2,7 @@
  * Pure rules for recording a discovery call (the admin "call record" page). Client-safe: no
  * database, no server imports. Tested in call-record.test.ts.
  */
-import { GetInvolvedRoleValue, isGetInvolvedRole } from './core'
+import { GetInvolvedRoleValue, isGetInvolvedRole, isCoachRole } from './core'
 
 /** What the host can tick under "Covered on the call". Stored in DiscoveryCall.topicsCovered. */
 export const CALL_TOPICS = ['Mission and vision', 'Ways to get involved', 'Their goals (discovery)'] as const
@@ -65,6 +65,7 @@ export function callRecordSubmitLabel(i: Pick<CallRecordInput, 'outcome' | 'role
     case 'KEPT':
       if (!i.role) return 'Save: call kept, role later'
       if (i.role === 'SPONSOR') return 'Save and send the giving page'
+      if (isCoachRole(i.role)) return 'Save and send the link to join'
       return `Save and send ${roleName ?? 'role'} ${minor ? 'questions' : 'assessment'}`
     case 'NO_SHOW': return 'Save no-show and send a rebook link'
     case 'NOT_A_FIT': return 'Close as not a fit and send a kind email'

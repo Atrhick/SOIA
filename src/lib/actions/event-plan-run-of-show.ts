@@ -5,6 +5,7 @@
 // viewing as someone else, the lock rules (run-of-show.ts), an audit row, revalidatePath.
 // Owners and deciders must be adults on the plan.
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -51,6 +52,7 @@ function revalidate() {
 type Gate = { ok: true; viewer: PlanViewer } | { ok: false; error: string }
 
 async function gate(): Promise<Gate> {
+  { const paused = await refuseIfPaused(); if (paused) return fail(paused) } // Pause (Release 3)
   if (!(await eventPlanningOn())) return fail('Event plans are turned off.')
   const viewer = await planViewerFromSession()
   if (!viewer) return fail('Unauthorized')

@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
@@ -7,8 +8,7 @@ import bcrypt from 'bcryptjs'
 import crypto from 'crypto'
 import { z } from 'zod'
 import { emailParentLink, openConsentRequest } from '@/lib/ambassador-consent/server'
-import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
-import { COACH_NOT_READY, YOU_ARE_NOT_READY } from '@/lib/coach-path/core'
+import { newAmbassadorRefusal } from '@/lib/coach-path/server'
 
 const createAmbassadorSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -50,6 +50,7 @@ function calculateAge(dateOfBirth: Date): number {
 }
 
 export async function createAmbassadorAccount(formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || (session.user.role !== 'COACH' && session.user.role !== 'ADMIN')) {
     return { error: 'Unauthorized' }
@@ -82,7 +83,8 @@ export async function createAmbassadorAccount(formData: FormData) {
     coachId = coachProfile.id
   }
   // Coach path: only a Ready coach takes a new ambassador.
-  if (!(await coachMayTakeYoungPeople(coachId))) return { error: session.user.role === 'ADMIN' ? COACH_NOT_READY : YOU_ARE_NOT_READY }
+  const refusal = await newAmbassadorRefusal(coachId, session.user.role === 'ADMIN')
+  if (refusal) return { error: refusal }
 
   const rawData = {
     firstName: formData.get('firstName') as string,

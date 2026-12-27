@@ -25,14 +25,23 @@ export const EMPTY_PATH: CoachPathFacts = {
   callKeptAt: null, ref1At: null, ref2At: null, bgStatus: 'NOT_RECORDED', coachReadyPassedAt: null, practiceStatus: 'NOT_YET', readyOverrideAt: null,
 }
 
-/** Meet us: the call kept, both references recorded and the background check CLEAR (PENDING is not enough). */
-export const meetUsDone = (p: CoachPathFacts) => !!p.callKeptAt && !!p.ref1At && !!p.ref2At && p.bgStatus === 'CLEAR'
+/**
+ * Meet us: the call kept and both references recorded. The background check is no longer part of it: it is the
+ * final check after Practice night (Pervis 2026-12-27, "the last point of being turned down before they pay").
+ */
+export const meetUsDone = (p: CoachPathFacts) => !!p.callKeptAt && !!p.ref1At && !!p.ref2At
+
+/** The three coach steps done (Meet us, Coach Ready, Practice night). Ready also needs the CLEAR final check. */
+export const threeStepsDone = (p: CoachPathFacts) => meetUsDone(p) && !!p.coachReadyPassedAt && p.practiceStatus === 'DONE'
+
+/** All three steps done and only the final check is missing (not NOT_CLEAR): staff's "waiting for the final check" list. */
+export const waitingForFinalCheck = (p: CoachPathFacts) => threeStepsDone(p) && (p.bgStatus === 'NOT_RECORDED' || p.bgStatus === 'PENDING')
 
 /** Ready right now, from the facts. A CLEAR check is always required, override or not. */
 export function readyNow(p: CoachPathFacts): boolean {
   if (p.bgStatus !== 'CLEAR') return false
   if (p.readyOverrideAt) return true
-  return meetUsDone(p) && !!p.coachReadyPassedAt && p.practiceStatus === 'DONE'
+  return threeStepsDone(p)
 }
 
 /** What is still missing, in plain words, for the admin list. Empty when Ready. */
@@ -41,9 +50,10 @@ export function stillToDo(p: CoachPathFacts): string[] {
   const out: string[] = []
   if (!p.callKeptAt) out.push('Call kept')
   if (!p.ref1At || !p.ref2At) out.push(!p.ref1At && !p.ref2At ? 'Two references' : 'One more reference')
-  if (p.bgStatus !== 'CLEAR') out.push(p.bgStatus === 'NOT_CLEAR' ? 'Background check not clear' : p.bgStatus === 'PENDING' ? 'Background check pending' : 'Background check')
   if (!p.coachReadyPassedAt) out.push('Coach Ready course')
   if (p.practiceStatus !== 'DONE') out.push(p.practiceStatus === 'SECOND_TRY' ? 'Practice night (second try)' : 'Practice night')
+  // The final check comes last (it can still be recorded at any time; NOT_CLEAR always stops everything).
+  if (p.bgStatus !== 'CLEAR') out.push(p.bgStatus === 'NOT_CLEAR' ? 'Final check not clear' : p.bgStatus === 'PENDING' ? 'Final check (background check) pending' : 'Final check (background check)')
   return out
 }
 

@@ -29,7 +29,10 @@ const sendResult = { sent: true }
 vi.mock('@/lib/email', () => ({ sendEmail: vi.fn(async (m: { to: string }) => { mails.push(m); return sendResult }) }))
 
 const coachReady = vi.hoisted(() => ({ value: true }))
-vi.mock('@/lib/coach-path/server', () => ({ coachMayTakeYoungPeople: vi.fn(async () => coachReady.value) }))
+vi.mock('@/lib/coach-path/server', () => ({
+  coachMayTakeNewAmbassadors: vi.fn(async () => coachReady.value),
+  newAmbassadorRefusal: vi.fn(async () => (coachReady.value ? null : "This coach isn't Ready yet, so they can't take new young people. They keep the ones they already have.")),
+}))
 import { createAmbassadorAccount } from './ambassador-auth'
 
 const yearsAgo = (n: number) => { const d = new Date(); d.setFullYear(d.getFullYear() - n); d.setDate(d.getDate() - 2); return d.toISOString().slice(0, 10) }

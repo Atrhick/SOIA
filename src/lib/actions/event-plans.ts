@@ -6,6 +6,7 @@
 // revalidatePath. Nobody viewing as someone else can change anything, and under-18s change plans only
 // through their own tasks (src/lib/actions/tasks.ts).
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -58,6 +59,7 @@ type Gate = { ok: true; viewer: PlanViewer } | { ok: false; error: string }
 
 /** Flag on, signed in, not viewing as someone, an adult. */
 async function gate(): Promise<Gate> {
+  { const paused = await refuseIfPaused(); if (paused) return fail(paused) } // Pause (Release 3)
   if (!(await eventPlanningOn())) return fail('Event plans are turned off.')
   const viewer = await planViewerFromSession()
   if (!viewer) return fail('Unauthorized')
@@ -832,6 +834,7 @@ const planStatusSchema = z.object({ taskId: id, group: z.enum(['TODO', 'DOING', 
  * included, own tasks only), or admin / event lead / that team's lead. Not while viewing as someone.
  */
 export async function setPlanTaskStatus(input: unknown): Promise<ActionResult> {
+  { const paused = await refuseIfPaused(); if (paused) return fail(paused) } // Pause (Release 3)
   if (!(await eventPlanningOn())) return fail('Event plans are turned off.')
   const viewer = await planViewerFromSession()
   if (!viewer) return fail('Unauthorized')
@@ -1352,6 +1355,7 @@ function commentNoticePath(role: string, isMinor: boolean, planId: string, teamI
  * channel list (planCommentRecipients).
  */
 export async function addPlanTaskComment(input: unknown): Promise<ActionResult> {
+  { const paused = await refuseIfPaused(); if (paused) return fail(paused) } // Pause (Release 3)
   if (!(await eventPlanningOn())) return fail('Event plans are turned off.')
   const viewer = await planViewerFromSession()
   if (!viewer) return fail('Unauthorized')

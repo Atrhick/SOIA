@@ -21,6 +21,9 @@ import {
 } from '@/components/ui/select'
 import { PhoneInput } from '@/components/ui/phone-input'
 import { DateOfBirthInput } from '@/components/ui/date-of-birth-input'
+import { ageOn, isMinor } from '@/lib/messaging/guardians'
+import { parentAskNeeded, validYmd } from '@/lib/ambassador-age/core'
+import type { ConsentState } from '@/lib/ambassador-consent/core'
 import { AddressInput, type AddressData } from '@/components/ui/address-input'
 import { adminUpdateAmbassador } from '@/lib/actions/ambassadors'
 
@@ -43,6 +46,13 @@ export interface EditableAmbassador {
   notes: string | null
   coachId: string
   coach: { firstName: string; lastName: string; user: { email: string } }
+  parentUserId?: string | null
+  parentFirstName?: string | null
+  parentLastName?: string | null
+  parentEmail?: string | null
+  parentPhone?: string | null
+  parentRelationship?: string | null
+  parentalConsentGiven?: boolean
 }
 
 interface Coach {
@@ -83,15 +93,29 @@ export function EditAmbassadorDialog({
   ambassador,
   coaches,
   onClose,
+  consentState = null,
 }: {
   ambassador: EditableAmbassador
   coaches: Coach[]
   onClose: () => void
+  /** The parent consent request's state from the list, if there is one. */
+  consentState?: ConsentState | null
 }) {
   const router = useRouter()
   const [form, setForm] = useState(() => initialState(ambassador))
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  // A change across 18 waits for the admin to confirm; moving to under 18 with no parent on file asks for one.
+  const [confirmAge, setConfirmAge] = useState<string | null>(null)
+  const [needParent, setNeedParent] = useState(false)
+  const [parent, setParent] = useState({
+    firstName: ambassador.parentFirstName ?? '',
+    lastName: ambassador.parentLastName ?? '',
+    email: ambassador.parentEmail ?? '',
+    phone: ambassador.parentPhone ?? '',
+    relationship: ambassador.parentRelationship ?? '',
+  })
+  const [notice, setNotice] = useState<string | null>(null)
 
   // The coach list only holds active coaches; keep the current one selectable
   // even if their account has since been deactivated.
@@ -106,11 +130,15 @@ export function EditAmbassadorDialog({
         ...coaches,
       ]
 
+  // Under 18 with no parent's answer: show the parent fields and ask the parent on save (QA 2026-12-27).
+  const storedMinor = isMinor({ ...ambassador, userId: ambassador.userId ?? '', parentUserId: ambassador.parentUserId ?? null, dateOfBirth: ambassador.dateOfBirth ? new Date(ambassador.dateOfBirth) : null })
+  const minorNow = form.dateOfBirth && validYmd(form.dateOfBirth) ? ageOn(new Date(`${form.dateOfBirth}T12:00:00Z`), new Date()) < 18 : storedMinor
+  const showParent = needParent || parentAskNeeded({ minor: minorNow, parentalConsentGiven: !!ambassador.parentalConsentGiven, parentEmail: ambassador.parentEmail ?? null, consent: consentState })
+
   const hasLogin = !!ambassador.userId
   const emailChanged = hasLogin && form.email.trim() !== (ambassador.email ?? '')
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const save = async (confirmed: boolean) => {
     setIsSaving(true)
     setError(null)
 
@@ -130,16 +158,45 @@ export function EditAmbassadorDialog({
     data.set('state', form.address.state)
     data.set('postalCode', form.address.postalCode)
     data.set('country', form.address.country)
+    if (showParent) {
+      data.set('sendParentRequest', '1')
+      data.set('parentFirstName', parent.firstName)
+      data.set('parentLastName', parent.lastName)
+      data.set('parentEmail', parent.email)
+      data.set('parentPhone', parent.phone)
+      data.set('parentRelationship', parent.relationship)
+    }
+    if (confirmed) data.set('confirmAgeChange', '1')
 
     const result = await adminUpdateAmbassador(ambassador.id, data)
     setIsSaving(false)
 
+    if ('needParent' in result && result.needParent) {
+      setNeedParent(true)
+      setConfirmAge(null)
+      setError(result.error ?? null)
+      return
+    }
+    if ('confirmAge' in result && result.confirmAge) {
+      setConfirmAge(result.error ?? null)
+      return
+    }
     if (result.error) {
       setError(result.error)
+      setConfirmAge(null)
       return
     }
     router.refresh()
+    if ('message' in result && result.message) {
+      setNotice(result.message)
+      return
+    }
     onClose()
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    await save(!!confirmAge)
   }
 
   return (
@@ -206,9 +263,26 @@ export function EditAmbassadorDialog({
               <Label>Date of Birth</Label>
               <DateOfBirthInput
                 value={form.dateOfBirth}
-                onChange={(value) => setForm({ ...form, dateOfBirth: value })}
+                onChange={(value) => { setForm({ ...form, dateOfBirth: value }); setConfirmAge(null) }}
               />
+              {ambassador.dateOfBirth && <p className="text-xs text-gray-600">Leaving it as it is keeps the date on file.</p>}
             </div>
+
+            {showParent && (
+              <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 sm:col-span-2">
+                <p className="text-sm font-medium text-amber-900">Parent or guardian</p>
+                <p className="text-xs text-amber-900">
+                  {ambassador.firstName} is under 18 and no parent has agreed yet. When you save, we&apos;ll email this parent to ask. {ambassador.firstName} can&apos;t sign in or be approved until they say yes.
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div><Label htmlFor="p-first">First name</Label><Input id="p-first" value={parent.firstName} onChange={(e) => setParent({ ...parent, firstName: e.target.value })} /></div>
+                  <div><Label htmlFor="p-last">Last name</Label><Input id="p-last" value={parent.lastName} onChange={(e) => setParent({ ...parent, lastName: e.target.value })} /></div>
+                  <div><Label htmlFor="p-email">Email</Label><Input id="p-email" type="email" placeholder="name@example.com" value={parent.email} onChange={(e) => setParent({ ...parent, email: e.target.value })} /></div>
+                  <div><Label htmlFor="p-phone">Phone (optional)</Label><Input id="p-phone" type="tel" value={parent.phone} onChange={(e) => setParent({ ...parent, phone: e.target.value })} /></div>
+                  <div><Label htmlFor="p-rel">Relationship</Label><Input id="p-rel" placeholder="Mother, father, guardian..." value={parent.relationship} onChange={(e) => setParent({ ...parent, relationship: e.target.value })} /></div>
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label>Phone</Label>
@@ -269,13 +343,26 @@ export function EditAmbassadorDialog({
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t">
+          {confirmAge && (
+            <div role="alert" className="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              {confirmAge}
+            </div>
+          )}
+          {notice && (
+            <div role="status" className="rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+              {notice}
+            </div>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-2 pt-4 border-t">
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              {notice ? 'Close' : 'Cancel'}
             </Button>
-            <Button type="submit" disabled={isSaving || !form.firstName.trim() || !form.lastName.trim()}>
-              {isSaving ? 'Saving...' : 'Save Changes'}
-            </Button>
+            {!notice && (
+              <Button type="submit" disabled={isSaving || !form.firstName.trim() || !form.lastName.trim()}>
+                {isSaving ? 'Saving...' : confirmAge ? 'Yes, save this change' : 'Save Changes'}
+              </Button>
+            )}
           </div>
         </form>
       </DialogContent>

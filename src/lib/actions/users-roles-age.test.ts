@@ -44,6 +44,10 @@ describe('setUserRoles: an ambassador profile needs an adult date of birth', () 
     expect(await setUserRoles(input())).toEqual({ error: 'Add their date of birth first' })
     expect(db.tx.ambassador.create).not.toHaveBeenCalled()
   })
+  it('a day that does not exist is refused, not rolled over (QA)', async () => {
+    expect(await setUserRoles(input('2001-02-31'))).toEqual({ error: 'Add their date of birth first' })
+    expect(db.tx.ambassador.create).not.toHaveBeenCalled()
+  })
   it('a future date is refused', async () => {
     expect(await setUserRoles(input(yearsAgo(-1)))).toEqual({ error: 'Add their date of birth first' })
   })

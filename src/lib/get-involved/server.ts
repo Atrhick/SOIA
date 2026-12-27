@@ -4,7 +4,7 @@
  * Public entry points live in src/lib/actions/get-involved.ts.
  */
 import { sendPushToUser } from '@/lib/push'
-import { UNDER18_HOST_USER_WHERE } from '@/lib/coach-path/server'
+import { UNDER18_HOST_USER_WHERE, NOT_PAUSED_USER_WHERE } from '@/lib/coach-path/server'
 import crypto from 'crypto'
 import { headers } from 'next/headers'
 import { Prisma, ProspectStatus } from '@prisma/client'
@@ -185,7 +185,8 @@ export async function eligibleHosts(ageRange: AgeRangeValue | null) {
   const range = ageRange ?? DEFAULT_RANGE
   return prisma.discoveryHost.findMany({
     // Coach path: under-18 calls only with admins or Ready coaches (already-booked calls are left alone).
-    where: { active: true, ageRanges: { has: range }, user: range === 'UNDER_18' ? { status: 'ACTIVE', ...UNDER18_HOST_USER_WHERE } : { status: 'ACTIVE' } },
+    // A paused coach hosts nothing (Release 3); their booked calls stay and are listed for staff.
+    where: { active: true, ageRanges: { has: range }, user: range === 'UNDER_18' ? { status: 'ACTIVE', AND: [UNDER18_HOST_USER_WHERE, NOT_PAUSED_USER_WHERE] } : { status: 'ACTIVE', ...NOT_PAUSED_USER_WHERE } },
     include: { availability: true },
   })
 }

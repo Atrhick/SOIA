@@ -1,3 +1,5 @@
+import { getLiveTerms } from '@/lib/get-involved/roles'
+import { termsNotReady } from '@/lib/get-involved/terms-ready'
 /**
  * Loads one Get Involved prospect for the admin record page and turns it into plain, serialisable
  * data (dates as ISO strings, Decimal as number). Server only; the page checks ADMIN first.
@@ -5,14 +7,14 @@
 import prisma from '@/lib/prisma'
 import {
   ASSESSMENT_REMINDER_DAYS, JourneyStage, STAGE_LABELS, StoredAnswer, ageRangeLabel, canAnswerAssessment, canChooseRole, canMarkNotAFit,
-  isGetInvolvedRole, isPaidRole, journeyPosition, journeyStages, priceLabel, roleLabel, rolesForAge, stagePath, LINK_VALID_DAYS,
+  isCoachRole, isGetInvolvedRole, isPaidRole, paysAtJoin, journeyPosition, journeyStages, priceLabel, roleLabel, rolesForAge, stagePath, LINK_VALID_DAYS,
   waitingForCoach,
 } from '@/lib/get-involved/core'
 import { journeyFactsFor, journeyLinkUsable } from '@/lib/get-involved/journey'
 import { listRoleConfigs, prospectRoleConfig } from '@/lib/get-involved/roles'
 import { userDisplayName } from '@/lib/get-involved/server'
 import { approvalSummary } from '@/lib/get-involved/role-approval'
-import { READY_COACH_WHERE } from '@/lib/coach-path/server'
+import { NEW_AMBASSADOR_COACH_WHERE, OPEN_COACH_FEE_WHERE, READY_COACH_WHERE } from '@/lib/coach-path/server'
 import { approvalStatusLine } from '@/lib/get-involved/role-approval-core'
 import { ADMIN_TZ, adminCallWhen, adminClock } from './admin-time'
 import { appUrl } from '@/lib/get-involved/emails'
@@ -58,9 +60,11 @@ export interface RecordData {
   payment: { status: string; amount: number; method: string; paidAt: string | null; billing: string | null; failure: string | null } | null
   login: { joinedAt: string | null; email: string | null } | null
   link: { url: string; label: string; expiresAt: string | null; usable: boolean } | null
-  can: { sendBooking: boolean; sendBookingBlocked: string | null; resend: boolean; changeRole: boolean; changeRoleBlockedReason: string | null; notAFit: boolean; assignCoach: boolean }
+  can: { sendBooking: boolean; sendBookingBlocked: string | null; resend: boolean; resendJoin: boolean; changeRole: boolean; changeRoleBlockedReason: string | null; notAFit: boolean; assignCoach: boolean }
   /** Active coaches, only filled when can.assignCoach. */
   coachOptions: { id: string; name: string }[]
+  /** Ready coaches left out of coachOptions because their coach fee isn't settled yet (shown to staff with the reason). */
+  coachesFeeDue: string[]
   roleOptions: { value: string; label: string; price: string }[]
   createdAt: string
 }
@@ -125,15 +129,24 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
 
   const cfg = await prospectRoleConfig(p)
   const facts = journeyFactsFor(p, cfg)
-  const pos = journeyPosition(facts)
+  let pos = journeyPosition(facts)
+  // At Join but the role's terms are still placeholder text: nobody can accept them, so it's on staff.
+  if (pos.stage === 'TERMS' && cfg && termsNotReady((await getLiveTerms(cfg.role)).body)) {
+    pos = { ...pos, waitingOn: 'STAFF', nextStep: `Waiting for the ${cfg.label} terms` }
+  }
   // An ambassador who did their part but has no Ready coach yet (see login.ts; free, or paid and paid).
   const needsCoach = waitingForCoach(facts)
+  // The same rule as coachMayTakeNewAmbassadors (Ready, and no coach fee still open).
   const coachOptions = needsCoach
-    ? (await prisma.coachProfile.findMany({ where: { user: { status: 'ACTIVE' }, ...READY_COACH_WHERE }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } }))
+    ? (await prisma.coachProfile.findMany({ where: { user: { status: 'ACTIVE' }, ...NEW_AMBASSADOR_COACH_WHERE }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true } }))
         .map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}`.trim() }))
     : []
+  const coachesFeeDue = needsCoach
+    ? (await prisma.coachProfile.findMany({ where: { user: { status: 'ACTIVE', journeyProspect: { is: { payment: { is: OPEN_COACH_FEE_WHERE } } } }, ...READY_COACH_WHERE }, orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }], select: { firstName: true, lastName: true } }))
+        .map((c) => `${c.firstName} ${c.lastName}`.trim())
+    : []
   const minor = p.ageRange === 'UNDER_18'
-  const paid = cfg ? isPaidRole(cfg) : false
+  const paid = cfg ? paysAtJoin(cfg) : false
   const listStage = listStageFor({ ...p, needsCoach })
 
   // ----- progress steps (Book a call is folded into Discovery call, as in the mockup) -----
@@ -179,6 +192,7 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
   if (p.nudge1SentAt) activity.push({ at: p.nudge1SentAt.toISOString(), text: 'Reminder to book a call (day 2).', by: 'automatic', kind: 'email' })
   if (p.nudge2SentAt) activity.push({ at: p.nudge2SentAt.toISOString(), text: 'Last reminder to book a call (day 7).', by: 'automatic', kind: 'email' })
   if (p.parentConsentRequestedAt) activity.push({ at: p.parentConsentRequestedAt.toISOString(), text: `Parent consent email sent${p.parentEmail ? ` to ${p.parentEmail}` : ''}.`, by: 'automatic', kind: 'email' })
+  if (p.joinLinkSentAt) activity.push({ at: p.joinLinkSentAt.toISOString(), text: `Link to join emailed.${p.joinReminderSentAt ? ' Reminder sent.' : ''}`, by: null, kind: 'email' })
   if (p.assessmentSentAt) activity.push({ at: p.assessmentSentAt.toISOString(), text: `${cfg?.label ?? 'Role'} assessment emailed.${p.assessmentSubmittedAt ? '' : ' Not answered yet.'}`, by: null, kind: 'email' })
   if (p.assessmentReminderSentAt) activity.push({ at: p.assessmentReminderSentAt.toISOString(), text: 'Assessment reminder sent.', by: 'automatic', kind: 'email' })
   if (p.orientationReminderSentAt) activity.push({ at: p.orientationReminderSentAt.toISOString(), text: 'Orientation reminder sent.', by: 'automatic', kind: 'email' })
@@ -271,12 +285,15 @@ export async function loadRecord(id: string): Promise<RecordData | null> {
       sendBooking: p.status === 'FORM_SUBMITTED' && !p.discoveryCalls.some((c) => c.status === 'BOOKED'),
       sendBookingBlocked: p.emailOptOutAt ? 'They asked us to stop emailing them. Reach them by phone or text instead.' : null,
       resend: canAnswerAssessment(p.status) && isGetInvolvedRole(p.journeyRole) && p.journeyRole !== 'SPONSOR',
+      // Coach roles waiting to join (coach path, Release 2): the link to Join can be sent again.
+      resendJoin: p.status === 'ORIENTATION_COMPLETED' && isCoachRole(p.journeyRole) && !termsAccepted && !p.userId,
       changeRole,
       changeRoleBlockedReason: p.status === 'DISCOVERY_BOOKED' ? 'Record the call on the Discovery Calls page first.' : termsAccepted ? 'They have accepted the terms, so the role is fixed.' : null,
       notAFit: canMarkNotAFit(p.status),
       assignCoach: needsCoach,
     },
     coachOptions,
+    coachesFeeDue,
     roleOptions,
     createdAt: p.createdAt.toISOString(),
   }

@@ -18,10 +18,10 @@ const purchased = (data: Record<string, unknown> = {}) => ({
 })
 
 function basePayment(over: Partial<WebhookPayment> = {}): WebhookPayment {
-  return { id: 'pay1', prospectId: 'p1', prospectName: 'Ann Lee', prospectStatus: 'PAYMENT_PENDING', status: 'PENDING', amountCents: 9900, currency: 'USD', billing: 'ONE_TIME', journeyRole: 'COACH', invoOrderId: null, ...over }
+  return { id: 'pay1', prospectId: 'p1', prospectName: 'Ann Lee', prospectStatus: 'PAYMENT_PENDING', status: 'PENDING', amountCents: 9900, currency: 'USD', billing: 'ONE_TIME', journeyRole: 'SERVICE_PROVIDER', invoOrderId: null, dueAfterJoin: false, ...over }
 }
 
-function makeDeps(payment: WebhookPayment | null) {
+function makeDeps(payment: WebhookPayment | null, attempts: Record<string, number> = {}) {
   const claimed = new Set<string>()
   const state = { payment }
   const deps = {
@@ -36,7 +36,8 @@ function makeDeps(payment: WebhookPayment | null) {
       if (q.orderId && q.orderId === p.invoOrderId) return p
       return null
     }),
-    markPaid: vi.fn(async (p: WebhookPayment, orderId: string) => {
+    findAttempt: vi.fn(async (cri: string) => (state.payment && cri in attempts ? { id: `att-${cri}`, amountCents: attempts[cri], payment: state.payment } : null)),
+    markPaid: vi.fn(async (p: WebhookPayment, orderId: string, _attemptId: string | null) => {
       state.payment = { ...p, status: 'COMPLETED', invoOrderId: orderId, prospectStatus: 'ACCOUNT_CREATED' }
       return { recorded: true, loginCreated: true }
     }),
@@ -66,7 +67,7 @@ describe('processInvoWebhook', () => {
   it('grants a matching purchase once, with the order id', async () => {
     const r = await processInvoWebhook(signed(purchased()), ctx.deps)
     expect(r).toEqual({ status: 200, body: { received: true, outcome: 'paid' } })
-    expect(ctx.deps.markPaid).toHaveBeenCalledWith(expect.objectContaining({ id: 'pay1' }), '555')
+    expect(ctx.deps.markPaid).toHaveBeenCalledWith(expect.objectContaining({ id: 'pay1' }), '555', null)
     expect(ctx.deps.finishEvent).toHaveBeenCalledWith('idem-1', 'paid')
     expect(ctx.deps.notifyAdmins).not.toHaveBeenCalled()
   })
@@ -175,5 +176,52 @@ describe('processInvoWebhook', () => {
     const r = await processInvoWebhook(signed(purchased(), { key: null }), ctx.deps)
     expect(r.status).toBe(200)
     expect(ctx.deps.claimEvent).toHaveBeenCalledWith('idem-1', 'platform_commerce.purchased', 'evt-1')
+  })
+})
+
+
+describe('discount codes: the webhook accepts the amount of the checkout it came from (C1)', () => {
+  const order = (cri: string, usd: string, n = 556, key = `idem-${cri}`) => signed(purchased({ order_id: n, client_request_id: cri, total_price_usd: usd, item_price_usd: usd }), { key })
+
+  it('an old $99 checkout paid after a code brought the row to $79: accepted at $99, with its attempt', async () => {
+    const ctx = makeDeps(basePayment({ amountCents: 7900 }), { nt_old: 9900 })
+    const r = await processInvoWebhook(order('nt_old', '99.00'), ctx.deps)
+    expect(r.body.outcome).toBe('paid')
+    expect(ctx.deps.markPaid).toHaveBeenCalledWith(expect.objectContaining({ id: 'pay1' }), '556', 'att-nt_old')
+  })
+  it('the code was removed (row back to $99), then the $79 checkout is paid: accepted at $79', async () => {
+    const ctx = makeDeps(basePayment({ amountCents: 9900 }), { nt_disc: 7900 })
+    const r = await processInvoWebhook(order('nt_disc', '79.00'), ctx.deps)
+    expect(r.body.outcome).toBe('paid')
+    expect(ctx.deps.markPaid).toHaveBeenCalledWith(expect.anything(), '556', 'att-nt_disc')
+  })
+  it('double tap: two checkouts, both paid: the second raises "already paid", never a second grant', async () => {
+    const ctx = makeDeps(basePayment(), { nt_a: 9900, nt_b: 9900 })
+    expect((await processInvoWebhook(order('nt_a', '99.00', 601), ctx.deps)).body.outcome).toBe('paid')
+    expect((await processInvoWebhook(order('nt_b', '99.00', 602), ctx.deps)).body.outcome).toBe('already_paid')
+    expect(ctx.deps.markPaid).toHaveBeenCalledTimes(1)
+    expect(ctx.deps.notifyAdmins).toHaveBeenCalledWith('Invo payment needs a look', expect.stringContaining('second payment'), 'p1')
+  })
+  it('paying less than the checkout amount is refused and flagged', async () => {
+    const ctx = makeDeps(basePayment(), { nt_disc: 7900 })
+    expect((await processInvoWebhook(order('nt_disc', '1.00'), ctx.deps)).body.outcome).toBe('amount_mismatch')
+    expect(ctx.deps.markPaid).not.toHaveBeenCalled()
+  })
+  it('a forged order (good shape, wrong secret) is refused before anything is read', async () => {
+    const ctx = makeDeps(basePayment(), { nt_disc: 7900 })
+    const r = await processInvoWebhook(signed(purchased({ client_request_id: 'nt_disc', total_price_usd: '79.00' }), { secret: 'whsec_forged' }), ctx.deps)
+    expect(r.status).toBe(401)
+    expect(ctx.deps.findAttempt).not.toHaveBeenCalled()
+  })
+  it('an attempt for one payment can\'t be used to pay another payment id', async () => {
+    const ctx = makeDeps(basePayment(), { nt_disc: 7900 })
+    const r = await processInvoWebhook(signed(purchased({ client_request_id: 'nt_disc', total_price_usd: '79.00', metadata: { prospect_id: 'p1', payment_id: 'other' } }), { key: 'idem-x' }), ctx.deps)
+    expect(r.body.outcome).toBe('payment_mismatch')
+  })
+  it('coach fee: the login already exists, so waiting means the payment is open, not the prospect status', async () => {
+    const ctx = makeDeps(basePayment({ dueAfterJoin: true, prospectStatus: 'ACCOUNT_CREATED', journeyRole: 'COACH' }), { nt_fee: 9900 })
+    expect((await processInvoWebhook(order('nt_fee', '99.00'), ctx.deps)).body.outcome).toBe('paid')
+    const done = makeDeps(basePayment({ dueAfterJoin: true, prospectStatus: 'ACCOUNT_CREATED', status: 'COMPLETED' }), { nt_fee: 9900 })
+    expect((await processInvoWebhook(order('nt_fee', '99.00'), done.deps)).body.outcome).toBe('already_paid')
   })
 })

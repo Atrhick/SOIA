@@ -4,10 +4,11 @@
  * - runJourneyReminders(): called by the cron route; each reminder is claimed with a conditional
  *   update before it is sent, so two runs at once never send twice.
  */
+import { coachJoinEmail, coachJoinReminderEmail } from './emails/coach-join'
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
-import { ASSESSMENT_REMINDER_DAYS, ORIENTATION_REPEAT_DAYS, RoleConfig } from './core'
+import { ASSESSMENT_REMINDER_DAYS, COACH_JOIN_REMINDER_DAYS, ORIENTATION_REPEAT_DAYS, RoleConfig, isCoachRole } from './core'
 import { journeyLink, refreshJourneyToken } from './journey'
 import { prospectRoleConfig } from './roles'
 import { assessmentInviteEmail, assessmentReminderEmail } from './emails/assessment'
@@ -49,6 +50,32 @@ export async function sendAssessmentInvite(prospectId: string): Promise<{ ok: tr
     return { ok: true }
   } catch (e) {
     console.error('[GET-INVOLVED] assessment email failed', e)
+    return { ok: false, error: 'The email could not be sent.' }
+  }
+}
+
+/**
+ * Coach roles (coach path, Release 2): instead of the questions, email the link to Join. Only while the prospect
+ * is ORIENTATION_COMPLETED with a coach role and no terms accepted yet. New token first, so it is safe for a
+ * resend. Never throws.
+ */
+export async function sendCoachJoinLink(prospectId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const p = await prisma.prospect.findUnique({ where: { id: prospectId } })
+    if (!p || !p.journeyToken) return { ok: false, error: 'Prospect not found.' }
+    if (p.status !== 'ORIENTATION_COMPLETED' || !isCoachRole(p.journeyRole) || p.roleTermsAcceptedAt) return { ok: false, error: 'This prospect is not waiting to join as a coach.' }
+    const cfg = await prospectRoleConfig(p)
+    if (!cfg) return { ok: false, error: 'No role chosen.' }
+    await primeEmailFooter()
+    const token = await refreshJourneyToken(prisma, p.id)
+    // Coach roles are adults only, so this goes to the prospect alone; the result is checked so the host is told.
+    const r = await sendEmail({ to: p.email, ...coachJoinEmail({ firstName: p.firstName, roleLabel: cfg.label, url: journeyLink(token, 'join'), prospectId: p.id }) })
+    if (!r.sent) return { ok: false, error: 'The email could not be sent.' }
+    // The reminder's clock runs from the latest link; joinReminderSentAt is never cleared (one reminder per person, ever).
+    await prisma.prospect.updateMany({ where: { id: p.id, roleTermsAcceptedAt: null }, data: { joinLinkSentAt: new Date() } })
+    return { ok: true }
+  } catch (e) {
+    console.error('[GET-INVOLVED] coach join email failed', e)
     return { ok: false, error: 'The email could not be sent.' }
   }
 }
@@ -130,11 +157,43 @@ async function orientationReminders(now: Date): Promise<number> {
   return sent
 }
 
-/** Both reminder kinds; errors in one kind do not stop the other. */
-export async function runJourneyReminders(now = new Date()): Promise<{ assessment: number; orientation: number }> {
-  let assessment = 0, orientation = 0
+/**
+ * Coach roles: one friendly reminder COACH_JOIN_REMINDER_DAYS after the link to Join went out, if the terms
+ * still aren't accepted. Only links with joinLinkSentAt (set from this release on), skipped after "Stop emails".
+ * Keeps the current token (only its 14-day clock restarts), like the other reminders.
+ */
+async function coachJoinReminders(now: Date): Promise<number> {
+  const rows = await prisma.prospect.findMany({
+    where: {
+      status: 'ORIENTATION_COMPLETED', journeyToken: { not: null }, roleTermsAcceptedAt: null, userId: null, emailOptOutAt: null,
+      journeyRole: { in: ['COACH', 'COACH_SERVICE_PROVIDER', 'RESOURCE_CENTER_OWNER'] },
+      joinReminderSentAt: null, joinLinkSentAt: { lte: new Date(now.getTime() - COACH_JOIN_REMINDER_DAYS * DAY) },
+    },
+    take: 200,
+  })
+  let sent = 0
+  for (const p of rows) {
+    if (!isCoachRole(p.journeyRole)) continue
+    const claim = await prisma.prospect.updateMany({
+      where: { id: p.id, status: 'ORIENTATION_COMPLETED', roleTermsAcceptedAt: null, joinReminderSentAt: null, joinLinkSentAt: p.joinLinkSentAt },
+      data: { joinReminderSentAt: now, journeyTokenIssuedAt: now },
+    })
+    if (claim.count === 0) continue
+    const cfg = await prospectRoleConfig(p)
+    if (!cfg) continue
+    await sendEmail({ to: p.email, ...coachJoinReminderEmail({ firstName: p.firstName, roleLabel: cfg.label, url: journeyLink(p.journeyToken!, 'join'), prospectId: p.id }) })
+    sent++
+  }
+  return sent
+}
+
+/** All reminder kinds; errors in one kind do not stop the others. */
+export async function runJourneyReminders(now = new Date()): Promise<{ assessment: number; orientation: number; coachJoin: number; coachFee: number }> {
+  let assessment = 0, orientation = 0, coachJoin = 0, coachFee = 0
   await primeEmailFooter()
+  try { coachFee = await (await import('@/lib/coach-fee/server')).coachFeeReminders(now) } catch (e) { console.error('[CRON] coach fee reminders failed', e) }
+  try { coachJoin = await coachJoinReminders(now) } catch (e) { console.error('[CRON] coach join reminders failed', e) }
   try { assessment = await assessmentReminders(now) } catch (e) { console.error('[CRON] assessment reminders failed', e) }
   try { orientation = await orientationReminders(now) } catch (e) { console.error('[CRON] orientation reminders failed', e) }
-  return { assessment, orientation }
+  return { assessment, orientation, coachJoin, coachFee }
 }

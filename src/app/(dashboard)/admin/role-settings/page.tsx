@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma'
 import { getLiveTerms, listRoleConfigs } from '@/lib/get-involved/roles'
 import { isGetInvolvedRole } from '@/lib/get-involved/core'
 import { userDisplayName } from '@/lib/get-involved/server'
+import { acceptedPlaceholderCounts, waitingToJoin } from '@/lib/get-involved/terms-ready'
 import { RoleSettingsClient, TermsVersionRow } from './role-settings-client'
 
 export const dynamic = 'force-dynamic'
@@ -28,6 +29,8 @@ export default async function RoleSettingsPage({ searchParams }: { searchParams:
     }),
   ])
   const live = await Promise.all(configs.map((c) => getLiveTerms(c.role)))
+  const waitingLists = await Promise.all(configs.map(async (c) => [c.role, (await waitingToJoin(c.role)).map((p) => ({ id: p.id, name: `${p.firstName} ${p.lastName}`.trim() }))] as const))
+  const placeholderAccepted = await acceptedPlaceholderCounts()
 
   const names = new Map<string, string>()
   for (const id of Array.from(new Set(versions.map((v) => v.createdById).filter(Boolean) as string[]))) {
@@ -51,6 +54,8 @@ export default async function RoleSettingsPage({ searchParams }: { searchParams:
       liveTerms={live.map((t) => ({ role: t.role, id: t.id, version: t.version, body: t.body, createdAt: t.createdAt?.toISOString() ?? null }))}
       history={history}
       inProgress={Object.fromEntries(inProgress.map((g) => [g.journeyRole as string, g._count._all]))}
+      waiting={Object.fromEntries(waitingLists)}
+      placeholderAccepted={placeholderAccepted}
       initialRole={initialRole}
     />
   )

@@ -1,4 +1,6 @@
+import { publishedSafetyPage } from '@/lib/coach-path/safety-page-server'
 import { headers } from 'next/headers'
+import { coachPathLinkWanted } from '@/lib/coach-path/coach-ready'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { Sidebar } from '@/components/dashboard/sidebar'
@@ -36,7 +38,8 @@ export default async function DashboardLayout({
 
   // Sidebar: business tools that are on for this person (two small queries, started now so they run
   // alongside the lookups below), and whether an ambassador or coach still has onboarding to do.
-  // A coach's onboarding is done once they are an active coach (the same rule that sends them to it from "/").
+  // A coach's "Coach path" link shows until they are Ready (coach path, Release 2), whatever their old status, and
+  // after an override Ready while Coach Ready is open and not passed (so they can still find the course).
   const featuresPromise: Promise<string[] | undefined> =
     role === 'ADMIN' || role === 'COACH' || role === 'AMBASSADOR'
       ? getEnabledFeaturesForRole(role, session.user.id)
@@ -45,9 +48,7 @@ export default async function DashboardLayout({
     role === 'AMBASSADOR' && session.user.ambassadorId
       ? ambassadorOnboardingDone(session.user.ambassadorId).then((done) => !done, () => true)
       : role === 'COACH' && session.user.coachId
-        ? prisma.coachProfile
-            .findUnique({ where: { id: session.user.coachId }, select: { coachStatus: true } })
-            .then((c) => c?.coachStatus !== 'ACTIVE_COACH', () => true)
+        ? coachPathLinkWanted(session.user.coachId).catch(() => true)
         : Promise.resolve(false)
   // Sidebar "Event plans": only while event planning is on; coaches and ambassadors also need to be on a plan.
   const eventPlansPromise: Promise<boolean> =
@@ -145,17 +146,19 @@ export default async function DashboardLayout({
   // Admins have Running costs under System; anyone else sees it only when granted the feature.
   const showRunningCosts = role !== 'ADMIN' && (await canViewRunningCosts({ id: session.user.id, role }))
 
-  const [enabledFeatures, showOnboarding, showEventPlans, hideInvites] = await Promise.all([
+  const [enabledFeatures, showOnboarding, showEventPlans, hideInvites, showSafetyPage] = await Promise.all([
     featuresPromise.catch(() => undefined),
     onboardingOpenPromise,
     eventPlansPromise,
     role === 'AMBASSADOR' ? invitePageOff(session.user.id).catch(() => false) : Promise.resolve(false),
+    // Release 3: "Who to tell" only once the safety page is published.
+    role === 'COACH' || role === 'AMBASSADOR' || role === 'PARENT' ? publishedSafetyPage().then(Boolean).catch(() => false) : Promise.resolve(false),
   ])
 
   return (
     <MobileNavProvider>
     <div className="min-h-screen bg-gray-50">
-      <Sidebar role={role} showRunningCosts={showRunningCosts} enabledFeatures={enabledFeatures} showOnboarding={showOnboarding} showEventPlans={showEventPlans} hideInvites={hideInvites} badges={Object.keys(badges).length ? badges : undefined} />
+      <Sidebar role={role} showRunningCosts={showRunningCosts} enabledFeatures={enabledFeatures} showOnboarding={showOnboarding} showEventPlans={showEventPlans} hideInvites={hideInvites} showSafetyPage={showSafetyPage} badges={Object.keys(badges).length ? badges : undefined} />
       <Header user={{
         email: viewingEmail ?? session.user.email,
         role: session.user.role,

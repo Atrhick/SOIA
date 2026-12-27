@@ -10,6 +10,9 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { alertNotClear, refreshCoachReady } from '@/lib/coach-path/server'
 import { overrideProblem, type CoachPathFacts } from '@/lib/coach-path/core'
+import { COACH_PATH_FEATURE } from '@/lib/coach-path/coach-ready'
+import { updateCoachPathSettings } from '@/lib/coach-path/safety-page-server'
+import { dropNotClearSecondAdult, failedLine } from '@/lib/groups/sync-server'
 
 type Result = { ok: true; message: string } | { ok: false; error: string }
 
@@ -87,6 +90,17 @@ export async function recordBackgroundCheck(coachId: unknown, input: unknown): P
   const r = await done(id.data, me.id, 'COACH_PATH_BACKGROUND', { status: p.data.status, date: p.data.date }, 'Background check saved.')
   if (p.data.status === 'NOT_CLEAR') {
     await alertNotClear(id.data, wasReady).catch((e) => console.error('[COACH-PATH] not-clear alert failed', e))
+    // Second adult in anyone's group: out of the chat and future invites at once, admins told (the groups carry on).
+    const c = await prisma.coachProfile.findUnique({ where: { id: id.data }, select: { userId: true, firstName: true, lastName: true } })
+    if (c) {
+      const drop = await dropNotClearSecondAdult(c.userId, `${c.firstName} ${c.lastName}`.trim()).catch((e) => {
+        console.error('[COACH-PATH] second adult removal failed', e)
+        return { removed: [] as string[], failed: ['their groups (we could not check which)'] }
+      })
+      // The admin who saved the check sees it too, not just "Background check saved."
+      if (drop.failed.length && r.ok) return { ...r, message: `${r.message} ${failedLine(drop.failed)}` }
+      if (drop.removed.length && r.ok) return { ...r, message: `${r.message} We took them out as second adult of: ${drop.removed.join(', ')}.` }
+    }
   }
   return r
 }
@@ -121,4 +135,61 @@ export async function setReadyOverride(coachId: unknown, input: unknown): Promis
   }
   await prisma.coachPath.update({ where: { coachId: id.data }, data: { readyOverrideAt: null, readyOverrideById: null, readyOverrideReason: null } })
   return done(id.data, me.id, 'COACH_PATH_OVERRIDE_OFF', {}, 'Override removed.')
+}
+
+/**
+ * Release 2: which LMS course is Coach Ready (FeatureConfig COACH_PATH, settings.courseId), or none. Choosing a
+ * draft is fine: the coach's box stays "Coming soon" until the course is published for coaches with quiz questions.
+ * Choosing never publishes or changes the course.
+ */
+export async function setCoachReadyCourse(courseId: unknown): Promise<Result> {
+  const me = await admin(); if ('error' in me) return { ok: false, error: me.error.replace('record coach steps', 'change this') }
+  const p = z.string().trim().max(64).nullable().safeParse(courseId === '' ? null : courseId)
+  if (!p.success) return { ok: false, error: 'Pick a course.' }
+  if (p.data) {
+    const c = await prisma.lMSCourse.findUnique({ where: { id: p.data }, select: { id: true } })
+    if (!c) return { ok: false, error: 'That course no longer exists.' }
+  }
+  // Under the settings row lock, so the safety page kept in the same settings is never overwritten.
+  await updateCoachPathSettings((settings) => ({ ...settings, courseId: p.data }))
+  await prisma.auditLog.create({ data: { userId: me.id, action: 'COACH_PATH_COURSE_SET', entityType: 'FeatureConfig', entityId: COACH_PATH_FEATURE, details: JSON.stringify({ courseId: p.data }) } })
+  revalidatePath('/admin/coach-path')
+  revalidatePath('/coach/onboarding')
+  return { ok: true, message: p.data ? 'Coach Ready course saved.' : 'Coach Ready course cleared.' }
+}
+
+/**
+ * Pause a coach (Release 3): admins only, no finding needed, an optional staff-only note. While paused they count
+ * as not Ready everywhere, host nothing and can't post or message in the collaboration area. Nothing is cancelled
+ * or moved; admins get the list of calls and groups. Unpause puts everything back.
+ */
+export async function pauseCoach(coachId: unknown, input: unknown): Promise<Result> {
+  const me = await admin(); if ('error' in me) return { ok: false, error: me.error }
+  const id = coachIdSchema.safeParse(coachId)
+  const p = z.object({ reason: z.string().trim().max(500).optional().default('') }).safeParse(input ?? {})
+  if (!id.success || !p.success) return { ok: false, error: p.success ? 'Unknown coach.' : 'Keep the note under 500 characters.' }
+  if (!(await ensureRow(id.data))) return { ok: false, error: 'Coach not found.' }
+  const reason = p.data.reason || null
+  const r = await prisma.coachPath.updateMany({ where: { coachId: id.data, pausedAt: null }, data: { pausedAt: new Date(), pausedById: me.id, pauseReason: reason } })
+  if (!r.count) return { ok: false, error: 'They are already paused.' }
+  await prisma.auditLog.create({ data: { userId: me.id, action: 'COACH_PAUSED', entityType: 'CoachProfile', entityId: id.data, details: JSON.stringify({ reason }) } })
+  const { notifyPaused } = await import('@/lib/coach-path/pause-notify')
+  await notifyPaused(id.data, reason)
+  revalidatePath(`/admin/coaches/${id.data}`)
+  revalidatePath('/admin/coach-path')
+  return { ok: true, message: 'Paused. Nothing was cancelled or moved: the admin notice lists their calls and groups.' }
+}
+
+export async function unpauseCoach(coachId: unknown): Promise<Result> {
+  const me = await admin(); if ('error' in me) return { ok: false, error: me.error }
+  const id = coachIdSchema.safeParse(coachId)
+  if (!id.success) return { ok: false, error: 'Unknown coach.' }
+  const r = await prisma.coachPath.updateMany({ where: { coachId: id.data, pausedAt: { not: null } }, data: { pausedAt: null, pausedById: null, pauseReason: null } })
+  if (!r.count) return { ok: false, error: 'They are not paused.' }
+  await prisma.auditLog.create({ data: { userId: me.id, action: 'COACH_UNPAUSED', entityType: 'CoachProfile', entityId: id.data } })
+  const { notifyUnpaused } = await import('@/lib/coach-path/pause-notify')
+  await notifyUnpaused(id.data)
+  revalidatePath(`/admin/coaches/${id.data}`)
+  revalidatePath('/admin/coach-path')
+  return { ok: true, message: 'Pause ended. Everything is back as it was.' }
 }

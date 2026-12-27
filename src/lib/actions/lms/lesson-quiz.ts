@@ -1,5 +1,6 @@
 'use server'
 
+import { checkCoachReadyPass } from '@/lib/coach-path/coach-ready'
 import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
@@ -83,7 +84,10 @@ export async function answerQuizQuestion(contentBlockId: string, questionId: str
     if ('error' in l) return l
     const { state, right } = applyAnswer(l.content, l.state, parsed.data.q, parsed.data.picked)
     if (right === null) return { success: true as const, state: l.state, right: null, justFinished: false, lessonComplete: false }
-    return { ...(await store(l, state, !!l.state.finishedAt)), right }
+    const saved = await store(l, state, !!l.state.finishedAt)
+    // Coach path: a right answer may finish the Coach Ready course (no-op for anyone else or any other course).
+    if (right) await checkCoachReadyPass(l.userId).catch((e) => console.error('Coach Ready check failed:', e))
+    return { ...saved, right }
   } catch (error) {
     console.error('Error saving quiz answer:', error)
     return { error: 'Could not save. Check your connection and try again.' }

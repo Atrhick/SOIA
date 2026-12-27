@@ -10,14 +10,13 @@ import { revalidatePath } from 'next/cache'
 import type { Session } from 'next-auth'
 import prisma from '@/lib/prisma'
 import { auth } from '@/lib/auth'
-import { GET_INVOLVED_ROLES, canAnswerAssessment, canChooseRole, canMarkNotAFit, isGetInvolvedRole } from '@/lib/get-involved/core'
+import { GET_INVOLVED_ROLES, canAnswerAssessment, canChooseRole, canMarkNotAFit, isCoachRole, isGetInvolvedRole } from '@/lib/get-involved/core'
 import { afterNotAFitEmails, chooseRole, markNotAFit } from '@/lib/get-involved/journey'
 import { prospectRoleConfig } from '@/lib/get-involved/roles'
-import { sendAssessmentInvite } from '@/lib/get-involved/journey-steps'
+import { sendAssessmentInvite, sendCoachJoinLink } from '@/lib/get-involved/journey-steps'
 import { sendGiveLinkAfterCall } from '@/lib/get-involved/call-outcome'
 import { completeJourney } from '@/lib/get-involved/login'
-import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
-import { COACH_NOT_READY } from '@/lib/coach-path/core'
+import { newAmbassadorRefusal } from '@/lib/coach-path/server'
 import { afterLoginExtras } from '@/lib/get-involved/after-login'
 import { isStatusConflict } from '@/lib/get-involved/server'
 import { emailBookingLink } from '@/lib/get-involved/nudges'
@@ -44,7 +43,7 @@ async function journeyProspect(id: string) {
     where: { id },
     select: {
       id: true, firstName: true, lastName: true, email: true, ageRange: true, parentEmail: true, invitedById: true,
-      status: true, journeyToken: true, journeyRole: true, roleConfigSnapshot: true, roleTermsAcceptedAt: true, assessmentSentAt: true,
+      status: true, journeyToken: true, journeyRole: true, roleConfigSnapshot: true, roleTermsAcceptedAt: true, assessmentSentAt: true, joinLinkSentAt: true, userId: true, emailOptOutAt: true,
     },
   })
 }
@@ -72,6 +71,28 @@ export async function resendAssessmentQuestions(prospectId: string): Promise<Res
   if (!sent.ok) return { error: `${sent.error} Please try again.` }
   refresh(p.id)
   return { success: true, message: `Questions sent to ${p.email}${p.ageRange === 'UNDER_18' && p.parentEmail ? ' and their parent' : ''}.` }
+}
+
+/** Coach roles waiting to join: email the link to Join again (fresh 14-day link; older links stop working). */
+export async function resendCoachJoinLink(prospectId: string): Promise<Result> {
+  const g = await requireAdmin()
+  if (!g.session) return { error: g.error }
+  const id = idSchema.safeParse(prospectId)
+  if (!id.success) return { error: 'Prospect not found.' }
+  const p = await journeyProspect(id.data)
+  if (!p || !p.journeyToken) return { error: 'Prospect not found.' }
+  if (p.status !== 'ORIENTATION_COMPLETED' || !isCoachRole(p.journeyRole) || p.roleTermsAcceptedAt || p.userId) {
+    return { error: 'The link to join can only be resent while they are waiting to join as a coach.' }
+  }
+  if (p.joinLinkSentAt && Date.now() - p.joinLinkSentAt.getTime() < 60_000) {
+    return { error: 'The link was sent less than a minute ago. Please wait before sending again.' }
+  }
+  if (p.emailOptOutAt) return { error: 'They asked us to stop emailing them. Reach them by phone or text instead.' }
+  await prisma.auditLog.create({ data: { userId: g.session.user.id, action: 'RESEND_COACH_JOIN_LINK', entityType: 'Prospect', entityId: p.id, details: JSON.stringify({ role: p.journeyRole }) } })
+  const sent = await sendCoachJoinLink(p.id)
+  if (!sent.ok) return { error: 'The email did not go out. Please try again in a minute.' }
+  refresh(p.id)
+  return { success: true, message: `Link to join sent to ${p.email}. It works for 14 days; older links no longer work.` }
 }
 
 /** Email them a fresh link to pick a call time (only while they still need to book). */
@@ -140,13 +161,16 @@ export async function changeProspectRole(prospectId: string, input: z.input<type
   if (r.status === 'DONATION_HANDOFF') {
     await sendGiveLinkAfterCall(p.id)
     sent = true
+  } else if (r.status === 'ORIENTATION_COMPLETED') {
+    // Coach roles: no questions or orientation; the link to Join (coach path, Release 2).
+    sent = (await sendCoachJoinLink(p.id)).ok
   } else {
     sent = (await sendAssessmentInvite(p.id)).ok
   }
   refresh(p.id)
-  if (!sent) return { success: true, message: `Role ${p.journeyRole ? 'changed' : 'set'} to ${r.config.label}, but the email could not be sent. Use "Resend questions" to try again.` }
+  if (!sent) return { success: true, message: `Role ${p.journeyRole ? 'changed' : 'set'} to ${r.config.label}, but the email could not be sent. Use ${r.status === 'ORIENTATION_COMPLETED' ? '"Resend the link to join"' : '"Resend questions"'} to try again.` }
   const verb = p.journeyRole ? 'Role changed to' : 'Role set to'
-  return { success: true, message: `${verb} ${r.config.label}. ${r.status === 'DONATION_HANDOFF' ? 'The donation link' : 'The new questions'} went to ${p.email}.` }
+  return { success: true, message: `${verb} ${r.config.label}. ${r.status === 'DONATION_HANDOFF' ? 'The donation link' : r.status === 'ORIENTATION_COMPLETED' ? 'The link to join' : 'The new questions'} went to ${p.email}.` }
 }
 
 const notAFitSchema = z.object({ note: z.string().trim().max(1000).optional().default('') })
@@ -207,7 +231,8 @@ export async function assignCoachAndCreateLogin(prospectId: string, input: z.inp
   if (!id.success || !parsed.success) return { error: 'Choose a coach.' }
   const coach = await prisma.coachProfile.findUnique({ where: { id: parsed.data.coachProfileId }, select: { id: true, firstName: true, lastName: true, user: { select: { status: true } } } })
   if (!coach || coach.user.status !== 'ACTIVE') return { error: 'That coach was not found or is not active.' }
-  if (!(await coachMayTakeYoungPeople(coach.id))) return { error: COACH_NOT_READY }
+  const refusal = await newAmbassadorRefusal(coach.id, true)
+  if (refusal) return { error: refusal }
   const p = await prisma.prospect.findUnique({ where: { id: id.data }, select: { id: true, journeyRole: true, userId: true, roleTermsAcceptedAt: true } })
   if (!p || (p.journeyRole !== 'AMBASSADOR' && p.journeyRole !== 'YOUTH_AMBASSADOR')) return { error: 'Only ambassadors need a coach to finish.' }
   if (p.userId) return { error: 'Their login already exists.' }

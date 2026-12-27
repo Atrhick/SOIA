@@ -1,5 +1,6 @@
 'use client'
 
+import { MessageText } from '@/components/collaboration/message-text'
 import { useState, useEffect } from 'react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -457,7 +458,7 @@ export function CollaborationClient({
                       {!message.isCurrentUser && (
                         <p className="text-xs font-medium mb-1 opacity-70">{message.authorName}</p>
                       )}
-                      <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                      <MessageText item={message} kind="post" className="text-sm whitespace-pre-wrap">{message.content}</MessageText>
                       <p className={`text-xs mt-1 ${message.isCurrentUser ? 'opacity-70' : 'text-gray-500'}`}>
                         {formatDate(message.createdAt)}
                       </p>
@@ -487,8 +488,8 @@ export function CollaborationClient({
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="p-2 bg-blue-100 rounded-lg">
                   {selectedChannel.isPrivate ? (
                     <Lock className="h-5 w-5 text-blue-600" />
@@ -496,8 +497,8 @@ export function CollaborationClient({
                     <Hash className="h-5 w-5 text-blue-600" />
                   )}
                 </div>
-                <div>
-                  <CardTitle className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <CardTitle className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
                     {selectedChannel.name}
                     {selectedChannel.isPrivate && (
                       <Badge variant="secondary" className="text-xs">Private</Badge>
@@ -564,7 +565,7 @@ export function CollaborationClient({
                             Pinned
                           </div>
                         )}
-                        <p className="text-sm whitespace-pre-wrap">{post.content}</p>
+                        <MessageText item={post} kind="post" className="text-sm whitespace-pre-wrap">{post.content}</MessageText>
                         <p className="text-xs text-gray-500 mt-2">{formatDate(post.createdAt)}</p>
                       </div>
                     </div>
@@ -574,15 +575,15 @@ export function CollaborationClient({
                       <div className="ml-4 mt-3 space-y-2 border-l-2 border-gray-200 pl-4">
                         {post.replies.map((reply) => (
                           <div key={reply.id} className="bg-white p-2 rounded">
-                            <p className="text-sm">{reply.content}</p>
+                            <MessageText item={reply} kind="reply" className="text-sm">{reply.content}</MessageText>
                             <p className="text-xs text-gray-500 mt-1">{formatDate(reply.createdAt)}</p>
                           </div>
                         ))}
                       </div>
                     )}
 
-                    {/* Reply Input */}
-                    {showReplyFor === post.id ? (
+                    {/* Reply Input (none on a deleted message; its replies stay readable) */}
+                    {(post as { deleted?: boolean }).deleted ? null : showReplyFor === post.id ? (
                       <div className="mt-3 flex gap-2">
                         <Input
                           value={replyContent[post.id] || ''}
@@ -660,9 +661,9 @@ export function CollaborationClient({
                   <button
                     key={channel.id}
                     onClick={() => handleSelectChannel(channel)}
-                    className="w-full flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors text-left"
+                    className="w-full flex items-center justify-between gap-3 flex-wrap p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors text-left"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <div className="p-2 bg-blue-100 rounded-lg">
                         {channel.isPrivate ? (
                           <Lock className="h-4 w-4 text-blue-600" />
@@ -670,9 +671,9 @@ export function CollaborationClient({
                           <Hash className="h-4 w-4 text-blue-600" />
                         )}
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{channel.name}</span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium [overflow-wrap:anywhere]">{channel.name}</span>
                           {channel.isPrivate && (
                             <Badge variant="secondary" className="text-xs">Private</Badge>
                           )}

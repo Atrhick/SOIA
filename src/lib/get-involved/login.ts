@@ -9,14 +9,15 @@ import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
 import { sendWelcomeInvite } from '@/lib/welcome-invite'
-import { billingLabel, canCreateLogin, formatDollars, isPaidRole, roleHasLogin, userRoleFor } from './core'
+import { moveOldFeeToNewRules } from '@/lib/coach-fee/server'
+import { billingLabel, canCreateLogin, formatDollars, isPaidRole, paysAtJoin, roleHasLogin, userRoleFor } from './core'
 import { appUrl } from './emails'
 import { accountReadyEmail, firstStepLine } from './emails/joined'
 import { sendInviterJoined } from './emails/team'
 import { emailEquals, notifyAdmins, transitionStatus } from './server'
 import { prospectRoleConfig } from './roles'
 import { NEEDS_PARENT_ERROR, roleApprovalGate } from './role-approval'
-import { coachMayTakeYoungPeople } from '@/lib/coach-path/server'
+import { coachMayTakeNewAmbassadors } from '@/lib/coach-path/server'
 
 /** Where an inviter's My Team page is. */
 export function teamPathFor(role: string): string {
@@ -53,7 +54,7 @@ export async function needsCoachMatch(prospectId: string): Promise<boolean> {
   if (!p || p.userId) return false
   const cfg = await prospectRoleConfig(p)
   if (!cfg || userRoleFor(cfg.role) !== 'AMBASSADOR') return false
-  return !(await coachMayTakeYoungPeople(sponsorCoachId(p.invitedBy)))
+  return !(await coachMayTakeNewAmbassadors(sponsorCoachId(p.invitedBy)))
 }
 
 /**
@@ -75,7 +76,7 @@ export async function createJourneyLogin(prospectId: string, opts: { passwordHas
   if (!p) return { ok: false, error: 'We could not find your details.' }
   const cfg = await prospectRoleConfig(p)
   if (!cfg || !roleHasLogin(cfg.role)) return { ok: false, error: 'This role does not come with a login.' }
-  const paid = isPaidRole(cfg)
+  const paid = paysAtJoin(cfg)
   if (!p.roleTermsAcceptedAt || !canCreateLogin({ status: p.status, paid, userId: p.userId, journeyRole: p.journeyRole })) {
     return { ok: false, error: p.userId ? 'Your login already exists. Please sign in.' : 'This step is not ready yet.' }
   }
@@ -87,7 +88,7 @@ export async function createJourneyLogin(prospectId: string, opts: { passwordHas
   // An admin-chosen coach (assignCoachAndCreateLogin) wins; otherwise the inviter's coach.
   const coachId = sponsorCoachId(p.invitedBy, opts.coachProfileId)
   // Coach path: only a Ready coach takes a new ambassador. Otherwise the login waits for an admin to place them.
-  if (userRole === 'AMBASSADOR' && !(await coachMayTakeYoungPeople(coachId))) return { ok: false, error: NEEDS_COACH_ERROR, code: 'NEEDS_COACH' }
+  if (userRole === 'AMBASSADOR' && !(await coachMayTakeNewAmbassadors(coachId))) return { ok: false, error: NEEDS_COACH_ERROR, code: 'NEEDS_COACH' }
 
   // Release B: no login for a 17-and-under until their parent has approved this role and the live terms.
   const gate = await roleApprovalGate(p.id)
@@ -106,6 +107,8 @@ export async function createJourneyLogin(prospectId: string, opts: { passwordHas
       // moment, can't both win. The whole transaction rolls back on STALE.
       const moved = await transitionStatus(tx, p.id, p.status, 'ACCOUNT_CREATED', opts.byUserId ?? null, `Login created (${cfg.label})`, { where: { userId: null } })
       if (!moved) throw new Error('STALE')
+      // Accepted under the old rules (coach paid at Join): the payment moves to the coach fee rules.
+      await moveOldFeeToNewRules(tx, p.id, cfg)
       const user = await tx.user.create({ data: { email, password: passwordHash, role: userRole, status: 'ACTIVE', invitePageOffAt } })
       let coachProfileId: string | null = null
       if (userRole === 'COACH') {
@@ -165,8 +168,14 @@ export async function completeJourney(prospectId: string, opts: { passwordHash?:
     const cfg = await prospectRoleConfig(p)
     const label = cfg?.label ?? 'member'
     const pay = p.payment?.status === 'COMPLETED' ? p.payment : null
+    const paidCents = pay ? pay.amountDueCents ?? Math.round(Number(pay.amount) * 100) : 0
+    const off = pay?.discountCents ?? 0
+    const when = pay ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(pay.paidAt ?? new Date()) : ''
+    // Fee, discount and amount paid (never "Payment received" when a code covered it).
     const receipt = pay && cfg
-      ? `${label} program, ${formatDollars(Math.round(Number(pay.amount) * 100))} (${billingLabel(cfg.billing)}) · ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(pay.paidAt ?? new Date())}`
+      ? off > 0
+        ? `${label} program: fee ${formatDollars(paidCents + off)}, discount -${formatDollars(off)}, ${pay.method === 'COVERED' ? 'nothing to pay' : `paid ${formatDollars(paidCents)}`} (${billingLabel(cfg.billing)}) · ${when}`
+        : `${label} program, ${formatDollars(paidCents)} (${billingLabel(cfg.billing)}) · ${when}`
       : null
     if (r.needsPasswordSetup) {
       await sendWelcomeInvite(r.userId, p.firstName, label)

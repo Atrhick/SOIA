@@ -9,6 +9,7 @@
  * Payment is NOT tied to the sponsored price: program fees are collected by the program owner outside
  * this app. This only records the offer (with a snapshot of the prices as offered).
  */
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { auth } from '@/lib/auth'
@@ -48,6 +49,7 @@ function refresh(programId: string | null) {
 class SeatError extends Error {}
 
 export async function offerSponsoredSeat(prospectId: unknown): Promise<SeatResult> {
+  { const paused = await refuseIfPaused(); if (paused) return { ok: false as const, error: paused } } // Pause (Release 3)
   const g = await guard(prospectId)
   if (!g.ok) return g
   try {
@@ -223,6 +225,7 @@ async function sendExploreNationCode(prospectId: string, programId: string, user
 
 /** "Email the code again" on the call record. Same people as offering. */
 export async function resendPartnerCode(prospectId: unknown): Promise<SeatResult> {
+  { const paused = await refuseIfPaused(); if (paused) return { ok: false as const, error: paused } } // Pause (Release 3)
   const g = await guard(prospectId)
   if (!g.ok) return g
   try {

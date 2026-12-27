@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+// Pause (Release 3) is tested in pause-policy.test.ts and collaboration-minor.test.ts; nobody here is paused.
+const pause = vi.hoisted(() => ({ line: null as string | null }))
+vi.mock('@/lib/coach-path/paused', () => ({ refuseIfPaused: async () => pause.line, pausedRefusalFor: async () => pause.line }))
 
 // Server-side checks for tasks: who may assign to whom (A1), notices on every assign path,
 // comments (A3), archive (D2) and view-as staying read-only (D3).
@@ -83,6 +86,7 @@ const task = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  pause.line = null
   db.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === 'function' ? (arg as (tx: unknown) => unknown)(db) : Promise.all(arg as unknown[])))
   db.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => PEOPLE.find((p) => p.id === where.id) ?? null)
   db.user.findMany.mockImplementation(async ({ where }: { where: { id?: { in: string[] } } }) => PEOPLE.filter((p) => where.id?.in.includes(p.id)))
@@ -603,5 +607,25 @@ describe('A1: a done blocker releases the tasks waiting on it, in the same trans
     expect(r.error).toBeUndefined()
     expect(releaseUpdate()?.data).toEqual({ waitingOnTaskId: null, waitingOn: null, waitingSince: null })
     expect(releaseAudit()?.action).toBe('TASK_WAITING')
+  })
+})
+
+describe('a paused coach (Release 3)', () => {
+  const LINE = 'Your coaching is paused for now. Please get in touch with the team.'
+  it('keeps their own private tasks', async () => {
+    asCoach(); pause.line = LINE
+    db.task.findUnique.mockResolvedValue(task({ assigneeId: ID.coach, createdById: ID.coach }))
+    expect(await setTaskStatus({ taskId: ID.task, group: 'DONE' })).toEqual({ success: true })
+  })
+  it("can't assign, re-assign, comment on or change a task shared with someone else", async () => {
+    asCoach(); pause.line = LINE
+    expect(await assignTask({ assigneeId: ID.amb, title: 'Call me on my own phone' })).toEqual({ error: LINE })
+    db.task.findUnique.mockResolvedValue(task())
+    expect(await reassignTask({ taskId: ID.task, assigneeId: ID.otherAmb })).toEqual({ error: LINE })
+    expect(await addTaskComment({ taskId: ID.task, body: 'hello' })).toEqual({ error: LINE })
+    expect(await saveTaskNotes({ taskId: ID.task, description: 'x' })).toEqual({ error: LINE })
+    expect(await setTaskStatus({ taskId: ID.task, group: 'DONE' })).toEqual({ error: LINE })
+    expect(db.task.create).not.toHaveBeenCalled()
+    expect(db.adminNotification.create).not.toHaveBeenCalled()
   })
 })

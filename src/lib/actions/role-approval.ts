@@ -7,6 +7,7 @@
  * - Parent (the token is the key, rate limited): yes or no on /role-approval/[token].
  * Rules: src/lib/get-involved/role-approval-core.ts; DB work: role-approval.ts.
  */
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
 import { auth } from '@/lib/auth'
@@ -31,6 +32,7 @@ async function hostOfCall(callId: unknown, opts: { write: boolean }): Promise<Ho
 /** The call record's "Send approval link to <parent> now" (and "Send again", "Ask again"). */
 export async function hostSendRoleApproval(callId: string, opts: { askAgainAfterNo?: boolean } = {}):
   Promise<{ success: true; message: string; summary: ApprovalSummary | null } | { error: string; blockers?: string[] }> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const g = await hostOfCall(callId, { write: true })
   if (!g.ok) return { error: g.error }
   if (rateLimited(`role-approval-host:${g.prospectId}`, 5, 60 * 60_000)) return { error: 'That link has been sent several times this hour. Please try again later.' }

@@ -1,5 +1,6 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { Prisma } from '@prisma/client'
 import { z } from 'zod'
@@ -91,6 +92,7 @@ const commentSchema = z.object({
 })
 
 export async function addExerciseComment(answerId: string, body: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session) return { error: 'Please sign in again' }
   const parsed = commentSchema.safeParse({ answerId, body })

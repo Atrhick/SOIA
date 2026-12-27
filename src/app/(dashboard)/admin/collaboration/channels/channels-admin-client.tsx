@@ -1,5 +1,6 @@
 'use client'
 
+import { MessageText } from '@/components/collaboration/message-text'
 import { useEffect, useState } from 'react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -262,8 +263,8 @@ export function ChannelsAdminClient({
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="p-2 bg-blue-100 rounded-lg">
                   {selectedChannel.isPrivate ? (
                     <Lock className="h-5 w-5 text-blue-600" />
@@ -271,8 +272,8 @@ export function ChannelsAdminClient({
                     <Hash className="h-5 w-5 text-blue-600" />
                   )}
                 </div>
-                <div>
-                  <CardTitle className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <CardTitle className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
                     {selectedChannel.name}
                     {selectedChannel.isPrivate && (
                       <Badge variant="secondary" className="text-xs">Private</Badge>
@@ -339,17 +340,17 @@ export function ChannelsAdminClient({
                             Pinned
                           </div>
                         )}
-                        <p className="text-sm whitespace-pre-wrap">{post.content}</p>
+                        <MessageText item={post} kind="post" className="text-sm whitespace-pre-wrap">{post.content}</MessageText>
                         <p className="text-xs text-gray-500 mt-2">{formatDate(post.createdAt)}</p>
                       </div>
-                      <Button
+                      {!(post as { deleted?: boolean }).deleted && <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => handleTogglePin(post.id)}
                         title={post.isPinned ? 'Unpin' : 'Pin'}
                       >
                         <Pin className={`h-4 w-4 ${post.isPinned ? 'text-yellow-600' : 'text-gray-400'}`} />
-                      </Button>
+                      </Button>}
                     </div>
 
                     {/* Replies */}
@@ -357,15 +358,15 @@ export function ChannelsAdminClient({
                       <div className="ml-4 mt-3 space-y-2 border-l-2 border-gray-200 pl-4">
                         {post.replies.map((reply) => (
                           <div key={reply.id} className="bg-white p-2 rounded">
-                            <p className="text-sm">{reply.content}</p>
+                            <MessageText item={reply} kind="reply" className="text-sm">{reply.content}</MessageText>
                             <p className="text-xs text-gray-500 mt-1">{formatDate(reply.createdAt)}</p>
                           </div>
                         ))}
                       </div>
                     )}
 
-                    {/* Reply Input */}
-                    {showReplyFor === post.id ? (
+                    {/* Reply Input (none on a deleted message; its replies stay readable) */}
+                    {(post as { deleted?: boolean }).deleted ? null : showReplyFor === post.id ? (
                       <div className="mt-3 flex gap-2">
                         <Input
                           value={replyContent[post.id] || ''}
@@ -460,9 +461,9 @@ export function ChannelsAdminClient({
                 <button
                   key={channel.id}
                   onClick={() => handleSelectChannel(channel)}
-                  className="w-full flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors text-left"
+                  className="w-full flex items-center justify-between gap-3 flex-wrap p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors text-left"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <div className="p-2 bg-blue-100 rounded-lg">
                       {channel.isPrivate ? (
                         <Lock className="h-4 w-4 text-blue-600" />
@@ -470,9 +471,9 @@ export function ChannelsAdminClient({
                         <Hash className="h-4 w-4 text-blue-600" />
                       )}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{channel.name}</span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium [overflow-wrap:anywhere]">{channel.name}</span>
                         {channel.isPrivate && (
                           <Badge variant="secondary" className="text-xs">Private</Badge>
                         )}

@@ -34,7 +34,7 @@ vi.mock('./server', () => ({ emailEquals: (e: string) => e, notifyAdmins: vi.fn(
 vi.mock('./roles', () => ({ prospectRoleConfig: async () => ({ role: 'YOUTH_AMBASSADOR', label: 'Youth ambassador', billing: 'FREE', priceCents: 0 }) }))
 vi.mock('./role-approval', () => ({ NEEDS_PARENT_ERROR: 'waiting for parent', roleApprovalGate: vi.fn(async () => gate.value) }))
 const coachReady = vi.hoisted(() => ({ value: true }))
-vi.mock('@/lib/coach-path/server', () => ({ coachMayTakeYoungPeople: vi.fn(async (id: string | null) => !!id && coachReady.value) }))
+vi.mock('@/lib/coach-path/server', () => ({ coachMayTakeNewAmbassadors: vi.fn(async (id: string | null) => !!id && coachReady.value) }))
 
 import { completeJourney, createJourneyLogin } from './login'
 

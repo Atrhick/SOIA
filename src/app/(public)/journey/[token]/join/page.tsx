@@ -1,6 +1,10 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { billingLabel, formatDollars, isPaidRole, journeyPosition, priceLabel, stagePath } from '@/lib/get-involved/core'
+import { billingLabel, coachFeeAfterJoinCents, formatDollars, journeyPosition, paysAtJoin, priceLabel, stagePath } from '@/lib/get-involved/core'
+import prisma from '@/lib/prisma'
+import { COACH_ORDER_LINE, coveredRestCents, discountFor, REFUND_RULE_LINE } from '@/lib/discounts/core'
+import { listCentsOf } from '@/lib/discounts/server'
+import { noteWaitingForTerms, termsNotReady, TERMS_NOT_READY } from '@/lib/get-involved/terms-ready'
 import { journeyFactsFor, journeyLinkUsable, prospectForJourney } from '@/lib/get-involved/journey'
 import { getLiveTerms, prospectRoleConfig } from '@/lib/get-involved/roles'
 import { userDisplayName } from '@/lib/get-involved/server'
@@ -16,8 +20,9 @@ export const metadata: Metadata = { title: 'Join | NowTransformed', robots: { in
 
 const JOIN_STAGES = ['TERMS', 'PAYMENT', 'LOGIN']
 
-export default async function JoinPage({ params, searchParams }: { params: { token: string }; searchParams?: { paid?: string; cancelled?: string } }) {
+export default async function JoinPage({ params, searchParams }: { params: { token: string }; searchParams?: { paid?: string; cancelled?: string; covered?: string } }) {
   const returnedPaid = searchParams?.paid === '1'
+  const returnedCovered = searchParams?.covered === '1'
   const returnedCancelled = searchParams?.cancelled === '1'
   const p = await prospectForJourney(params.token)
   if (!p) return <JourneyExpired />
@@ -28,11 +33,11 @@ export default async function JoinPage({ params, searchParams }: { params: { tok
     return <Message title="Please get in touch" body="This step is closed. If you think that's a mistake, reply to any of our emails or contact the person who invited you." />
   }
   // Back from Invo and the webhook has already created the login: say so instead of jumping away.
-  if (returnedPaid && pos.stage === 'DONE') {
+  if ((returnedPaid || returnedCovered) && pos.stage === 'DONE') {
     return (
       <div className={`${journeyCard} max-w-2xl mx-auto`}>
-        <h1 className="text-2xl font-bold text-gray-900">Payment received</h1>
-        <p className="text-gray-700">Thank you, {p.firstName}. Your login is ready.</p>
+        <h1 className="text-2xl font-bold text-gray-900">{returnedCovered ? "You're all set" : 'Payment received'}</h1>
+        <p className="text-gray-700">Thank you, {p.firstName}. {returnedCovered ? 'Your discount covers the fee, so there was nothing to pay. ' : ''}Your login is ready.</p>
         <a href={`/journey/${params.token}/welcome`} className={`${journeyBtn} w-full`}>Continue to your welcome page</a>
       </div>
     )
@@ -46,18 +51,31 @@ export default async function JoinPage({ params, searchParams }: { params: { tok
   if (!journeyLinkUsable(p)) return <JourneyExpired />
 
   const inviter = p.invitedById ? (await userDisplayName(p.invitedById))?.public ?? null : null
-  const paid = isPaidRole(cfg)
+  const paid = paysAtJoin(cfg)
   const base = { firstName: p.firstName, inviterName: inviter, roleLabel: cfg.label, email: p.email }
   const online = paid && onlinePaymentAvailableFor(cfg.billing)
+  // The payment's own amounts (a code applied, or a staff discount): never from the browser.
+  const pay = p.payment
+  const held = pay ? await prisma.discountUse.findFirst({ where: { paymentId: pay.id, status: 'HELD' }, orderBy: { createdAt: 'desc' }, include: { code: { select: { code: true, kind: true, value: true, givenToProspectId: true } } } }) : null
+  const listCents = pay ? listCentsOf(pay) : cfg.priceCents
+  const dueCents = pay?.amountDueCents ?? listCents
+  const codeOffCents = held ? discountFor(held.code.kind, held.code.value, listCents) : 0
   // Release B: a 17-and-under without a login waits here until their parent approves the role (checked again on the server).
   const approval = p.ageRange === 'UNDER_18' && !p.userId && pos.stage !== 'PAYMENT' ? await approvalSummary(p.id) : null
   let view: JoinView
   if (approval?.needed && approval.state !== 'APPROVED') {
     view = { kind: 'parent', ...base, parentFirst: approval.parentFirst, state: approval.state, sentAt: approval.sentAt }
+  } else if (pos.stage === 'TERMS' && termsNotReady((await getLiveTerms(cfg.role)).body)) {
+    // Terms still in [placeholder] text: nobody can accept them yet (checked again on the server). Admins hear once.
+    await noteWaitingForTerms(p, cfg.label)
+    return <Message title={`Join as ${cfg.label}`} body={TERMS_NOT_READY} />
   } else if (pos.stage === 'TERMS') {
     const terms = await getLiveTerms(cfg.role)
+    const feeLater = coachFeeAfterJoinCents(cfg)
     view = {
       kind: 'terms', ...base, paid,
+      // Coach roles: told about the fee before they join (paid after acceptance, not today), with any discount already given.
+      coachFee: feeLater ? { amount: formatDollars(pay?.dueAfterJoin ? dueCents : feeLater), full: pay?.dueAfterJoin && dueCents !== feeLater ? formatDollars(feeLater) : null, refundLine: (pay?.dueAfterJoin ? dueCents : feeLater) > 0 ? REFUND_RULE_LINE : null, orderLine: COACH_ORDER_LINE } : null,
       minor: p.ageRange === 'UNDER_18', parentConsent: !!p.parentConsentAt,
       terms: { version: terms.version, body: terms.body, title: paid ? `${cfg.label} agreement` : `${cfg.label} terms` },
       price: paid ? { amount: formatDollars(cfg.priceCents), billing: billingLabel(cfg.billing), label: priceLabel(cfg), online } : null,
@@ -65,13 +83,18 @@ export default async function JoinPage({ params, searchParams }: { params: { tok
   } else if (pos.stage === 'PAYMENT') {
     view = {
       kind: 'payment', ...base,
-      amount: formatDollars(cfg.priceCents), billing: billingLabel(cfg.billing),
+      amount: formatDollars(dueCents), billing: billingLabel(cfg.billing),
+      list: formatDollars(listCents), discount: listCents - dueCents > 0 ? formatDollars(listCents - dueCents) : null, dueCents,
+      coveredRest: held && coveredRestCents(listCents, dueCents, codeOffCents) > 0 ? formatDollars(coveredRestCents(listCents, dueCents, codeOffCents)) : null,
+      code: held?.code.code ?? null, givenByTeam: !!held && held.code.givenToProspectId === p.id,
+      // Codes: one-time fees only, adults only.
+      codesAllowed: cfg.billing === 'ONE_TIME' && p.ageRange !== 'UNDER_18' && pay?.status === 'PENDING',
       termsVersion: p.acceptedTerms?.version ?? null,
       acceptedAt: p.roleTermsAcceptedAt?.toISOString() ?? null,
       // Pay online only while the payment is still open; a fresh checkout is made on each click.
       online: online && p.payment?.status === 'PENDING',
       failed: p.payment?.status === 'FAILED',
-      notice: returnedPaid ? 'paid' : returnedCancelled ? 'cancelled' : null,
+      notice: returnedPaid ? 'paid' : returnedCovered ? 'covered' : returnedCancelled ? 'cancelled' : null,
     }
   } else if (await needsCoachMatch(p.id)) {
     // An ambassador whose inviter has no coach: the login waits until an admin places them.

@@ -1,5 +1,6 @@
 'use client'
 
+import { termsNotReady, termsNotReadyLine } from '@/lib/get-involved/terms-check'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Eye, Info, Loader2, Plus, Trash2 } from 'lucide-react'
@@ -21,8 +22,17 @@ interface Props {
   history: TermsVersionRow[]
   /** role -> prospects mid-journey with that role */
   inProgress: Record<string, number>
+  /** role -> people at Join (terms not accepted, no login): they can't join while the terms are placeholder text */
+  waiting: Record<string, { id: string; name: string }[]>
+  /** role -> people who accepted a terms version that still had [placeholder] text (nobody is asked to re-accept) */
+  placeholderAccepted: Record<string, number>
   initialRole: GetInvolvedRoleValue
 }
+
+/** Same test as the server's (role-approval-core hasPlaceholder; that file uses Node crypto, so it can't be imported here). */
+const termsUnwritten = termsNotReady
+/** Small amber label for a role whose saved terms can't be accepted yet. */
+const NotReadyBadge = () => <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Not ready</span>
 
 type Saved = Record<string, { config: RoleConfig; terms: LiveTermsRow }>
 
@@ -37,7 +47,7 @@ function fmtDate(iso: string): string {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(iso))
 }
 
-export function RoleSettingsClient({ configs, liveTerms, history, inProgress, initialRole }: Props) {
+export function RoleSettingsClient({ configs, liveTerms, history, inProgress, waiting: waitingAtJoin, placeholderAccepted, initialRole }: Props) {
   const router = useRouter()
   const [saved, setSaved] = useState<Saved>(() => Object.fromEntries(configs.map((c) => [c.role, { config: c, terms: liveTerms.find((t) => t.role === c.role)! }])))
   const [role, setRole] = useState<GetInvolvedRoleValue>(initialRole)
@@ -180,7 +190,7 @@ export function RoleSettingsClient({ configs, liveTerms, history, inProgress, in
         <div className="lg:hidden">
           <label htmlFor="rs-role-select" className={lbl}>Role</label>
           <select id="rs-role-select" value={role} onChange={(e) => pickRole(e.target.value as GetInvolvedRoleValue)} className={`${inp} border-gray-300`}>
-            {configs.map((c) => { const s = saved[c.role].config; return <option key={c.role} value={c.role}>{s.label} · {priceLabel(s)}{s.active ? '' : ' · not offered'}</option> })}
+            {configs.map((c) => { const s = saved[c.role].config; return <option key={c.role} value={c.role}>{s.label}{termsUnwritten(saved[c.role].terms.body) ? ' · NOT READY' : ''} · {priceLabel(s)}{s.active ? '' : ' · not offered'}</option> })}
           </select>
         </div>
         <nav aria-label="Roles" className="hidden lg:block lg:w-64 shrink-0 bg-white border border-gray-200 rounded-xl p-2 lg:sticky lg:top-4">
@@ -192,7 +202,7 @@ export function RoleSettingsClient({ configs, liveTerms, history, inProgress, in
                 <li key={c.role}>
                   <button type="button" onClick={() => pickRole(c.role)} aria-current={on ? 'true' : undefined}
                     className={`w-full min-h-[44px] flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 ${on ? 'bg-sky-100 text-sky-900 font-semibold' : 'text-gray-700 hover:bg-gray-50'}`}>
-                    <span className="min-w-0 break-words">{s.label}{!s.active && <span className="block text-xs font-normal text-gray-500">Not offered</span>}</span>
+                    <span className="min-w-0 break-words">{s.label}{!s.active && <span className="block text-xs font-normal text-gray-500">Not offered</span>}{termsUnwritten(saved[c.role].terms.body) && <span className="block mt-0.5"><NotReadyBadge /></span>}</span>
                     <span className={`shrink-0 text-xs ${on ? 'text-sky-900' : 'text-gray-600'} font-normal`}>{priceLabel(s)}</span>
                   </button>
                 </li>
@@ -208,7 +218,8 @@ export function RoleSettingsClient({ configs, liveTerms, history, inProgress, in
           <section className={card} aria-labelledby="rs-role-heading">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 id="rs-role-heading" className="text-lg font-bold text-gray-900 break-words">{saved[role].config.label}</h2>
+                <h2 id="rs-role-heading" className="text-lg font-bold text-gray-900 break-words">{saved[role].config.label}{termsUnwritten(live.body) && <> <NotReadyBadge /></>}</h2>
+                {termsUnwritten(live.body) && <p className="text-xs text-amber-800"><a href="#rs-terms-h" className="underline">See the terms below</a>: they still need writing.</p>}
                 <p className="text-xs text-gray-600">{saved[role].config.saved ? 'Saved settings' : 'Built-in defaults: not saved yet'}{waiting > 0 ? ` · ${waiting} ${waiting === 1 ? 'person is' : 'people are'} mid-journey with this role and keep their current settings` : ''}</p>
               </div>
               <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${form.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700'}`}>{form.active ? 'Offered on calls' : 'Not offered'}</span>
@@ -357,6 +368,19 @@ export function RoleSettingsClient({ configs, liveTerms, history, inProgress, in
                     aria-invalid={!!err('terms')} aria-describedby={described('terms', true)}
                     className={`w-full min-h-[160px] rounded-lg border px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-primary-600 ${border('terms')}`} />
                   <p id={`${fid('terms')}-hint`} className="mt-1 text-xs text-gray-600">{termsLine}</p>
+                  {termsUnwritten(live.body) && <p role="note" className="mt-1 rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900 [overflow-wrap:anywhere]">{termsNotReadyLine(live.body, saved[role].config.label)}</p>}
+                  {(waitingAtJoin[role]?.length ?? 0) > 0 && (
+                    <div className="mt-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-800">
+                      <p className="font-semibold">
+                        {waitingAtJoin[role].length} {waitingAtJoin[role].length === 1 ? 'person is' : 'people are'} at the Join step for this role{termsUnwritten(live.body) ? ', waiting for these terms' : ''}.
+                      </p>
+                      <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">{waitingAtJoin[role].map((w) => <li key={w.id}><a className="text-primary-700 hover:underline" href={`/admin/prospects/${w.id}`}>{w.name}</a></li>)}</ul>
+                      {!termsUnwritten(live.body) && <p className="mt-1 text-xs text-gray-600">No email goes out when terms are saved. Their Join link works again now; contact them, or send a fresh link from their record.</p>}
+                    </div>
+                  )}
+                  {(placeholderAccepted[role] ?? 0) > 0 && (
+                    <p className="mt-1 text-xs text-gray-600">{placeholderAccepted[role]} {placeholderAccepted[role] === 1 ? 'person' : 'people'} accepted an earlier version that still had placeholder text. They keep their login; nobody is asked to accept again.</p>
+                  )}
                   {termsDirty && form.terms.trim() && <p className="mt-1 text-sm font-semibold text-amber-800">Saving publishes version {live.version + 1}.{live.version > 0 ? ` Anyone who accepted version ${live.version} keeps it.` : ''}</p>}
                   <ErrorText k="terms" />
                 </div>

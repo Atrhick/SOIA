@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { buildGroupIcs } from '@/lib/groups/ics'
+import { MEETINGS_ON_HOLD_LINE, groupOnHold } from '@/lib/groups/on-hold'
 
 export const dynamic = 'force-dynamic'
 
 /**
  * All of a group's meetings as an .ics file ("Add to my phone calendar").
- * Allowed: the group's coach, admins, current members, and current members' parents.
+ * Allowed: the group's coach, its second adult, admins, current members, and current members' parents.
  */
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const session = await auth()
@@ -29,10 +30,15 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     role === 'ADMIN' ||
     role === 'SUB_ADMIN' ||
     group.coach.userId === userId ||
+    (!!group.secondAdultUserId && group.secondAdultUserId === userId) ||
     group.members.some((m) => m.ambassador.userId === userId || m.ambassador.parentUserId === userId)
   if (!allowed) return new NextResponse('Not found.', { status: 404 })
 
+  // Pause (Release 3): everyone but staff gets the meetings on hold, with no link.
+  const staff = role === 'ADMIN' || role === 'SUB_ADMIN'
+  const onHold = !staff && (await groupOnHold(group.coachId))
   const body = buildGroupIcs({
+    onHoldLine: onHold ? MEETINGS_ON_HOLD_LINE : null,
     name: group.name,
     meetingLink: group.meetingLink,
     location: group.location,

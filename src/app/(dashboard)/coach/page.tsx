@@ -1,3 +1,7 @@
+import { coachFeeCard } from '@/lib/coach-fee/server'
+import { pendingCheckIns } from '@/lib/groups/check-in-server'
+import { CheckInCards } from '@/components/groups/check-in-card'
+import { CoachFeeCard } from '@/components/fees/coach-fee-card'
 import { isUpcomingEvent, upcomingQueryFrom } from '@/lib/event-plans/dates'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -26,7 +30,7 @@ import {
   TrendingUp,
   HandCoins,
 } from 'lucide-react'
-import { LIVE_COACH_TASK_WHERE } from '@/lib/coach-path/core'
+import { loadCoachPathPage } from '@/lib/coach-path/coach-ready'
 
 async function getCoachData(userId: string) {
   const coachProfile = await prisma.coachProfile.findUnique({
@@ -106,13 +110,6 @@ async function getAmbassadorCounts(coachId: string) {
   return { pendingCount, approvedCount }
 }
 
-async function getOnboardingTasks() {
-  return prisma.onboardingTask.findMany({
-    where: LIVE_COACH_TASK_WHERE,
-    orderBy: { sortOrder: 'asc' },
-  })
-}
-
 // P3-14: organization events, plus coach events of this coach or with them on the plan (coachEventsWhere).
 async function getUpcomingEvents(userId: string) {
   // Stored times are wall clocks in each event's zone: query a little wide, then keep the ones not started yet.
@@ -148,10 +145,11 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
   const params = await searchParams
   const skipRedirect = params.skip === 'true'
 
-  const [coachData, onboardingTasks, upcomingEvents] = await Promise.all([
+  const [coachData, coachPath, upcomingEvents, fee] = await Promise.all([
     getCoachData(session.user.id),
-    getOnboardingTasks(),
+    loadCoachPathPage(session.user.id),
     getUpcomingEvents(session.user.id),
+    coachFeeCard(session.user.id, !!session.user.isImpersonating),
   ])
 
   if (!coachData) {
@@ -170,12 +168,12 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
   ])
   const summary = 'error' in dashboard ? null : dashboard
 
-  // Calculate onboarding progress
-  const completedTasks = coachData.onboardingProgress.filter(
-    (p) => p.status === 'APPROVED'
-  ).length
-  const totalTasks = onboardingTasks.filter((t) => t.isRequired).length
-  const onboardingPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0
+  // Coach path (three steps): shown until Ready. Not on hold: that coach's own page has the neutral line.
+  const pathNext = coachPath?.view.next
+  // Ready by an override with Coach Ready still open and not passed: keep pointing them at the course.
+  const courseOpenForReady = pathNext?.kind === 'READY' && !!pathNext.button
+  const showPath = !!coachPath && ((pathNext?.kind !== 'READY' && pathNext?.kind !== 'HOLD') || courseOpenForReady)
+  const pathDone = coachPath?.view.doneCount ?? 0
 
   // Ambassador stats from database counts
   const pendingAmbassadors = ambassadorCounts.pendingCount
@@ -219,12 +217,12 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
       action: { label: 'Review', href: '/coach/ambassadors' },
     })
   }
-  if (coachData.coachStatus === 'ONBOARDING_INCOMPLETE' && onboardingPercentage < 100) {
+  if (showPath) {
     alerts.push({
       variant: 'info' as const,
       iconName: 'CheckSquare',
-      message: `Complete your onboarding to become an active coach (${Math.round(onboardingPercentage)}% complete)`,
-      action: { label: 'Continue', href: '/coach/onboarding' },
+      message: courseOpenForReady ? 'Coach Ready is open for you' : `Your coach path: ${pathDone} of 3 steps done`,
+      action: { label: courseOpenForReady ? 'Open Coach Ready' : 'See my steps', href: '/coach/onboarding' },
     })
   }
 
@@ -245,6 +243,12 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
           </Badge>
         }
       />
+
+      {/* After-meeting check-in (Release 3): one tap per meeting, for 7 days after it ends. */}
+      <CheckInCards items={await pendingCheckIns(session.user.id)} readOnly={!!session.user.isImpersonating} />
+
+      {/* Coach fee: on the home page only until it's settled. */}
+      {fee && fee.status === 'DUE' && <CoachFeeCard fee={fee} />}
 
       {/* Alerts */}
       {alerts.length > 0 && (
@@ -323,20 +327,19 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Only while onboarding is unfinished - it should not hold prime
-            position for a coach who completed it months ago. */}
-        {coachData.coachStatus === 'ONBOARDING_INCOMPLETE' && (
+        {/* Only until the coach is Ready. */}
+        {showPath && (
           <StatsCard
-            title="Onboarding Progress"
-            value={`${Math.round(onboardingPercentage)}%`}
+            title={courseOpenForReady ? 'Coach Ready' : 'Coach path'}
+            value={courseOpenForReady ? 'Open for you' : `${pathDone} of 3`}
             icon={CheckSquare}
             iconColor="primary"
             footer={{
-              label: `${completedTasks} of ${totalTasks} tasks`,
+              label: 'See my steps',
               href: '/coach/onboarding',
             }}
           >
-            <Progress value={onboardingPercentage} className="mt-2" />
+            {!courseOpenForReady && <Progress value={(pathDone / 3) * 100} className="mt-2" />}
           </StatsCard>
         )}
 

@@ -1,8 +1,8 @@
 'use server'
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { markClassSelectionDone } from '@/lib/lms/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
@@ -22,6 +22,7 @@ const classSchema = z.object({
 // Coach actions
 
 export async function createClass(formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'COACH') {
     return { error: 'Unauthorized' }
@@ -89,6 +90,7 @@ export async function createClass(formData: FormData) {
 }
 
 export async function updateClass(classId: string, formData: FormData) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'COACH') {
     return { error: 'Unauthorized' }
@@ -154,6 +156,7 @@ export async function updateClass(classId: string, formData: FormData) {
 }
 
 export async function deleteClass(classId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || session.user.role !== 'COACH') {
     return { error: 'Unauthorized' }
@@ -189,6 +192,7 @@ export async function deleteClass(classId: string) {
 }
 
 export async function toggleClassActive(classId: string) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || (session.user.role !== 'COACH' && session.user.role !== 'ADMIN')) {
     return { error: 'Unauthorized' }
@@ -305,79 +309,6 @@ export async function getAvailableClasses() {
   return { classes }
 }
 
-export async function enrollInClass(classId: string) {
-  const session = await auth()
-  if (!session || session.user.role !== 'AMBASSADOR') {
-    return { error: 'Unauthorized' }
-  }
-
-  const ambassador = await prisma.ambassador.findUnique({
-    where: { userId: session.user.id },
-  })
-
-  if (!ambassador) {
-    return { error: 'Ambassador profile not found' }
-  }
-
-  const targetClass = await prisma.coachClass.findUnique({
-    where: { id: classId },
-    include: {
-      _count: { select: { enrollments: true } },
-    },
-  })
-
-  if (!targetClass || !targetClass.isActive) {
-    return { error: 'Class not found or not available' }
-  }
-
-  // Check capacity
-  if (targetClass.maxCapacity && targetClass._count.enrollments >= targetClass.maxCapacity) {
-    return { error: 'Class is full' }
-  }
-
-  // Check if already enrolled
-  const existingEnrollment = await prisma.classEnrollment.findUnique({
-    where: {
-      ambassadorId_classId: { ambassadorId: ambassador.id, classId },
-    },
-  })
-
-  if (existingEnrollment) {
-    return { error: 'Already enrolled in this class' }
-  }
-
-  try {
-    await prisma.classEnrollment.create({
-      data: {
-        ambassadorId: ambassador.id,
-        classId,
-        status: 'ENROLLED',
-        paymentStatus: targetClass.isFree ? 'NOT_REQUIRED' : 'PENDING',
-      },
-    })
-
-    // Ticks the onboarding task "Enroll in a Class" (LMS course enrolment ticks it too).
-    await markClassSelectionDone(ambassador.id)
-
-    await prisma.auditLog.create({
-      data: {
-        userId: session.user.id,
-        action: 'ENROLL_IN_CLASS',
-        entityType: 'ClassEnrollment',
-        entityId: classId,
-        details: JSON.stringify({ ambassadorId: ambassador.id }),
-      },
-    })
-
-    revalidatePath('/ambassador/classes')
-    revalidatePath('/ambassador/onboarding')
-    return { success: true }
-  } catch (error) {
-    console.error('Error enrolling in class:', error)
-    return { error: 'Failed to enroll in class' }
-  }
-}
-
 export async function withdrawFromClass(classId: string) {
   const session = await auth()
   if (!session || session.user.role !== 'AMBASSADOR') {
@@ -470,6 +401,7 @@ export async function getAllClasses() {
 }
 
 export async function markAttendance(classId: string, ambassadorIds: string[], attended: boolean) {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const session = await auth()
   if (!session || (session.user.role !== 'COACH' && session.user.role !== 'ADMIN')) {
     return { error: 'Unauthorized' }

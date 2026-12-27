@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { state, db, authMock } = vi.hoisted(() => {
   const state = {
     session: null as null | { user: { id: string; role: string } },
+    paused: [] as string[],
     ambassadors: [] as { userId: string; dateOfBirth: Date; parentUserId: string | null; coachUserId: string | null }[],
     users: [] as { id: string; role: string; extraRoles: string[]; status: string }[],
     channels: [] as { id: string; type: string; members: string[] }[],
@@ -20,6 +21,8 @@ const { state, db, authMock } = vi.hoisted(() => {
     coach: a.coachUserId ? { userId: a.coachUserId } : null,
   })
   const db = {
+    // Pause (Release 3): who is a paused coach.
+    coachPath: { count: vi.fn(async ({ where }: { where: { coach: { userId: string } } }) => (state.paused.includes(where.coach.userId) ? 1 : 0)) },
     ambassador: {
       findMany: vi.fn(async ({ where }: { where: { userId: { in: string[] } } }) =>
         state.ambassadors.filter((a) => where.userId.in.includes(a.userId)).map(amb)),
@@ -88,6 +91,7 @@ beforeEach(() => {
     { id: 'mia-casey', type: 'DIRECT_MESSAGE', members: ['mia', 'casey', 'pat'] },
   ]
   state.created = []
+  state.paused = []
 })
 
 describe('direct messages with an under-18 ambassador (server side)', () => {
@@ -127,5 +131,16 @@ describe('direct messages with an under-18 ambassador (server side)', () => {
     expect(await sendDirectMessage('mia-casey', 'hello')).toMatchObject({ success: true })
     state.ambassadors[0].coachUserId = 'other-coach'
     expect(await sendDirectMessage('mia-casey', 'hello again')).toEqual({ error: MINOR_DM_OFF })
+  })
+})
+
+describe('a paused coach (Release 3)', () => {
+  it("can't start or send direct messages, with the neutral words; unpaused they can", async () => {
+    state.paused = ['casey']
+    as('casey', 'COACH')
+    expect(await getOrCreateDirectMessage('mia')).toEqual({ error: 'Your coaching is paused for now. Please get in touch with the team.' })
+    expect(await sendDirectMessage('mia-casey', 'hello')).toEqual({ error: 'Your coaching is paused for now. Please get in touch with the team.' })
+    state.paused = []
+    expect(await getOrCreateDirectMessage('mia')).toMatchObject({ channelId: 'new-dm' })
   })
 })

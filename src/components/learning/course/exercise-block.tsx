@@ -30,6 +30,8 @@ interface Props {
   /** Preview or an admin viewing as someone: answers show but cannot change. */
   readOnly?: boolean
   readOnlyReason?: string
+  /** Who can see the answers; coaches have no coach, so their page says so (coach lesson page). */
+  whoSees?: string
   onCompleted?: (lessonComplete: boolean) => void
 }
 
@@ -37,7 +39,7 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error'
 
 const SAVE_DELAY_MS = 1200
 
-export function ExerciseBlock({ blockId, title, content, initial, readOnly, readOnlyReason, onCompleted }: Props) {
+export function ExerciseBlock({ blockId, title, content, initial, readOnly, readOnlyReason, whoSees, onCompleted }: Props) {
   const uid = useId()
   const [answers, setAnswers] = useState<ExerciseAnswers>(initial?.answers ?? {})
   const [state, setState] = useState<SaveState>('idle')
@@ -227,7 +229,7 @@ export function ExerciseBlock({ blockId, title, content, initial, readOnly, read
               </button>
             </span>
           )}
-          {state !== 'error' && <span className="text-gray-600">Only you, your coach and the NowTRANSFORMED team can see your answers.</span>}
+          {state !== 'error' && <span className="text-gray-600">{whoSees ?? 'Only you, your coach and the NowTRANSFORMED team can see your answers.'}</span>}
         </div>
       )}
 

@@ -24,6 +24,8 @@ export const SCHEMA_PROBES: Probe[] = [
   // Parent consent (bfaf21e): ambassador_parent_consents, read by every ambassador sign-in, and
   // NotificationType.PARENT_CONSENT.
   () => prisma.ambassadorParentConsent.findFirst({ select: { id: true, tokenHash: true, requestedAt: true, givenAt: true, declinedAt: true } }),
+  // A request closed because they're 18 or over (QA 2026-12-27), read by every ambassador sign-in.
+  () => prisma.ambassadorParentConsent.findFirst({ select: { id: true, closedAt: true } }),
   () => prisma.adminNotification.findFirst({ where: { type: 'PARENT_CONSENT' }, select: { id: true } }),
   // Release A (privacy fixes): admin-only interview notes.
   () => prisma.ambassadorOnboardingProgress.findFirst({ select: { id: true, adminNotes: true } }),
@@ -34,7 +36,28 @@ export const SCHEMA_PROBES: Probe[] = [
   // Coach path release 1: coach_paths (read by every new ambassador login, group change and under-18 booking),
   // its two enums (filtered on) and NotificationType.COACH_PATH.
   () => prisma.coachPath.findFirst({ where: { bgStatus: 'CLEAR', practiceStatus: 'DONE' }, select: { id: true, readyAt: true, readyOverrideAt: true, coachReadyPassedAt: true, ref2At: true, bgDate: true } }),
+  // After-meeting check-in (Release 3), and when the second adult was set.
+  () => prisma.ambassadorGroup.findFirst({ select: { id: true, secondAdultSince: true } }),
+  () => prisma.meetingCheckIn.findFirst({ select: { id: true, sessionId: true, userId: true, groupId: true, asRole: true, answer: true, secondAdultThere: true, answeredAt: true, handledAt: true, handledById: true } }),
+  // Coach approved notice + final check bell (QA 2026-12-27).
+  () => prisma.coachPath.findFirst({ where: { approvedNoticeAt: null }, select: { id: true, approvedNoticeAt: true, finalCheckAskedAt: true } }),
+  // Pause a coach (Release 3).
+  () => prisma.coachPath.findFirst({ where: { pausedAt: null }, select: { id: true, pausedAt: true, pausedById: true, pauseReason: true } }),
   () => prisma.adminNotification.findFirst({ where: { type: 'COACH_PATH' }, select: { id: true } }),
+  // Deleting hides, never erases; earlier text kept on edit (QA 2026-12-27).
+  () => prisma.channelPost.findFirst({ where: { deletedAt: null }, select: { id: true, deletedAt: true, deletedById: true } }),
+  () => prisma.postAttachment.findFirst({ where: { deletedAt: null }, select: { id: true, deletedAt: true, deletedById: true } }),
+  () => prisma.collaborationChannel.findFirst({ where: { archivedAt: null }, select: { id: true, archivedAt: true, archivedById: true } }),
+  () => prisma.postEdit.findFirst({ select: { id: true, postId: true, replyId: true, previousContent: true, editedById: true, editedAt: true } }),
+  // Coach path release 2: the coach join link reminder, read by the cron job.
+  () => prisma.prospect.findFirst({ where: { joinReminderSentAt: null }, select: { id: true, joinLinkSentAt: true, joinReminderSentAt: true } }),
+  // Fee + discount codes: the four tables, the new payment columns and PaymentMethod.COVERED.
+  () => prisma.discountCode.findFirst({ where: { kind: 'FULL', reason: 'STAFF' }, select: { id: true, givenToProspectId: true, maxUses: true } }),
+  () => prisma.discountUse.findFirst({ where: { status: 'HELD' }, select: { id: true, heldUntil: true, amountDueCents: true } }),
+  () => prisma.paymentAttempt.findFirst({ select: { id: true, clientRequestId: true, amountCents: true, discountUseId: true } }),
+  () => prisma.discountCodeTry.findFirst({ select: { id: true } }),
+  () => prisma.prospectPayment.findFirst({ where: { method: 'COVERED' }, select: { id: true, listPriceCents: true, discountCents: true, amountDueCents: true, dueAfterJoin: true, dueAt: true, feeReminderSentAt: true, refundedAt: true, refundedById: true, refundReason: true } }),
+  () => prisma.ambassadorGroup.findFirst({ where: { secondAdultUserId: null }, select: { id: true, secondAdultUserId: true } }),
 ]
 
 export const CACHE_MS = 60_000

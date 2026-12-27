@@ -15,17 +15,23 @@ const { state, db, authMock } = vi.hoisted(() => {
     { id: 'avery', email: 'avery@example.com', role: 'AMBASSADOR', ambassadorProfile: { firstName: 'Avery', lastName: 'Adult' } },
     { id: 'casey', email: 'casey@example.com', role: 'COACH', coachProfile: { firstName: 'Casey', lastName: 'Coach' } },
     { id: 'jane', email: 'jane@example.com', role: 'ADMIN' },
+    { id: 'sam', email: 'sam@example.com', role: 'COACH', coachProfile: { firstName: 'Sam', lastName: 'Second' } },
+    { id: 'pat', email: 'pat@example.com', role: 'PARENT' },
   ]
   const db = {
+    coachPath: { count: vi.fn(async () => 0) },
     ambassador: {
-      findMany: vi.fn(async ({ where }: { where: { userId: { in: string[] } } }) =>
-        where.userId.in.includes('mia')
+      findMany: vi.fn(async ({ where }: { where: { userId?: { in: string[] }; parentUserId?: { in: string[] } } }) =>
+        where.parentUserId
+          ? (where.parentUserId.in.includes('pat') ? [{ parentUserId: 'pat', userId: 'mia', firstName: 'Mia', parentFirstName: null, parentLastName: null }] : [])
+          : where.userId!.in.includes('mia')
           ? [{ userId: 'mia', dateOfBirth: fifteen, parentUserId: null, parentFirstName: null, parentLastName: null, parentEmail: null, parentPhone: null, coach: { userId: 'casey' } }]
           : []),
     },
     user: {
       findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => USERS.filter((u) => where.id.in.includes(u.id))),
     },
+    ambassadorGroup: { findFirst: vi.fn(async ({ where }: { where: { channelId: string } }) => (where.channelId === 'group' ? { coach: { userId: 'casey' } } : null)) },
     collaborationChannel: {
       findUnique: vi.fn(async ({ where, include }: { where: { id: string }; include?: { members?: boolean } }) => {
         const c = state.channels.find((ch) => ch.id === where.id)
@@ -80,6 +86,7 @@ beforeEach(() => {
   state.channels = [
     { id: 'plan', type: 'CHANNEL', allowedRoles: [], members: ['avery', 'casey'] },
     { id: 'team', type: 'CHANNEL', allowedRoles: [], members: ['mia', 'avery', 'casey'] },
+    { id: 'group', type: 'CHANNEL', allowedRoles: [], members: ['casey', 'sam', 'mia', 'pat', 'avery'] },
   ]
   state.posts = [
     { id: 'p-plan', channelId: 'plan', authorId: 'avery' },
@@ -134,11 +141,12 @@ describe('reactions need channel access', () => {
 describe("an under-18's email in the @mention list", () => {
   const emailOf = (r: unknown, id: string) => (r as { users: { id: string; email: string }[] }).users.find((u) => u.id === id)?.email
 
-  it('another adult on the team channel does not get it', async () => {
+  it('another adult on the team channel does not get it, nor any other adult’s email (QA 2026-12-27)', async () => {
     as('avery', 'AMBASSADOR')
     const r = await getMentionableUsers('team')
     expect(emailOf(r, 'mia')).toBe('')
-    expect(emailOf(r, 'casey')).toBe('casey@example.com')
+    expect(emailOf(r, 'casey')).toBe('')
+    expect(emailOf(r, 'avery')).toBe('avery@example.com')
   })
 
   it('her own coach and an admin do', async () => {
@@ -154,5 +162,32 @@ describe("an under-18's email in the @mention list", () => {
     expect(emailOf(r, 'mia')).toBe('mia@example.com')
     expect(emailOf(r, 'avery')).toBe('')
     expect(emailOf(r, 'casey')).toBe('')
+  })
+})
+
+describe('a weekly group chat @mention list (second adult, QA 2026-12-27)', () => {
+  const list = (r: unknown) => (r as { users: { id: string; email: string; name: string }[] }).users
+  const emailOf = (r: unknown, id: string) => list(r).find((u) => u.id === id)?.email
+  const nameOf = (r: unknown, id: string) => list(r).find((u) => u.id === id)?.name
+
+  it('the second adult gets no one’s email but their own', async () => {
+    as('sam', 'COACH')
+    const r = await getMentionableUsers('group')
+    expect(list(r).filter((u) => u.email && u.id !== 'sam')).toEqual([])
+    expect(emailOf(r, 'sam')).toBe('sam@example.com')
+  })
+  it('a parent with no name shows as "<child>\'s parent", never an email', async () => {
+    as('sam', 'COACH')
+    expect(nameOf(await getMentionableUsers('group'), 'pat')).toBe("Mia's parent")
+    as('avery', 'AMBASSADOR')
+    expect(nameOf(await getMentionableUsers('group'), 'pat')).toBe("Mia's parent")
+  })
+  it("the group's own coach and admins still get the emails", async () => {
+    as('casey', 'COACH')
+    const r = await getMentionableUsers('group')
+    expect(emailOf(r, 'pat')).toBe('pat@example.com')
+    expect(emailOf(r, 'mia')).toBe('mia@example.com')
+    as('jane', 'ADMIN')
+    expect(emailOf(await getMentionableUsers('group'), 'pat')).toBe('pat@example.com')
   })
 })

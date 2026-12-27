@@ -283,10 +283,38 @@ export interface RoleConfig {
 
 const ADULT: AgeRangeValue[] = ['AGE_18_24', 'AGE_25_55', 'AGE_56_PLUS']
 
+/**
+ * The coach call questions (approved by the owner 2026-12-26): the default for the three coach roles. The host
+ * asks them on the discovery call and types the answers. Each has a "Listen for" hint that only the host sees,
+ * only while the text is still this default (coachQuestionHint); it is never saved or shown to the prospect.
+ */
+export const COACH_CALL_QUESTIONS: { text: string; hint: string }[] = [
+  {
+    text: 'When you were starting out, what did someone do for you, or what do you wish they had done? How would you do that for a young person?',
+    hint: 'They talk about the young person, not only about themselves.',
+  },
+  {
+    text: 'Tell me about a commitment you kept even when life got busy. How did you do it?',
+    hint: 'A real example, and how they got around what was in the way.',
+  },
+  {
+    text: 'A young person in your group texts you late one night: \u201cCan I tell you something? Please don\u2019t tell anyone.\u201d What do you write back, and what do you do next?',
+    hint: "They're kind, they don't promise to keep a secret, and they bring in another adult.",
+  },
+]
+const COACH_ROLES_DEFAULT: GetInvolvedRoleValue[] = ['COACH', 'COACH_SERVICE_PROVIDER', 'RESOURCE_CENTER_OWNER']
+
+/** The host-only "Listen for" line for a coach call question, while its text is still the default. */
+export function coachQuestionHint(text: string): string | null {
+  return COACH_CALL_QUESTIONS.find((q) => q.text === text.trim())?.hint ?? null
+}
+
 function makeDefault(role: GetInvolvedRoleValue, label: string, whoFor: string, ageRanges: AgeRangeValue[], priceCents: number, billing: RoleBillingValue, priceNote: string | null = null): RoleConfig {
   return {
     role, label, whoFor, ageRanges, active: true, priceCents, priceNote, billing,
-    questions: [1, 2, 3].map((n) => ({ text: `[${label} question ${n}: being rewritten]`, type: 'SHORT_TEXT' as const, choices: [] })),
+    questions: COACH_ROLES_DEFAULT.includes(role)
+      ? COACH_CALL_QUESTIONS.map((q) => ({ text: q.text, type: 'SHORT_TEXT' as const, choices: [] }))
+      : [1, 2, 3].map((n) => ({ text: `[${label} question ${n}: being rewritten]`, type: 'SHORT_TEXT' as const, choices: [] })),
     orientationUrl: null,
     orientationMinutes: role === 'COACH' ? 40 : null,
     orientationPoints: ['[Key point 1 about the role]', '[Key point 2 about the role]', '[Key point 3 about the role]'],
@@ -304,7 +332,9 @@ export const DEFAULT_ROLE_CONFIGS: Record<GetInvolvedRoleValue, RoleConfig> = {
   COACH_SERVICE_PROVIDER: makeDefault('COACH_SERVICE_PROVIDER', 'Coach + service provider', '[Who the coach + service provider role is for]', ADULT, 9900, 'ONE_TIME', '$99 + sub'),
   BUSINESS_AFFILIATE: makeDefault('BUSINESS_AFFILIATE', 'Business affiliate', '[Who the business affiliate role is for]', ADULT, 25000, 'YEARLY'),
   RESOURCE_CENTER_OWNER: makeDefault('RESOURCE_CENTER_OWNER', 'Resource center owner', '[Who the resource center owner role is for]', ADULT, 25000, 'ONE_TIME'),
-  AMBASSADOR: makeDefault('AMBASSADOR', 'Ambassador', '[Who the ambassador role is for]', ADULT, 0, 'FREE'),
+  // Owner 2026-12-27: Ambassadors are 18 to 24 (Youth ambassador stays 17 and under); after that, peer mentoring
+  // and coaching. Default only: a saved Role Settings row keeps its own ages. Nobody already in the role is removed.
+  AMBASSADOR: makeDefault('AMBASSADOR', 'Ambassador', '[Who the ambassador role is for]', ['AGE_18_24'], 0, 'FREE'),
   YOUTH_AMBASSADOR: makeDefault('YOUTH_AMBASSADOR', 'Youth ambassador', '[Who the youth ambassador role is for]', ['UNDER_18'], 0, 'FREE'),
   VOLUNTEER: makeDefault('VOLUNTEER', 'Volunteer', '[Who the volunteer role is for]', ['UNDER_18', ...ADULT], 0, 'FREE'),
   SPONSOR: makeDefault('SPONSOR', 'Sponsor / donor', '[Who the sponsor / donor role is for]', ADULT, 0, 'GIFT'),
@@ -326,6 +356,19 @@ export function roleLabel(role: string | null | undefined): string {
 /** Paid roles go through the payment step. FREE and GIFT never do, nor does a price of 0. */
 export function isPaidRole(cfg: Pick<RoleConfig, 'billing' | 'priceCents'>): boolean {
   return (cfg.billing === 'ONE_TIME' || cfg.billing === 'MONTHLY' || cfg.billing === 'YEARLY') && cfg.priceCents > 0
+}
+
+/**
+ * Coach roles with a one-time price get their login at Join and pay later, once approved (Ready)
+ * (coach fee, src/lib/coach-fee/server.ts). The fee in cents, 0 = no such fee.
+ */
+export function coachFeeAfterJoinCents(cfg: Pick<RoleConfig, 'role' | 'billing' | 'priceCents'>): number {
+  return isCoachRole(cfg.role) && cfg.billing === 'ONE_TIME' && cfg.priceCents > 0 ? cfg.priceCents : 0
+}
+
+/** Pays before the login is made (the Join payment step). Every paid role except coach roles with a one-time fee. */
+export function paysAtJoin(cfg: Pick<RoleConfig, 'role' | 'billing' | 'priceCents'>): boolean {
+  return isPaidRole(cfg) && coachFeeAfterJoinCents(cfg) === 0
 }
 
 /** SPONSOR gets no login: they are handed to the donation page instead. */
@@ -351,6 +394,16 @@ export function priceLabel(cfg: Pick<RoleConfig, 'billing' | 'priceCents' | 'pri
   }
 }
 
+/** No age on file: the host asks on the call and saves it here before choosing a role. Adults only from this box. */
+export const AGE_ON_CALL_CHOICES = [
+  { value: 'AGE_18_24', label: '18 to 24' },
+  { value: 'AGE_25_55', label: '25 to 55' },
+  { value: 'AGE_56_PLUS', label: '56 or over' },
+  { value: 'UNDER_18', label: 'Under 18' },
+] as const
+export const AGE_ON_CALL_UNDER_18 = "Someone under 18 needs their parent's okay before anything else. Don't choose a role or save the call. Ask them to have a parent or guardian sign them up from the invite link. We've told the admin team."
+export const AGE_FIRST = "Their age isn't on file. Choose it first, then the roles open to it appear."
+
 /** "one time", "monthly", "yearly", "free", "gift" (as in "Coach fee · one time"). */
 export function billingLabel(b: RoleBillingValue): string {
   return ({ ONE_TIME: 'one time', MONTHLY: 'monthly', YEARLY: 'yearly', FREE: 'free', GIFT: 'gift' } as const)[b]
@@ -359,9 +412,11 @@ export function billingLabel(b: RoleBillingValue): string {
 /**
  * Roles an interviewer may pick for someone in this age range: active, allowed for the range,
  * and for 17 and under only free roles. Keeps the order of GET_INVOLVED_ROLES.
+ * No age on file: none (QA 2026-12-27: the host chooses the age on the call, never an assumed 25-55).
  */
 export function rolesForAge(configs: RoleConfig[], ageRange: string | null | undefined): RoleConfig[] {
-  const range = (ageRange ?? 'AGE_25_55') as AgeRangeValue
+  if (!ageRange) return []
+  const range = ageRange as AgeRangeValue
   return GET_INVOLVED_ROLES
     .map((r) => configs.find((c) => c.role === r))
     .filter((c): c is RoleConfig => !!c && c.active && c.ageRanges.includes(range) && (range !== 'UNDER_18' || !isPaidRole(c)))
@@ -397,6 +452,9 @@ export function parseQuestions(json: unknown, fallback: AssessmentQuestion[]): A
     const q = arr[i] as Record<string, unknown> | undefined
     const fb = fallback[i] ?? { text: `[Question ${i + 1}]`, type: 'SHORT_TEXT' as const, choices: [] }
     if (!q || typeof q !== 'object' || !str(q.text).trim()) return { ...fb, choices: [...fb.choices] }
+    // A saved question still in [bracket] text takes the default when the default is really written
+    // (the coach call questions), so live rows pick it up without retyping. A written question is never replaced.
+    if (/\[[^\]\n]{2,}\]/.test(str(q.text)) && !/\[[^\]\n]{2,}\]/.test(fb.text)) return { ...fb, choices: [...fb.choices] }
     const type = (['SHORT_TEXT', 'CHOICE', 'SCALE_1_5'] as const).find((t) => t === q.type) ?? 'SHORT_TEXT'
     const choices = type === 'CHOICE' && Array.isArray(q.choices) ? q.choices.map((c) => str(c, 200).trim()).filter(Boolean).slice(0, 8) : []
     // A choice question needs at least two options; otherwise treat it as short text.
@@ -493,6 +551,8 @@ export const STAGE_LABELS: Record<JourneyStage, string> = {
 export function journeyStages(role: GetInvolvedRoleValue | null, opts: { minor: boolean; paid: boolean }): JourneyStage[] {
   const start: JourneyStage[] = ['FORM', ...(opts.minor ? ['PARENT_CONSENT' as const] : []), 'BOOK_CALL', 'DISCOVERY_CALL']
   if (role === 'SPONSOR') return [...start, 'DONATION']
+  // Coach roles: no assessment or orientation (coach path, Release 2).
+  if (isCoachRole(role)) return [...start, 'TERMS', ...(opts.paid ? ['PAYMENT' as const] : []), 'LOGIN']
   return [...start, 'ASSESSMENT', 'ORIENTATION', 'TERMS', ...(opts.paid && role ? ['PAYMENT' as const] : []), 'LOGIN']
 }
 
@@ -541,8 +601,10 @@ export function journeyPosition(f: JourneyFacts): JourneyPosition {
   if (f.status === 'DISCOVERY_BOOKED') return { stage: 'DISCOVERY_CALL', waitingOn: 'STAFF', nextStep: 'Discovery call booked' }
   if (!isGetInvolvedRole(f.journeyRole)) return { stage: 'DISCOVERY_CALL', waitingOn: 'STAFF', nextStep: 'Call done: choose a role' }
   if (f.journeyRole === 'SPONSOR') return { stage: 'DONATION', waitingOn: 'STAFF', nextStep: 'Send to the donation page' }
-  if (!f.assessmentSubmittedAt) return { stage: 'ASSESSMENT', waitingOn: 'PROSPECT', nextStep: 'Waiting for assessment answers' }
-  if (!f.orientationWatchedAt) return { stage: 'ORIENTATION', waitingOn: 'PROSPECT', nextStep: 'Needs to watch the orientation' }
+  // Coach roles have no assessment email or orientation video (coach path, Release 2): straight to the terms.
+  const coach = isCoachRole(f.journeyRole)
+  if (!coach && !f.assessmentSubmittedAt) return { stage: 'ASSESSMENT', waitingOn: 'PROSPECT', nextStep: 'Waiting for assessment answers' }
+  if (!coach && !f.orientationWatchedAt) return { stage: 'ORIENTATION', waitingOn: 'PROSPECT', nextStep: 'Needs to watch the orientation' }
   if (!f.roleTermsAcceptedAt) return { stage: 'TERMS', waitingOn: 'PROSPECT', nextStep: 'Needs to accept the terms' }
   if (f.paid && f.paymentStatus !== 'COMPLETED') return { stage: 'PAYMENT', waitingOn: 'PROSPECT', nextStep: f.paymentStatus === 'FAILED' ? 'Payment failed' : 'Waiting for payment' }
   if (waitingForCoach(f)) return { stage: 'LOGIN', waitingOn: 'STAFF', nextStep: 'Place them with a Ready coach' }
@@ -600,7 +662,11 @@ export function canPay(status: string): boolean {
 /** Free roles create the login in the same step as accepting the terms; paid roles after payment. */
 export function canCreateLogin(f: { status: string; paid: boolean; userId: string | null; journeyRole: string | null }): boolean {
   if (f.userId || !isGetInvolvedRole(f.journeyRole) || !roleHasLogin(f.journeyRole)) return false
-  return f.paid ? f.status === 'PAYMENT_COMPLETED' : f.status === 'ORIENTATION_COMPLETED'
+  if (f.paid) return f.status === 'PAYMENT_COMPLETED'
+  // Coach roles pay after acceptance now. Someone who accepted under the old rules is at PAYMENT_PENDING
+  // (or already paid, PAYMENT_COMPLETED): they still get their login; createJourneyLogin moves the fee over.
+  if (isCoachRole(f.journeyRole)) return ['ORIENTATION_COMPLETED', 'PAYMENT_PENDING', 'PAYMENT_COMPLETED'].includes(f.status)
+  return f.status === 'ORIENTATION_COMPLETED'
 }
 
 /** Not a fit is allowed any time before money is taken or a login exists. */
@@ -613,24 +679,55 @@ export function canMarkNotAFit(status: string): boolean {
  * DONATION_HANDOFF) = staff changed the role. NOT_A_FIT is governed by canMarkNotAFit.
  */
 export const JOURNEY_TRANSITIONS: Record<string, readonly string[]> = {
-  DISCOVERY_BOOKED: ['DISCOVERY_COMPLETED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
-  DISCOVERY_COMPLETED: ['ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
-  ASSESSMENT_PENDING: ['ASSESSMENT_COMPLETED', 'DONATION_HANDOFF'],
+  // ORIENTATION_COMPLETED from the earlier steps: a coach role goes straight to Join (coach path, Release 2).
+  DISCOVERY_BOOKED: ['DISCOVERY_COMPLETED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF', 'ORIENTATION_COMPLETED'],
+  DISCOVERY_COMPLETED: ['ASSESSMENT_PENDING', 'DONATION_HANDOFF', 'ORIENTATION_COMPLETED'],
+  ASSESSMENT_PENDING: ['ASSESSMENT_COMPLETED', 'DONATION_HANDOFF', 'ORIENTATION_COMPLETED'],
   ASSESSMENT_COMPLETED: ['ORIENTATION_SCHEDULED', 'ORIENTATION_COMPLETED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
   ORIENTATION_SCHEDULED: ['ORIENTATION_SCHEDULED', 'ORIENTATION_COMPLETED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
   ORIENTATION_COMPLETED: ['PAYMENT_PENDING', 'ACCOUNT_CREATED', 'ASSESSMENT_PENDING', 'DONATION_HANDOFF'],
-  PAYMENT_PENDING: ['PAYMENT_COMPLETED'],
+  // PAYMENT_PENDING -> ACCOUNT_CREATED: a coach role that accepted before the fee moved after acceptance.
+  PAYMENT_PENDING: ['PAYMENT_COMPLETED', 'ACCOUNT_CREATED'],
   PAYMENT_COMPLETED: ['ACCOUNT_CREATED'],
-  DONATION_HANDOFF: ['ASSESSMENT_PENDING'],
+  DONATION_HANDOFF: ['ASSESSMENT_PENDING', 'ORIENTATION_COMPLETED'],
 }
 export function canTransition(from: string, to: string): boolean {
   if (to === 'NOT_A_FIT') return canMarkNotAFit(from)
   return JOURNEY_TRANSITIONS[from]?.includes(to) ?? false
 }
 
-/** The status right after a role is chosen or changed: sponsors go to the donation hand-off. */
-export function statusAfterRoleChosen(role: GetInvolvedRoleValue): 'ASSESSMENT_PENDING' | 'DONATION_HANDOFF' {
-  return role === 'SPONSOR' ? 'DONATION_HANDOFF' : 'ASSESSMENT_PENDING'
+/**
+ * Coach roles (a COACH login): no assessment email and no orientation video. The host asks the role's questions
+ * on the call and types the answers on the call record; Coach Ready replaces the orientation (coach path, Release 2).
+ */
+export function isCoachRole(role: string | null | undefined): boolean {
+  return !!role && isGetInvolvedRole(role) && userRoleFor(role) === 'COACH'
+}
+
+/** The status right after a role is chosen or changed: sponsors go to the donation hand-off, coach roles straight to Join. */
+export function statusAfterRoleChosen(role: GetInvolvedRoleValue): 'ASSESSMENT_PENDING' | 'DONATION_HANDOFF' | 'ORIENTATION_COMPLETED' {
+  return role === 'SPONSOR' ? 'DONATION_HANDOFF' : isCoachRole(role) ? 'ORIENTATION_COMPLETED' : 'ASSESSMENT_PENDING'
+}
+
+/**
+ * The coach questions the host asks on the call: the role's questions minus any still in [bracket] text
+ * (not written yet). Empty = none to ask; the host sees a note instead and no answer is required.
+ */
+export function coachQuestionsToAsk(questions: { text: string }[]): string[] {
+  return questions.map((q) => q.text).filter((t) => t.trim() && !/\[[^\]\n]{2,}\]/.test(t))
+}
+export const COACH_QUESTIONS_MISSING = "The coach questions haven't been written yet. An admin can add them in Role Settings."
+
+/** One friendly reminder this many days after the coach's link to Join went out, if they haven't joined. */
+export const COACH_JOIN_REMINDER_DAYS = 3
+
+/** The host's typed answers for a coach role: one per question, 1 to 2000 characters each. */
+export const COACH_ANSWER_MAX = 2000
+export function coachAnswerErrors(questionCount: number, answers: string[] | null | undefined): string | null {
+  const a = (answers ?? []).map((x) => String(x ?? '').trim())
+  if (a.length !== questionCount || a.some((x) => !x)) return 'Type their answer to each coach question.'
+  if (a.some((x) => x.length > COACH_ANSWER_MAX)) return `Keep each answer under ${COACH_ANSWER_MAX.toLocaleString('en-US')} characters.`
+  return null
 }
 
 // ---------- progress rail (PRail) ----------
@@ -661,6 +758,7 @@ const STAGE_TO_RAIL: Record<JourneyStage, RailKey | null> = {
 export function railSteps(opts: { role: string | null; ageRange: string | null; stage: JourneyStage }): RailStep[] {
   const keys: RailKey[] = ['INFO', ...(opts.ageRange === 'UNDER_18' ? ['PARENT' as const] : []), 'BOOK', 'CALL']
   if (opts.role === 'SPONSOR') keys.push('GIVE')
+  else if (isCoachRole(opts.role)) keys.push('JOIN', 'WELCOME')
   else keys.push('ASSESSMENT', 'ORIENTATION', 'JOIN', 'WELCOME')
   const cur = STAGE_TO_RAIL[opts.stage]
   const idx = cur ? keys.indexOf(cur) : -1

@@ -9,6 +9,7 @@
 // Each action: the EVENT_PLANNING flag, the viewer, plan access, minors refused, no changes while viewing
 // as someone else, Zod, an audit row, revalidatePath.
 
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -56,6 +57,7 @@ type Gate = { ok: true; viewer: PlanViewer; access: PlanAccess } | { ok: false; 
 
 /** Flag on, signed in, an adult, on this plan. `write` also refuses anyone viewing as someone else. */
 async function gate(planId: string, write: boolean): Promise<Gate> {
+  { const paused = await refuseIfPaused(); if (paused) return fail(paused) } // Pause (Release 3)
   if (!(await eventPlanningOn())) return fail('Event plans are turned off.')
   const viewer = await planViewerFromSession()
   if (!viewer) return fail('Unauthorized')

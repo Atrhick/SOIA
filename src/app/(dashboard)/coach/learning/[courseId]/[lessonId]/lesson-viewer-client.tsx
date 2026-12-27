@@ -104,6 +104,8 @@ interface LessonViewerClientProps {
   quizzes?: Record<string, QuizState>
   readOnly?: boolean
   isPreview?: boolean
+  /** Coach-only wording: who sees exercise answers, and the Coach Ready quiz rule. Others keep the defaults. */
+  notes?: { whoSees?: string; quizDone?: string }
 }
 
 const contentTypeIcons = {
@@ -115,7 +117,7 @@ const contentTypeIcons = {
   LESSON_QUIZ: Sparkles,
 }
 
-export function LessonViewerClient({ lesson, progress, navigation, basePath = '/coach/learning', listen, listenerId, curriculum, exercises = {}, quizzes = {}, readOnly = false, isPreview = false }: LessonViewerClientProps) {
+export function LessonViewerClient({ lesson, progress, navigation, basePath = '/coach/learning', listen, listenerId, curriculum, exercises = {}, quizzes = {}, readOnly = false, isPreview = false, notes }: LessonViewerClientProps) {
   const router = useRouter()
 
   // Opened with "#h-..." (a notice about a comment, a Look back link from another lesson): scroll to that
@@ -373,6 +375,7 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
                   initial={exercises[block.id]}
                   readOnly={readOnly}
                   readOnlyReason={isPreview ? 'Preview: answers are not saved.' : 'You are viewing as this person, so answers cannot be changed.'}
+                  whoSees={notes?.whoSees}
                   onCompleted={(lessonDone) => {
                     setLocalProgress((prev) => ({ ...prev, [block.id]: { status: 'COMPLETED', progressValue: 100 } }))
                     if (lessonDone) router.refresh()
@@ -389,6 +392,7 @@ export function LessonViewerClient({ lesson, progress, navigation, basePath = '/
                   sayAs={lesson.sayAs}
                   lessons={lessonRefs}
                   lessonHref={lessonHref}
+                  doneNote={notes?.quizDone}
                   onFinished={(lessonDone) => {
                     setQuizzesDone((prev) => new Set(prev).add(block.id))
                     setLocalProgress((prev) => ({ ...prev, [block.id]: { status: 'COMPLETED', progressValue: 100 } }))

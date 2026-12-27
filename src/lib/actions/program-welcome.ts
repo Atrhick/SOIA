@@ -5,6 +5,7 @@
  * The owner (coach or ambassador) or an admin can do this. Impersonating admins can look but not change.
  * Emails use the note only while it is approved; any edit clears the approval.
  */
+import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import prisma from '@/lib/prisma'
@@ -88,6 +89,7 @@ const saveSchema = z.object({ note: z.string().max(5000), approve: z.boolean(), 
 
 /** Save the paragraph. With approve, emails start using it now; without, it is a draft (not used). */
 export async function saveWelcomeNote(programId: string, input: z.input<typeof saveSchema>): Promise<{ success: true; message: string } | { error: string }> {
+  { const paused = await refuseIfPaused(); if (paused) return { error: paused } } // Pause (Release 3)
   const a = await access(programId, true)
   if (!a.ok) return { error: a.error }
   // In the program info workflow the note goes live with an approved page version, never directly.

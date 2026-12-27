@@ -1,10 +1,11 @@
 'use client'
 
+import { AGE_FIRST, AGE_ON_CALL_CHOICES, COACH_QUESTIONS_MISSING } from '@/lib/get-involved/core'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Check, Loader2, Video } from 'lucide-react'
-import { decideAfterCall, saveCallRecord } from '@/lib/actions/discovery-admin'
+import { decideAfterCall, saveCallRecord, setAgeOnCall } from '@/lib/actions/discovery-admin'
 import { hostRoleApprovalStatus, hostSendRoleApproval } from '@/lib/actions/role-approval'
 import type { ApprovalSummary } from '@/lib/get-involved/role-approval'
 import { CALL_OUTCOMES, CALL_TOPICS, CallOutcome, PARENT_RELATIONSHIPS, callRecordSubmitLabel } from '@/lib/get-involved/call-record'
@@ -17,12 +18,14 @@ export interface CallRecordData {
   }
   prospect: {
     id: string; firstName: string; name: string; age: string; minor: boolean; city: string | null; parentName: string | null; parentFirst: string | null
-    parentRelationship: string | null; parentConsent: string | null; status: string; roleLabel: string | null; canChooseRole: boolean
+    parentRelationship: string | null; parentConsent: string | null; status: string; roleLabel: string | null; canChooseRole: boolean; ageMissing?: boolean
   }
   host: string | null
   inviter: string | null
   inviterFirst: string | null
-  roles: { role: string; label: string; price: string }[]
+  /** coachQuestions: set for coach roles, whose answers the host types here instead of an assessment email. */
+  /** hint: the host-only "Listen for" line (default questions only); never saved. */
+  roles: { role: string; label: string; price: string; coachQuestions: { text: string; hint: string | null }[] | null }[]
   steps: { label: string; state: 'done' | 'current' | 'todo' }[]
   nextStep: string
   closed: boolean
@@ -135,9 +138,11 @@ function RecordForm({ data, started, onDone }: { data: CallRecordData; started: 
   const [topics, setTopics] = useState<string[]>([])
   const [notes, setNotes] = useState(call.notes ?? '')
   const [role, setRole] = useState<string>('')
+  const [answers, setAnswers] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [fe, setFe] = useState<Errors>({})
+  const coachQuestions = data.roles.find((r) => r.role === role)?.coachQuestions ?? null
 
   const minor = p.minor
   const effective: CallOutcome | null = minor && parent === 'no' && outcome === 'KEPT' ? null : outcome
@@ -165,12 +170,14 @@ function RecordForm({ data, started, onDone }: { data: CallRecordData; started: 
     if (!effective) local.outcome = 'Choose how the call went.'
     if (effective === 'KEPT' && !role) local.role = 'Choose the role they chose, or "Not decided yet".'
     if (effective === 'KEPT' && minor && parent === null) local.parentAttended = 'Answer this first.'
+    if (effective === 'KEPT' && coachQuestions && coachQuestions.some((_, i) => !answers[i]?.trim())) local.coachAnswers = 'Type their answer to each coach question.'
     if (Object.keys(local).length) { setFe(local); setErr('Please fix the highlighted fields above.'); return }
     setBusy(true)
     try {
       const r = await saveCallRecord(call.id, {
         outcome: effective!, role: roleValue, topics, notes,
         parentAttended: minor ? (parent === null ? null : parent === 'yes') : null, parentName, parentRelationship: relationship,
+        coachAnswers: coachQuestions ? coachQuestions.map((_, i) => answers[i] ?? '') : [],
       })
       if ('error' in r) { setFe(r.fieldErrors ?? {}); setErr(r.fieldErrors && Object.keys(r.fieldErrors).length ? 'Please fix the highlighted fields above.' : r.error) } else { onDone(r.message); router.refresh() }
     } catch {
@@ -181,7 +188,7 @@ function RecordForm({ data, started, onDone }: { data: CallRecordData; started: 
   }
 
   const sendsTo = effective === 'KEPT' && roleValue
-    ? `Emails ${p.firstName}${minor ? ` (cc ${parentFirst})` : ''} ${roleValue === 'SPONSOR' ? 'the giving page' : 'the 3 questions'}${data.inviterFirst ? ` · tells ${data.inviterFirst}` : ''}`
+    ? `Emails ${p.firstName}${minor ? ` (cc ${parentFirst})` : ''} ${roleValue === 'SPONSOR' ? 'the giving page' : coachQuestions ? 'the link to join (no questions or orientation video)' : 'the 3 questions'}${data.inviterFirst ? ` · tells ${data.inviterFirst}` : ''}`
     : effective === 'NOT_A_FIT' ? `Sends ${p.firstName}${minor ? ` and ${parentFirst}` : ''} a kind email${data.inviterFirst ? ` · tells ${data.inviterFirst}` : ''}`
     : effective === 'NO_SHOW' ? `Emails ${p.firstName} a link to rebook${data.inviterFirst ? ` · tells ${data.inviterFirst}` : ''}`
     : effective === 'RESCHEDULE' ? `Cancels this call and emails ${p.firstName}${minor ? ` and ${parentFirst}` : ''} a link to pick a new time`
@@ -276,7 +283,9 @@ function RecordForm({ data, started, onDone }: { data: CallRecordData; started: 
           {effective === 'KEPT' ? (
             <fieldset className="min-w-0" aria-describedby={fe.role ? 'e-role' : 'role-help'}>
               <legend className="font-bold text-gray-900 mb-3">3 · Role they chose</legend>
-              {data.roles.length === 0 ? (
+              {p.ageMissing ? (
+                <AgeOnCall callId={data.call.id} />
+              ) : data.roles.length === 0 ? (
                 <p className="text-sm text-gray-700 rounded-lg bg-gray-50 border border-gray-200 px-3 py-2.5">No active roles are open to this age range. Check Role Settings, or save the call and choose later.</p>
               ) : (
                 <div className="space-y-2">
@@ -295,6 +304,9 @@ function RecordForm({ data, started, onDone }: { data: CallRecordData; started: 
               </label>
               <p id="role-help" className="text-xs text-gray-600 mt-2">Only roles open to this age range are listed.{minor ? ' 17 and under only see free youth roles.' : ' For coach and service provider, pick "Coach + service provider".'}</p>
               <FieldError id="e-role" msg={fe.role} />
+              {coachQuestions && (
+                <CoachAnswers questions={coachQuestions} answers={answers} error={fe.coachAnswers} onChange={(i, v) => { clear('coachAnswers'); setAnswers((prev) => { const n = [...prev]; n[i] = v; return n }) }} />
+              )}
             </fieldset>
           ) : (
             <div>
@@ -345,22 +357,49 @@ function Recorded({ data, onDone }: { data: CallRecordData; onDone: (m: string) 
   )
 }
 
+/** Coach roles: the role's questions, asked on the call, with a box for each answer (no assessment email). */
+function CoachAnswers({ questions, answers, error, onChange, idPrefix = 'coach' }: { questions: { text: string; hint: string | null }[]; answers: string[]; error?: string; onChange: (i: number, v: string) => void; idPrefix?: string }) {
+  return (
+    <div className="mt-4 space-y-3 rounded-lg border border-primary-200 bg-sky-50 p-3" aria-describedby={error ? `${idPrefix}-err` : undefined}>
+      {questions.length === 0 ? (
+        <p className="text-sm text-gray-700">{COACH_QUESTIONS_MISSING}</p>
+      ) : (
+        <>
+          <p className="text-sm font-semibold text-gray-900">Ask these on the call and type their answers</p>
+          <p className="text-xs text-gray-600">Coaches don&apos;t get an assessment email or an orientation video. Their answers are saved on their record.</p>
+        </>
+      )}
+      {questions.map((q, i) => (
+        <div key={i}>
+          <label htmlFor={`${idPrefix}-${i}`} className={lbl}>{i + 1}. {q.text}</label>
+          {q.hint && <p id={`${idPrefix}-hint-${i}`} className="mb-1 text-xs text-gray-600"><span className="font-semibold">Listen for:</span> {q.hint}</p>}
+          <textarea id={`${idPrefix}-${i}`} aria-describedby={q.hint ? `${idPrefix}-hint-${i}` : undefined} value={answers[i] ?? ''} onChange={(e) => onChange(i, e.target.value)} rows={2} maxLength={2000} className={`${field} py-2.5 resize-y`} />
+        </div>
+      ))}
+      {error && <p id={`${idPrefix}-err`} role="alert" className="text-sm text-red-700">{error}</p>}
+    </div>
+  )
+}
+
 function DecideLater({ data, onDone }: { data: CallRecordData; onDone: (m: string) => void }) {
   const router = useRouter()
   const { prospect: p } = data
   const [choice, setChoice] = useState('')
   const [notes, setNotes] = useState('')
+  const [answers, setAnswers] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const roleName = data.roles.find((r) => r.role === choice)?.label ?? null
+  const coachQuestions = data.roles.find((r) => r.role === choice)?.coachQuestions ?? null
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setErr(null)
     if (!choice) { setErr('Choose the role, or Not a fit.'); return }
+    if (coachQuestions && coachQuestions.some((_, i) => !answers[i]?.trim())) { setErr('Type their answer to each coach question.'); return }
     setBusy(true)
     try {
-      const r = await decideAfterCall(data.call.id, { decision: choice, notes })
+      const r = await decideAfterCall(data.call.id, { decision: choice, notes, coachAnswers: coachQuestions ? coachQuestions.map((_, i) => answers[i] ?? '') : [] })
       if ('error' in r) setErr(r.error); else { onDone(r.message); router.refresh() }
     } catch {
       setErr('Something went wrong. Please try again.')
@@ -374,6 +413,7 @@ function DecideLater({ data, onDone }: { data: CallRecordData; onDone: (m: strin
       <fieldset className="min-w-0" aria-describedby={err ? 'e-decide' : undefined}>
         <legend className="font-bold text-gray-900 mb-1">Choose the role</legend>
         <p className="text-sm text-gray-600 mb-3">The call was kept, but no role was chosen yet.</p>
+        {p.ageMissing && <div className="mb-3"><AgeOnCall callId={data.call.id} /></div>}
         <div className="space-y-2">
           {[...data.roles.map((r) => ({ value: r.role, label: r.label, price: r.price })), { value: 'NOT_A_FIT', label: 'Not a fit', price: '' }].map((r) => (
             <label key={r.value} className={`flex items-center gap-3 min-h-11 px-3 py-2 rounded-lg cursor-pointer focus-within:ring-2 focus-within:ring-primary-500 ${choice === r.value ? (r.value === 'NOT_A_FIT' ? 'border-2 border-red-600 bg-red-50' : 'border-2 border-primary-700 bg-sky-50') : 'border border-gray-200'}`}>
@@ -383,6 +423,7 @@ function DecideLater({ data, onDone }: { data: CallRecordData; onDone: (m: strin
             </label>
           ))}
         </div>
+        {coachQuestions && <CoachAnswers questions={coachQuestions} answers={answers} onChange={(i, v) => setAnswers((prev) => { const n = [...prev]; n[i] = v; return n })} idPrefix="decide-coach" />}
       </fieldset>
       <div>
         <label htmlFor="decide-notes" className={lbl}>Note (admins only, optional)</label>
@@ -492,5 +533,43 @@ function RoleApprovalPanel({ callId, initial, tz, admin }: { callId: string; ini
         </div>
       )}
     </section>
+  )
+}
+
+/** No age on file: the host asks and saves it; the page reloads with the roles open to it (QA 2026-12-27). */
+function AgeOnCall({ callId }: { callId: string }) {
+  const router = useRouter()
+  const [age, setAge] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  async function save() {
+    setErr(null)
+    if (!age) { setErr('Choose their age.'); return }
+    setBusy(true)
+    try {
+      const r = await setAgeOnCall(callId, age)
+      if ('error' in r) setErr(r.error); else router.refresh()
+    } catch {
+      setErr('Something went wrong. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 space-y-2">
+      <p className="text-sm text-gray-800">{AGE_FIRST}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="age-on-call" className="text-sm font-semibold text-gray-800">Their age</label>
+        <select id="age-on-call" value={age} onChange={(e) => setAge(e.target.value)} aria-invalid={!!err} aria-describedby={err ? 'age-on-call-e' : undefined}
+          className="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+          <option value="">Choose</option>
+          {AGE_ON_CALL_CHOICES.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+        </select>
+        <button type="button" onClick={save} disabled={busy} className="h-10 px-4 rounded-lg bg-primary-700 hover:bg-primary-800 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-60">
+          {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Save age
+        </button>
+      </div>
+      {err && <p id="age-on-call-e" role="alert" className="text-sm text-red-700">{err}</p>}
+    </div>
   )
 }
