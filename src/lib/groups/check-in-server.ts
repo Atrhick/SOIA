@@ -28,29 +28,74 @@ export async function groupHasMinor(groupId: string, now = new Date()): Promise<
   return members.some((m) => isMinor({ ...m.ambassador, userId: '' }, now))
 }
 
-/** Meetings that ended in the last 7 days, where this login is the coach or the second adult, not yet answered. */
+/**
+ * Check-ins only cover meetings that end after the feature first ran on this database (QA: no questions about the
+ * week before it shipped). Marked once by an insert-only audit row (the earliest wins), cached per server.
+ */
+export const CHECK_INS_START_ACTION = 'MEETING_CHECK_INS_START'
+const gl = globalThis as unknown as { __ntCheckInsFrom?: Date }
+export async function checkInsFrom(): Promise<Date> {
+  if (gl.__ntCheckInsFrom) return gl.__ntCheckInsFrom
+  const first = () => prisma.auditLog.findFirst({ where: { action: CHECK_INS_START_ACTION }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } })
+  let row = await first()
+  if (!row) {
+    await prisma.auditLog.create({ data: { action: CHECK_INS_START_ACTION, entityType: 'MeetingCheckIn', details: 'After-meeting check-ins cover meetings that end after this moment.' } })
+    row = await first()
+  }
+  gl.__ntCheckInsFrom = row!.createdAt
+  return row!.createdAt
+}
+
+type SinceGroup = { id: string; createdAt: Date; secondAdultUserId: string | null; secondAdultSince: Date | null }
+/**
+ * When the current second adult was set. Older groups have no secondAdultSince: the last GROUP_SECOND_ADULT audit
+ * row (every change through the app writes one), else the group's createdAt (chosen when it was made); filled in once.
+ */
+export async function secondAdultSinceFor(g: SinceGroup): Promise<Date | null> {
+  if (!g.secondAdultUserId) return null
+  if (g.secondAdultSince) return g.secondAdultSince
+  const a = await prisma.auditLog.findFirst({ where: { action: 'GROUP_SECOND_ADULT', entityType: 'AmbassadorGroup', entityId: g.id }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
+  const since = a && a.createdAt > g.createdAt ? a.createdAt : g.createdAt
+  await prisma.ambassadorGroup.updateMany({ where: { id: g.id, secondAdultUserId: g.secondAdultUserId, secondAdultSince: null }, data: { secondAdultSince: since } }).catch(() => {})
+  return since
+}
+
+/** The second adult is only asked about meetings that started after they were chosen. */
+export function secondAdultCovers(startsAt: Date, since: Date | null): boolean {
+  return !!since && startsAt.getTime() >= since.getTime()
+}
+
+/** Meetings that ended in the last 7 days, where this login is the coach or the second adult, not yet answered. Newest first. */
 export async function pendingCheckIns(userId: string, now = new Date()): Promise<PendingCheckIn[]> {
+  const from = await checkInsFrom()
+  const windowStart = new Date(Math.max(now.getTime() - CHECK_IN_WINDOW_MS, from.getTime()))
   const sessions = await prisma.groupSession.findMany({
     where: {
       cancelled: false,
-      endsAt: { lte: now, gt: new Date(now.getTime() - CHECK_IN_WINDOW_MS) },
+      endsAt: { lte: now, gt: windowStart },
       group: { isActive: true, OR: [{ coach: { userId } }, { secondAdultUserId: userId }] },
       checkIns: { none: { userId } },
     },
     orderBy: { startsAt: 'desc' },
-    take: 10,
-    select: { id: true, startsAt: true, group: { select: { id: true, name: true, timezone: true, secondAdultUserId: true, coach: { select: { userId: true } } } } },
+    take: 20,
+    select: { id: true, startsAt: true, group: { select: { id: true, name: true, timezone: true, createdAt: true, secondAdultUserId: true, secondAdultSince: true, coach: { select: { userId: true } } } } },
   })
   const minor = new Map<string, boolean>()
+  const since = new Map<string, Date | null>()
   const out: PendingCheckIn[] = []
   for (const s of sessions) {
+    const isCoach = s.group.coach.userId === userId
+    if (!isCoach) {
+      if (!since.has(s.group.id)) since.set(s.group.id, await secondAdultSinceFor(s.group))
+      if (!secondAdultCovers(s.startsAt, since.get(s.group.id)!)) continue
+    }
     if (!minor.has(s.group.id)) minor.set(s.group.id, await groupHasMinor(s.group.id, now))
     out.push({
       sessionId: s.id,
       groupId: s.group.id,
       groupName: s.group.name,
       when: meetingWhen(s.startsAt, s.group.timezone),
-      asRole: s.group.coach.userId === userId ? 'COACH' : 'SECOND_ADULT',
+      asRole: isCoach ? 'COACH' : 'SECOND_ADULT',
       askSecondAdult: minor.get(s.group.id)!,
     })
   }

@@ -10,6 +10,8 @@ const { db, st, session, mail } = vi.hoisted(() => {
     rows: [] as Record<string, unknown>[],
     notices: [] as Record<string, unknown>[],
     audits: [] as Record<string, unknown>[],
+    start: new Date('2026-01-01T00:00:00Z') as Date | null,
+    admins: [{ id: 'admin1', email: 'a1@example.com' }, { id: 'admin2', email: 'a2@example.com' }],
   }
   const db: Record<string, unknown> = {
     groupSession: { findUnique: vi.fn(async () => st.session) },
@@ -30,10 +32,14 @@ const { db, st, session, mail } = vi.hoisted(() => {
     },
     user: {
       findUnique: vi.fn(async () => ({ email: 'casey@example.com', coachProfile: { firstName: 'Casey', lastName: 'Coach' } })),
-      findMany: vi.fn(async () => [{ id: 'admin1', email: 'a1@example.com' }, { id: 'admin2', email: 'a2@example.com' }]),
+      findMany: vi.fn(async () => st.admins),
     },
     adminNotification: { createMany: vi.fn(async (a: { data: Record<string, unknown>[] }) => { st.notices.push(...a.data) }) },
-    auditLog: { create: vi.fn(async (a: { data: Record<string, unknown> }) => { st.audits.push(a.data) }) },
+    auditLog: {
+      create: vi.fn(async (a: { data: Record<string, unknown> }) => { st.audits.push(a.data); if (a.data.action === 'MEETING_CHECK_INS_START') st.start = new Date() }),
+      findFirst: vi.fn(async (a: { where: { action: string } }) => (a.where.action === 'MEETING_CHECK_INS_START' && st.start ? { createdAt: st.start } : null)),
+    },
+    ambassadorGroup: { updateMany: vi.fn(async () => ({ count: 1 })) },
   }
   return { db, st, session, mail }
 })
@@ -54,10 +60,13 @@ const as = (id: string, role = 'COACH', isImpersonating = false) => { session.va
 beforeEach(() => {
   as('u-coach')
   st.rows.length = 0; st.notices.length = 0; st.audits.length = 0; mail.length = 0
+  st.start = new Date('2026-01-01T00:00:00Z')
+  st.admins = [{ id: 'admin1', email: 'a1@example.com' }, { id: 'admin2', email: 'a2@example.com' }]
+  delete (globalThis as { __ntCheckInsFrom?: Date }).__ntCheckInsFrom
   st.members = [adult]
   st.session = {
     id: 's1', startsAt: new Date(Date.now() - 2 * HOUR), endsAt: new Date(Date.now() - HOUR), cancelled: false,
-    group: { id: 'g1', name: 'Tuesday Leaders', timezone: 'America/New_York', isActive: true, secondAdultUserId: 'u-second', coach: { userId: 'u-coach' } },
+    group: { id: 'g1', name: 'Tuesday Leaders', timezone: 'America/New_York', isActive: true, createdAt: new Date('2026-02-01T00:00:00Z'), secondAdultUserId: 'u-second', secondAdultSince: new Date(Date.now() - 30 * 24 * HOUR), coach: { userId: 'u-coach' } },
   }
 })
 
@@ -143,5 +152,37 @@ describe('checkInOpen', () => {
     expect(checkInOpen({ endsAt: new Date('2026-12-27T13:00:00Z'), cancelled: false }, now)).toBe(false)
     expect(checkInOpen({ endsAt: new Date('2026-12-20T12:00:01Z'), cancelled: false }, now)).toBe(true)
     expect(checkInOpen({ endsAt: new Date('2026-12-20T12:00:00Z'), cancelled: false }, now)).toBe(false)
+  })
+})
+
+describe('QA fixes on f0b99ea', () => {
+  const grp = () => st.session!.group as Record<string, unknown>
+  it('a second adult chosen after the meeting started is not asked about it (server refuses)', async () => {
+    grp().secondAdultSince = new Date(Date.now() - 90 * 60_000) // chosen 30 minutes into the meeting
+    as('u-second')
+    expect(await answerCheckIn({ sessionId: 's1', answer: 'OKAY', secondAdultThere: false })).toEqual({ ok: false, error: CHECK_IN_CLOSED })
+    expect(st.rows).toHaveLength(0)
+    as('u-coach') // the coach is still asked
+    expect(await answerCheckIn({ sessionId: 's1', answer: 'OKAY', secondAdultThere: null })).toMatchObject({ ok: true })
+  })
+  it('older groups: no secondAdultSince falls back to the last audit row, else createdAt', async () => {
+    grp().secondAdultSince = null
+    grp().createdAt = new Date(Date.now() - 30 * 24 * HOUR)
+    as('u-second')
+    expect(await answerCheckIn({ sessionId: 's1', answer: 'GREAT', secondAdultThere: null })).toMatchObject({ ok: true })
+    st.rows.length = 0
+    grp().createdAt = new Date(Date.now() - 30 * 60_000) // group made after the meeting started
+    expect(await answerCheckIn({ sessionId: 's1', answer: 'GREAT', secondAdultThere: null })).toEqual({ ok: false, error: CHECK_IN_CLOSED })
+  })
+  it('meetings that ended before check-ins started are never asked about; the first run marks the start', async () => {
+    st.start = null
+    expect(await answerCheckIn({ sessionId: 's1', answer: 'GREAT', secondAdultThere: null })).toEqual({ ok: false, error: CHECK_IN_CLOSED })
+    expect(st.audits.map((a) => a.action)).toContain('MEETING_CHECK_INS_START')
+  })
+  it('the only active admin asking for help is told too', async () => {
+    st.admins = [{ id: 'u-coach', email: 'only@example.com' }]
+    await answerCheckIn({ sessionId: 's1', answer: 'NEED_HELP', secondAdultThere: null })
+    expect(st.notices.map((n) => n.userId)).toEqual(['u-coach'])
+    expect(mail.map((m) => m.to)).toEqual(['only@example.com'])
   })
 })

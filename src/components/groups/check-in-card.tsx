@@ -1,36 +1,62 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { answerCheckIn } from '@/lib/actions/meeting-check-in'
 import {
   ANSWER_LABEL, CHECK_IN_ANSWERS, CHECK_IN_QUESTION, EMERGENCY_LINE, SECOND_ADULT_QUESTION, VIEWING_AS_READ_ONLY, type CheckInAnswer,
 } from '@/lib/groups/check-in'
 import type { PendingCheckIn } from '@/lib/groups/check-in-server'
 
-/** One card per meeting still to answer. Viewing as someone: shown, but read only. */
+/**
+ * One card at a time, newest first, with "1 of 3" when more are waiting. After Send the thank-you takes the card's
+ * place (focused), with "Next meeting" if more are waiting. Answered meetings stay known here, because an action's
+ * revalidation refreshes the page and drops them from `items`. Viewing as someone: shown, read only.
+ */
 export function CheckInCards({ items, readOnly }: { items: PendingCheckIn[]; readOnly: boolean }) {
-  // Answered here: kept with its thank-you even after the page refreshes and the meeting drops out of `items`.
-  const [answered, setAnswered] = useState<{ item: PendingCheckIn; message: string }[]>([])
-  const done = new Map(answered.map((a) => [a.item.sessionId, a.message]))
-  const shown = [...items.filter((it) => !done.has(it.sessionId)), ...answered.map((a) => a.item)]
-  if (!shown.length) return null
+  const [known] = useState<PendingCheckIn[]>(items)
+  const [answered, setAnswered] = useState<Record<string, string>>({})
+  const [thanks, setThanks] = useState<string | null>(null)
+  const thanksRef = useRef<HTMLDivElement>(null)
+  const all = [...known, ...items.filter((i) => !known.some((k) => k.sessionId === i.sessionId))]
+  const remaining = all.filter((i) => !answered[i.sessionId])
+
+  useEffect(() => {
+    if (thanks && thanksRef.current) {
+      thanksRef.current.focus()
+      thanksRef.current.scrollIntoView({ block: 'nearest' })
+    }
+  }, [thanks])
+
+  if (thanks) {
+    return (
+      <section aria-label="After-meeting check-in" data-check-ins>
+        <div ref={thanksRef} tabIndex={-1} role="status" className="space-y-3 rounded-xl border border-green-200 bg-green-50 p-4 text-green-900 outline-none focus-visible:ring-2 focus-visible:ring-green-600" data-check-in-thanks>
+          <p>{answered[thanks]}</p>
+          {remaining.length > 0 && (
+            <button type="button" onClick={() => setThanks(null)} className="min-h-[40px] rounded-lg border border-green-300 bg-white px-3 text-sm font-medium text-green-900 hover:bg-green-100">
+              Next meeting
+            </button>
+          )}
+        </div>
+      </section>
+    )
+  }
+  if (!remaining.length) return null
+  const current = remaining[0]
+  const pos = all.indexOf(current) + 1
   return (
-    <section className="space-y-3" aria-label="After-meeting check-in" data-check-ins>
-      {shown.map((it) => (
-        <CheckInCard key={it.sessionId} item={it} readOnly={readOnly} done={done.get(it.sessionId) ?? null}
-          onDone={(message) => setAnswered((prev) => [...prev, { item: it, message }])} />
-      ))}
+    <section aria-label="After-meeting check-in" data-check-ins>
+      <CheckInCard key={current.sessionId} item={current} readOnly={readOnly} counter={all.length > 1 ? `${pos} of ${all.length}` : null}
+        onDone={(message) => { setAnswered((a) => ({ ...a, [current.sessionId]: message })); setThanks(current.sessionId) }} />
     </section>
   )
 }
 
-function CheckInCard({ item, readOnly, done, onDone }: { item: PendingCheckIn; readOnly: boolean; done: string | null; onDone: (message: string) => void }) {
+function CheckInCard({ item, readOnly, counter, onDone }: { item: PendingCheckIn; readOnly: boolean; counter: string | null; onDone: (message: string) => void }) {
   const [answer, setAnswer] = useState<CheckInAnswer | null>(null)
   const [there, setThere] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
-
-  if (done) return <p className="rounded-xl border border-green-200 bg-green-50 p-4 text-green-900" role="status">{done}</p>
 
   const ready = !!answer && (!item.askSecondAdult || there !== null)
   const submit = () => start(async () => {
@@ -44,7 +70,10 @@ function CheckInCard({ item, readOnly, done, onDone }: { item: PendingCheckIn; r
   return (
     <div className="space-y-3 rounded-xl border border-primary-200 bg-primary-50 p-4" data-check-in={item.sessionId}>
       <div className="min-w-0">
-        <p className="font-semibold text-gray-900">{CHECK_IN_QUESTION}</p>
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="font-semibold text-gray-900">{CHECK_IN_QUESTION}</p>
+          {counter && <span className="flex-none text-sm text-gray-600" data-check-in-counter>{counter}</span>}
+        </div>
         <p className="break-words text-sm text-gray-700">{item.groupName}, {item.when}{item.asRole === 'SECOND_ADULT' ? ' (you were the second adult)' : ''}</p>
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label={CHECK_IN_QUESTION}>

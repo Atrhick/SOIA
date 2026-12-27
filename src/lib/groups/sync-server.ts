@@ -68,7 +68,7 @@ export async function syncGroupMembership(groupId: string, alsoManaged: string[]
  */
 export async function changeSecondAdult(groupId: string, expected: string | null, next: string | null): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
-    const r = await tx.ambassadorGroup.updateMany({ where: { id: groupId, secondAdultUserId: expected }, data: { secondAdultUserId: next } })
+    const r = await tx.ambassadorGroup.updateMany({ where: { id: groupId, secondAdultUserId: expected }, data: { secondAdultUserId: next, secondAdultSince: next ? new Date() : null } })
     if (!r.count) return false
     await syncGroupMembershipTx(tx, groupId, expected ? [expected] : [])
     return true

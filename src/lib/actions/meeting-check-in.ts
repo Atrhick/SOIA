@@ -12,7 +12,7 @@ import {
   CHECK_IN_ALREADY, CHECK_IN_ANSWERS, CHECK_IN_CLOSED, CHECK_IN_NEEDS_SECOND_ADULT, CHECK_IN_THANKS, VIEWING_AS_READ_ONLY,
   checkInOpen, needHelpLine, noSecondAdultLine, type CheckInRole,
 } from '@/lib/groups/check-in'
-import { adultLabel, groupHasMinor, meetingWhen } from '@/lib/groups/check-in-server'
+import { adultLabel, checkInsFrom, groupHasMinor, meetingWhen, secondAdultCovers, secondAdultSinceFor } from '@/lib/groups/check-in-server'
 
 type Result = { ok: true; message: string } | { ok: false; error: string }
 
@@ -22,11 +22,11 @@ const answerSchema = z.object({
   secondAdultThere: z.boolean().nullable(),
 })
 
+/** Every active admin except the person asking, unless they are the only one (then they are told too). */
 async function activeAdmins(exceptId: string) {
-  return prisma.user.findMany({
-    where: { OR: [{ role: 'ADMIN' }, { extraRoles: { has: 'ADMIN' } }], status: 'ACTIVE', id: { not: exceptId } },
-    select: { id: true, email: true },
-  })
+  const all = await prisma.user.findMany({ where: { OR: [{ role: 'ADMIN' }, { extraRoles: { has: 'ADMIN' } }], status: 'ACTIVE' }, select: { id: true, email: true } })
+  const others = all.filter((a) => a.id !== exceptId)
+  return others.length ? others : all
 }
 
 export async function answerCheckIn(input: { sessionId: string; answer: string; secondAdultThere: boolean | null }): Promise<Result> {
@@ -39,12 +39,15 @@ export async function answerCheckIn(input: { sessionId: string; answer: string; 
 
   const s = await prisma.groupSession.findUnique({
     where: { id: p.data.sessionId },
-    select: { id: true, startsAt: true, endsAt: true, cancelled: true, group: { select: { id: true, name: true, timezone: true, isActive: true, secondAdultUserId: true, coach: { select: { userId: true } } } } },
+    select: { id: true, startsAt: true, endsAt: true, cancelled: true, group: { select: { id: true, name: true, timezone: true, isActive: true, createdAt: true, secondAdultUserId: true, secondAdultSince: true, coach: { select: { userId: true } } } } },
   })
   if (!s) return { ok: false, error: CHECK_IN_CLOSED }
   const asRole: CheckInRole | null = s.group.coach.userId === userId ? 'COACH' : s.group.secondAdultUserId === userId ? 'SECOND_ADULT' : null
   if (!asRole) return { ok: false, error: CHECK_IN_CLOSED }
   if (!s.group.isActive || !checkInOpen(s)) return { ok: false, error: CHECK_IN_CLOSED }
+  // Not about meetings before check-ins started, nor (for the second adult) before they were chosen.
+  if (s.endsAt.getTime() <= (await checkInsFrom()).getTime()) return { ok: false, error: CHECK_IN_CLOSED }
+  if (asRole === 'SECOND_ADULT' && !secondAdultCovers(s.startsAt, await secondAdultSinceFor(s.group))) return { ok: false, error: CHECK_IN_CLOSED }
 
   const askSecond = await groupHasMinor(s.group.id)
   if (askSecond && p.data.secondAdultThere === null) return { ok: false, error: CHECK_IN_NEEDS_SECOND_ADULT }

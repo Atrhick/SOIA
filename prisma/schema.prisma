@@ -3776,7 +3776,10 @@ model AmbassadorGroup {
   // Second adult (coach path part 3): a Ready coach or an admin, never the group's own coach. In the chat and the
   // calendar only (no register, no editing). Their login deleted: back to null, the group carries on.
   secondAdultUserId String?
-  secondAdult       User?   @relation("GroupSecondAdult", fields: [secondAdultUserId], references: [id], onDelete: SetNull)
+  secondAdult       User?     @relation("GroupSecondAdult", fields: [secondAdultUserId], references: [id], onDelete: SetNull)
+  // When the current second adult was set (check-ins only ask them about meetings that started after it).
+  // Null on older groups: worked out from the last GROUP_SECOND_ADULT audit row, else createdAt, and filled in.
+  secondAdultSince  DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -4610,6 +4613,13 @@ model CoachPath {
   // Ready get it filled in silently, never emailed), and the admins' "send the background check form" bell.
   approvedNoticeAt  DateTime?
   finalCheckAskedAt DateTime?
+
+  // Pause (Release 3): an admin pauses a coach while something is looked into. No finding needed. While paused the
+  // coach counts as not Ready everywhere (readyAt is left alone), hosts nothing and can't post or message in the
+  // collaboration area. Unpause puts everything back. pauseReason is staff-only.
+  pausedAt    DateTime?
+  pausedById  String?
+  pauseReason String?   @db.Text
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

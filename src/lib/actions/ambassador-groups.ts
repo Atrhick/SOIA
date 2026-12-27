@@ -152,6 +152,7 @@ export async function createGroup(
             weeks: d.weeks,
             channelId: channel.id,
             secondAdultUserId,
+            secondAdultSince: secondAdultUserId ? new Date() : null,
             members: { create: ambassadors.map((a) => ({ ambassadorId: a.id })) },
           },
         })
