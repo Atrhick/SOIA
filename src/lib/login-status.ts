@@ -22,7 +22,10 @@ export type LoginLookup = (userId: string) => Promise<LoginFacts | null>
 
 export const LOGIN_CHECK_TTL_MS = 60_000
 const MAX_CACHED = 5000
-const cache = new Map<string, { at: number; facts: LoginFacts | null }>()
+// On globalThis, like the prisma client: every route bundle loads its own copy of this module, and forgetLogin
+// must reach the Map the server actions read (QA 2026-12-27).
+const g = globalThis as unknown as { __ntLoginCache?: Map<string, { at: number; facts: LoginFacts | null }> }
+const cache = (g.__ntLoginCache ??= new Map())
 
 /** Drop the cached answer for this login (call after changing its status or roles, so this server sees it at once). */
 export function forgetLogin(userId: string): void {
@@ -55,8 +58,8 @@ function viewFor(f: LoginFacts, role: string): { role: UserRole; coachId?: strin
   if (role === 'AMBASSADOR' && !f.ambassadorId) return null
   return { role: role as UserRole, coachId: role === 'COACH' ? f.coachId! : undefined, ambassadorId: role === 'AMBASSADOR' ? f.ambassadorId! : undefined }
 }
-/** Their first role that still works (highest first). */
-function fallbackView(f: LoginFacts) {
+/** Their first role that still works (highest first). Exported for sign-in. */
+export function fallbackView(f: LoginFacts) {
   for (const r of rolesOf(f)) {
     const v = viewFor(f, r)
     if (v) return v
@@ -64,7 +67,10 @@ function fallbackView(f: LoginFacts) {
   return null
 }
 
-export type LoginCheck = { token: JWT; off: false } | { token: null; off: true }
+/** OFF: not ACTIVE or deleted. NOT_SET_UP: active, but no role with the profile it needs. */
+export type LoginOutReason = 'OFF' | 'NOT_SET_UP'
+export type LoginCheck = { token: JWT; off: false } | { token: null; off: true; reason: LoginOutReason }
+const OUT = (reason: LoginOutReason): LoginCheck => ({ token: null, off: true, reason })
 
 /**
  * The token to keep, possibly corrected (a removed role, an ended view), or { off: true } to sign out.
@@ -75,12 +81,12 @@ export async function checkLogin(token: JWT, lookup: LoginLookup, now = Date.now
   if (!ownId) return { token, off: false }
   const own = await factsFor(ownId, lookup, now)
   if (own === UNKNOWN) return { token, off: false }
-  if (!own || own.status !== 'ACTIVE') return { token: null, off: true }
+  if (!own || own.status !== 'ACTIVE') return OUT('OFF')
 
   if (token.isImpersonating && token.originalAdminId) {
     const backToOwn = (): LoginCheck => {
       const v = viewFor(own, 'ADMIN') ?? fallbackView(own)
-      if (!v) return { token: null, off: true }
+      if (!v) return OUT('NOT_SET_UP')
       return { off: false, token: { ...token, id: ownId, role: v.role, coachId: v.coachId, ambassadorId: v.ambassadorId, isImpersonating: false, originalAdminId: undefined, impersonatingAt: undefined } }
     }
     if (!viewFor(own, 'ADMIN')) return backToOwn()
@@ -94,7 +100,7 @@ export async function checkLogin(token: JWT, lookup: LoginLookup, now = Date.now
   }
 
   const v = viewFor(own, token.role) ?? fallbackView(own)
-  if (!v) return { token: null, off: true }
+  if (!v) return OUT('NOT_SET_UP')
   if (v.role === token.role && v.coachId === token.coachId && v.ambassadorId === token.ambassadorId) return { token, off: false }
   return { off: false, token: { ...token, role: v.role, coachId: v.coachId, ambassadorId: v.ambassadorId } }
 }
