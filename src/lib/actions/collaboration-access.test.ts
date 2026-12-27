@@ -19,6 +19,7 @@ const { state, db, authMock } = vi.hoisted(() => {
     { id: 'pat', email: 'pat@example.com', role: 'PARENT' },
   ]
   const db = {
+    coachPath: { count: vi.fn(async () => 0) },
     ambassador: {
       findMany: vi.fn(async ({ where }: { where: { userId?: { in: string[] }; parentUserId?: { in: string[] } } }) =>
         where.parentUserId

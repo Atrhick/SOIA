@@ -161,3 +161,39 @@ export async function setCoachReadyCourse(courseId: unknown): Promise<Result> {
   revalidatePath('/coach/onboarding')
   return { ok: true, message: p.data ? 'Coach Ready course saved.' : 'Coach Ready course cleared.' }
 }
+
+/**
+ * Pause a coach (Release 3): admins only, no finding needed, an optional staff-only note. While paused they count
+ * as not Ready everywhere, host nothing and can't post or message in the collaboration area. Nothing is cancelled
+ * or moved; admins get the list of calls and groups. Unpause puts everything back.
+ */
+export async function pauseCoach(coachId: unknown, input: unknown): Promise<Result> {
+  const me = await admin(); if ('error' in me) return { ok: false, error: me.error }
+  const id = coachIdSchema.safeParse(coachId)
+  const p = z.object({ reason: z.string().trim().max(500).optional().default('') }).safeParse(input ?? {})
+  if (!id.success || !p.success) return { ok: false, error: p.success ? 'Unknown coach.' : 'Keep the note under 500 characters.' }
+  if (!(await ensureRow(id.data))) return { ok: false, error: 'Coach not found.' }
+  const reason = p.data.reason || null
+  const r = await prisma.coachPath.updateMany({ where: { coachId: id.data, pausedAt: null }, data: { pausedAt: new Date(), pausedById: me.id, pauseReason: reason } })
+  if (!r.count) return { ok: false, error: 'They are already paused.' }
+  await prisma.auditLog.create({ data: { userId: me.id, action: 'COACH_PAUSED', entityType: 'CoachProfile', entityId: id.data, details: JSON.stringify({ reason }) } })
+  const { notifyPaused } = await import('@/lib/coach-path/pause-notify')
+  await notifyPaused(id.data, reason)
+  revalidatePath(`/admin/coaches/${id.data}`)
+  revalidatePath('/admin/coach-path')
+  return { ok: true, message: 'Paused. Nothing was cancelled or moved: the admin notice lists their calls and groups.' }
+}
+
+export async function unpauseCoach(coachId: unknown): Promise<Result> {
+  const me = await admin(); if ('error' in me) return { ok: false, error: me.error }
+  const id = coachIdSchema.safeParse(coachId)
+  if (!id.success) return { ok: false, error: 'Unknown coach.' }
+  const r = await prisma.coachPath.updateMany({ where: { coachId: id.data, pausedAt: { not: null } }, data: { pausedAt: null, pausedById: null, pauseReason: null } })
+  if (!r.count) return { ok: false, error: 'They are not paused.' }
+  await prisma.auditLog.create({ data: { userId: me.id, action: 'COACH_UNPAUSED', entityType: 'CoachProfile', entityId: id.data } })
+  const { notifyUnpaused } = await import('@/lib/coach-path/pause-notify')
+  await notifyUnpaused(id.data)
+  revalidatePath(`/admin/coaches/${id.data}`)
+  revalidatePath('/admin/coach-path')
+  return { ok: true, message: 'Pause ended. Everything is back as it was.' }
+}

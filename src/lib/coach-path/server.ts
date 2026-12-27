@@ -14,7 +14,19 @@ export const YOUR_FEE_DUE = "You can welcome new ambassadors once your coach fee
 type Db = Prisma.TransactionClient | typeof prisma
 
 /** Prisma filter for Ready coaches (Ready and the check still CLEAR). */
-export const READY_COACH_WHERE: Prisma.CoachProfileWhereInput = { coachPath: { is: { readyAt: { not: null }, bgStatus: 'CLEAR' } } }
+// A paused coach (Release 3) counts as not Ready everywhere this is used; readyAt itself is left alone.
+export const READY_COACH_WHERE: Prisma.CoachProfileWhereInput = { coachPath: { is: { readyAt: { not: null }, bgStatus: 'CLEAR', pausedAt: null } } }
+
+/** Pause (Release 3): the coach's own words, everywhere they are refused. No reason is ever shown to them. */
+export const COACH_PAUSED_LINE = 'Your coaching is paused for now. Please get in touch with the team.'
+/** Logins that aren't a paused coach: call hosts of any age range. */
+export const NOT_PAUSED_USER_WHERE: Prisma.UserWhereInput = { NOT: { coachProfile: { is: { coachPath: { is: { pausedAt: { not: null } } } } } } }
+
+/** The paused line when this login is a paused coach, else null. For collaboration writes. */
+export async function pausedCoachLine(userId: string): Promise<string | null> {
+  const n = await prisma.coachPath.count({ where: { pausedAt: { not: null }, coach: { userId } } })
+  return n ? COACH_PAUSED_LINE : null
+}
 
 /**
  * Who may host a call with an under-18: an admin (main or extra role), or a Ready coach. Used by eligibleHosts,

@@ -1,5 +1,6 @@
 'use server'
 
+import { pausedCoachLine } from '@/lib/coach-path/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
@@ -362,6 +363,8 @@ export async function createPost(formData: FormData) {
   if (!session) {
     return { error: 'Unauthorized' }
   }
+  // A paused coach can't post or message here (Release 3). Support messages to the team still work.
+  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   const data = {
     channelId: formData.get('channelId') as string,
@@ -412,6 +415,8 @@ export async function createReply(formData: FormData) {
   if (!session) {
     return { error: 'Unauthorized' }
   }
+  // A paused coach can't post or message here (Release 3). Support messages to the team still work.
+  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   const data = {
     postId: formData.get('postId') as string,
@@ -575,6 +580,8 @@ export async function createSharedDocument(formData: FormData) {
   if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'COACH')) {
     return { error: 'Unauthorized' }
   }
+  // A paused coach can't post or message here (Release 3). Support messages to the team still work.
+  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   const title = formData.get('title') as string
   const description = formData.get('description') as string
@@ -822,6 +829,8 @@ export async function getOrCreateDirectMessage(otherUserId: string) {
   if (!session) {
     return { error: 'Unauthorized' }
   }
+  // A paused coach can't post or message here (Release 3). Support messages to the team still work.
+  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (otherUserId === session.user.id) {
     return { error: 'Cannot create DM with yourself' }
@@ -900,6 +909,8 @@ export async function sendDirectMessage(channelId: string, content: string) {
   if (!session) {
     return { error: 'Unauthorized' }
   }
+  // A paused coach can't post or message here (Release 3). Support messages to the team still work.
+  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (!content.trim()) {
     return { error: 'Message cannot be empty' }
@@ -1153,6 +1164,8 @@ export async function uploadDocument(formData: FormData) {
   if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'COACH')) {
     return { error: 'Unauthorized' }
   }
+  // A paused coach can't post or message here (Release 3). Support messages to the team still work.
+  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   const title = formData.get('title') as string
   const description = formData.get('description') as string
@@ -1500,6 +1513,8 @@ export async function attachDocumentToPost(postId: string | null, replyId: strin
   if (!session) {
     return { error: 'Unauthorized' }
   }
+  // A paused coach can't post or message here (Release 3). Support messages to the team still work.
+  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (!postId && !replyId) {
     return { error: 'Post ID or Reply ID is required' }
@@ -1600,6 +1615,8 @@ export async function addMeetingLink(
   if (!session) {
     return { error: 'Unauthorized' }
   }
+  // A paused coach can't post or message here (Release 3). Support messages to the team still work.
+  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (!channelId && !postId) {
     return { error: 'Channel ID or Post ID is required' }
@@ -1730,6 +1747,8 @@ export async function updatePost(postId: string, content: string) {
   if (!session) {
     return { error: 'Unauthorized' }
   }
+  // A paused coach can't post or message here (Release 3). Support messages to the team still work.
+  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (!content.trim()) {
     return { error: 'Content cannot be empty' }
@@ -1782,6 +1801,8 @@ export async function updateReply(replyId: string, content: string) {
   if (!session) {
     return { error: 'Unauthorized' }
   }
+  // A paused coach can't post or message here (Release 3). Support messages to the team still work.
+  { const paused = await pausedCoachLine(session.user.id); if (paused) return { error: paused } }
 
   if (!content.trim()) {
     return { error: 'Content cannot be empty' }

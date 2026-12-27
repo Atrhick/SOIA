@@ -86,6 +86,7 @@ export default async function CoachPathPage() {
           <Stat label="New ambassadors waiting for a Ready coach" value={c.waitingForCoach} warn href="#waiting-h" />
           <Stat label="Three steps done, waiting for the final check" value={c.waitingFinalCheck} warn href="#final-h" />
           <Stat label="Ready, fee due (no new ambassadors yet)" value={c.readyFeeDue} />
+          <Stat label="Paused" value={c.paused} warn />
           <Stat label="Final check not recorded" value={c.bgNotRecorded} />
           <Stat label="Final check pending" value={c.bgPending} />
           <Stat label="Final check not clear" value={c.bgNotClear} warn />

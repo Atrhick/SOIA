@@ -18,6 +18,9 @@ const READY_FEE_DUE = 'Ready, fee due'
 const AGE = { dateOfBirth: true, parentUserId: true, parentFirstName: true, parentLastName: true, parentEmail: true, parentPhone: true } as const
 const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null)
 
+/** Pause (Release 3): shown instead of the usual state. */
+export const PAUSED_LABEL = 'Paused'
+
 export interface CoachPathCardData {
   coachId: string
   firstName: string
@@ -40,6 +43,8 @@ export interface CoachPathCardData {
   practiceStatus: PracticeStatus
   practiceLabel: string
   override: { at: string; reason: string } | null
+  /** Paused by an admin (Release 3): counts as not Ready everywhere. reason is staff-only. */
+  paused: { at: string; reason: string | null } | null
   stillToDo: string[]
   ambassadors: number
   under18: number
@@ -60,7 +65,7 @@ export async function loadCoachPathCard(coachId: string, now = new Date()): Prom
   if (!c) return null
   const p = c.coachPath
   const facts: CoachPathFacts = p ? { ...p } : EMPTY_PATH
-  const ready = !!p?.readyAt && readyNow(facts)
+  const ready = !!p?.readyAt && readyNow(facts) && !p?.pausedAt
   const under18 = c.ambassadors.filter((a) => isMinor({ ...a, userId: '' }, now)).length
   // A kept discovery call on this coach's own Get Involved journey, offered as the date to record.
   const kept = await prisma.discoveryCall.findFirst({ where: { status: 'KEPT', prospect: { userId: c.userId } }, orderBy: { startsAt: 'desc' }, select: { startsAt: true } })
@@ -71,7 +76,7 @@ export async function loadCoachPathCard(coachId: string, now = new Date()): Prom
     coachId: c.id,
     firstName: c.firstName,
     state,
-    stateLabel: feeDue ? READY_FEE_DUE : STATE_LABEL[state],
+    stateLabel: p?.pausedAt ? PAUSED_LABEL : feeDue ? READY_FEE_DUE : STATE_LABEL[state],
     ready,
     feeDue,
     readyAt: p?.readyAt?.toISOString() ?? null,
@@ -88,6 +93,7 @@ export async function loadCoachPathCard(coachId: string, now = new Date()): Prom
     practiceStatus: facts.practiceStatus,
     practiceLabel: PRACTICE_LABEL[facts.practiceStatus],
     override: p?.readyOverrideAt ? { at: day(p.readyOverrideAt)!, reason: p.readyOverrideReason ?? '' } : null,
+    paused: p?.pausedAt ? { at: day(p.pausedAt)!, reason: p.pauseReason } : null,
     stillToDo: stillToDo(facts),
     ambassadors: c.ambassadors.length,
     under18,
@@ -107,6 +113,7 @@ export interface CoachPathRow {
   bgLabel: string
   stillToDo: string[]
   feeDue: boolean
+  paused: boolean
 }
 
 export interface CoachPathOverview {
@@ -125,6 +132,7 @@ export interface CoachPathOverview {
     waitingForCoach: number
     readyFeeDue: number
     waitingFinalCheck: number
+    paused: number
   }
   /** All three steps done; only the final check (background check) is missing or pending. */
   waitingFinalCheck: { coachId: string; name: string; bgLabel: string }[]
@@ -150,7 +158,7 @@ export async function loadCoachPathOverview(now = new Date()): Promise<CoachPath
   const finalCheck: CoachPathOverview['waitingFinalCheck'] = []
   const rows: CoachPathRow[] = coaches.map((c) => {
     const facts: CoachPathFacts = c.coachPath ? { ...c.coachPath } : EMPTY_PATH
-    const ready = !!c.coachPath?.readyAt && readyNow(facts)
+    const ready = !!c.coachPath?.readyAt && readyNow(facts) && !c.coachPath?.pausedAt
     const state = coachState({ ready, legacyActive: c.coachStatus === 'ACTIVE_COACH', ambassadors: c.ambassadors.length, activeGroups: c._count.ambassadorGroups })
     const feeDue = ready && feeOpen.has(c.userId)
     if (waitingForFinalCheck(facts)) finalCheck.push({ coachId: c.id, name: `${c.firstName} ${c.lastName}`.trim(), bgLabel: facts.bgStatus === 'PENDING' ? 'Pending' : 'Not recorded yet' })
@@ -158,8 +166,9 @@ export async function loadCoachPathOverview(now = new Date()): Promise<CoachPath
       coachId: c.id,
       name: `${c.firstName} ${c.lastName}`.trim(),
       state,
-      stateLabel: feeDue ? READY_FEE_DUE : STATE_LABEL[state],
+      stateLabel: c.coachPath?.pausedAt ? PAUSED_LABEL : feeDue ? READY_FEE_DUE : STATE_LABEL[state],
       feeDue,
+      paused: !!c.coachPath?.pausedAt,
       ambassadors: c.ambassadors.length,
       under18: c.ambassadors.filter((a) => isMinor({ ...a, userId: '' }, now)).length,
       activeGroups: c._count.ambassadorGroups,
@@ -205,6 +214,7 @@ export async function loadCoachPathOverview(now = new Date()): Promise<CoachPath
       waitingForCoach,
       readyFeeDue: rows.filter((r) => r.feeDue).length,
       waitingFinalCheck: finalCheck.length,
+      paused: rows.filter((r) => r.paused).length,
     },
     waitingFinalCheck: finalCheck.sort((a, b) => a.name.localeCompare(b.name)),
     under18HostsBookable,
