@@ -8,6 +8,9 @@ import { pausedRefusalFor } from '@/lib/coach-path/paused'
 import { coachFeeCard } from '@/lib/coach-fee/server'
 import { CoachFeeCard } from '@/components/fees/coach-fee-card'
 import { keepLine, type BoxState, type CoachBox } from '@/lib/coach-path/boxes'
+import { coachUpcomingNight } from '@/lib/coach-path/practice-nights-server'
+import { PRACTICE_NIGHTS_ON } from '@/lib/package-b-switch'
+import { CoachNightLine, type CoachNight } from '@/components/practice-nights/coach-night'
 
 /**
  * Coach path (Release 2): three boxes and one next step, in place of the old checklist. The coach never
@@ -26,6 +29,10 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
   const fee = view.next.kind === 'HOLD' ? null : await coachFeeCard(session.user.id, !!session.user.isImpersonating)
   const feeHasButton = !!fee && fee.status === 'DUE' && !fee.readOnly && (fee.dueCents === 0 || fee.online)
   const returned = searchParams?.paid === '1' ? 'paid' as const : searchParams?.cancelled === '1' ? 'cancelled' as const : null
+  // Package B: the coach's upcoming practice night shows in box 3 (not once box 3 is done).
+  const practiceDone = view.boxes.find((b) => b.key === 'PRACTICE')?.state === 'DONE'
+  const upcoming = PRACTICE_NIGHTS_ON && !practiceDone && view.next.kind !== 'HOLD' ? await coachUpcomingNight(session.user.id) : null
+  const night: CoachNight | null = upcoming ? { ...upcoming, zone: 'America/Chicago' } : null
   const keep = view.next.kind === 'READY' || view.next.kind === 'HOLD' ? null : keepLine(ambassadors, groups)
 
   return (
@@ -65,7 +72,7 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
 
           <ol className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {view.boxes.map((b, i) => (
-              <Box key={b.key} b={b} n={i + 1} />
+              <Box key={b.key} b={b} n={i + 1} night={b.key === 'PRACTICE' ? night : null} readOnly={!!session.user.isImpersonating || paused} />
             ))}
           </ol>
 
@@ -88,7 +95,7 @@ const STATE_STYLE: Record<BoxState, { ring: string; label: string; Icon: typeof 
   SOON: { ring: 'border-gray-200 bg-gray-50', label: 'Coming soon', Icon: Hourglass, icon: 'text-gray-500' },
 }
 
-function Box({ b, n }: { b: CoachBox; n: number }) {
+function Box({ b, n, night, readOnly }: { b: CoachBox; n: number; night: CoachNight | null; readOnly: boolean }) {
   const st = STATE_STYLE[b.state]
   return (
     <li className={`rounded-xl border p-4 ${st.ring}`} data-box={b.key} data-state={b.state}>
@@ -100,7 +107,8 @@ function Box({ b, n }: { b: CoachBox; n: number }) {
       </div>
       <h2 className="mt-2 text-lg font-semibold text-gray-900">{b.title}</h2>
       <p className="text-xs text-gray-600">{b.time}</p>
-      <p className="mt-1 text-sm text-gray-700">{b.line}</p>
+      <p className="mt-1 text-sm text-gray-700">{night ? 'Your practice night is booked.' : b.line}</p>
+      {night && <CoachNightLine night={night} readOnly={readOnly} />}
     </li>
   )
 }

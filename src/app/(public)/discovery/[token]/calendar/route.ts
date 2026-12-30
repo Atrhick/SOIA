@@ -36,6 +36,8 @@ export async function GET(req: NextRequest, { params }: { params: { token: strin
     ].filter(Boolean).join('\n'),
     url: meetingUrl,
     now,
+    // Same UID, higher SEQUENCE after a host change or a staff move: calendars replace the old entry.
+    sequence: call.calendarSequence,
   })
   return new NextResponse(ics, {
     headers: {

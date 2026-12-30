@@ -24,21 +24,23 @@ function fold(line: string): string {
   return parts.join('\r\n')
 }
 
-export function buildIcs(e: { uid: string; startsAt: Date; endsAt: Date; title: string; description: string; url?: string | null; now?: Date }): string {
+/** `sequence`: bump it when the event changes, so calendars replace the entry with the same UID instead of adding one. */
+export function buildIcs(e: { uid: string; startsAt: Date; endsAt: Date; title: string; description: string; url?: string | null; now?: Date; sequence?: number; location?: string | null; prodId?: string }): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//NowTransformed//Discovery call//EN',
+    `PRODID:-//NowTransformed//${e.prodId ?? 'Discovery call'}//EN`,
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:${icsEscape(e.uid)}`,
+    `SEQUENCE:${Math.max(0, Math.floor(e.sequence ?? 0))}`,
     `DTSTAMP:${icsStamp(e.now ?? new Date())}`,
     `DTSTART:${icsStamp(e.startsAt)}`,
     `DTEND:${icsStamp(e.endsAt)}`,
     `SUMMARY:${icsEscape(e.title)}`,
     `DESCRIPTION:${icsEscape(e.description)}`,
-    ...(e.url ? [`LOCATION:${icsEscape(e.url)}`, `URL:${icsEscape(e.url)}`] : []),
+    ...(e.url ? [`LOCATION:${icsEscape(e.location ?? e.url)}`, `URL:${icsEscape(e.url)}`] : e.location ? [`LOCATION:${icsEscape(e.location)}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
   ]

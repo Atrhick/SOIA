@@ -1,6 +1,9 @@
 import { coachFeeCard } from '@/lib/coach-fee/server'
 import { pendingCheckIns } from '@/lib/groups/check-in-server'
 import { CheckInCards } from '@/components/groups/check-in-card'
+import { HostNights } from '@/components/practice-nights/host-nights'
+import { hostedNights } from '@/lib/coach-path/practice-nights-server'
+import { PRACTICE_NIGHTS_ON } from '@/lib/package-b-switch'
 import { CoachFeeCard } from '@/components/fees/coach-fee-card'
 import { isUpcomingEvent, upcomingQueryFrom } from '@/lib/event-plans/dates'
 import { redirect } from 'next/navigation'
@@ -246,6 +249,7 @@ export default async function CoachDashboard({ searchParams }: PageProps) {
 
       {/* After-meeting check-in (Release 3): one tap per meeting, for 7 days after it ends. */}
       <CheckInCards items={await pendingCheckIns(session.user.id)} readOnly={!!session.user.isImpersonating} />
+      {PRACTICE_NIGHTS_ON && <HostNights nights={await hostedNights(session.user.id)} me={session.user.id} readOnly={!!session.user.isImpersonating} />}
 
       {/* Coach fee: on the home page only until it's settled. */}
       {fee && fee.status === 'DUE' && <CoachFeeCard fee={fee} />}

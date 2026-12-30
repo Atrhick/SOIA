@@ -110,7 +110,12 @@ export const PAUSE_POLICY: Record<string, Partial<Record<PauseClass, string[]>>>
   'src/lib/actions/discovery-admin.ts': {
     blocked: ['blockDiscoveryDate', 'decideAfterCall', 'saveAvailability', 'saveCallRecord', 'saveMyHostSettings', 'setAgeOnCall', 'staffCancelCall', 'unblockDiscoveryDate'],
     allowed: ['previewWaitingEmails'],
-    staff: ['moveDiscoveryCall', 'removeDiscoveryHost', 'saveDiscoveryHost', 'slotsForMove'],
+    staff: ['changeCallHost', 'hostOptionsForCall', 'moveDiscoveryCall', 'removeDiscoveryHost', 'saveDiscoveryHost', 'slotsForMove'],
+  },
+  'src/lib/actions/practice-nights.ts': {
+    blocked: ['markPracticeResult'],
+    allowed: ['cantMakePracticeNight'],
+    staff: ['addCoachesToNight', 'cancelPracticeNight', 'createPracticeNight', 'removeCoachFromNight', 'updatePracticeNight'],
   },
   'src/lib/actions/discovery-requests.ts': {
     others: ['requestSlotHelp'],

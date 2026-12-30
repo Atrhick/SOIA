@@ -396,7 +396,7 @@ export async function bookDiscoveryCall(token: string, input: { startsAt: string
       const host = hosts.find((h) => h.userId === hostId)!
       const data = { hostId, startsAt, endsAt: new Date(startsAt.getTime() + CALL_MINUTES * 60_000), timezone: parsed.data.timezone, meetingUrl: host.meetingUrl, parentWillAttend: minor ? true : parsed.data.parentWillAttend, reminder24hSentAt: null, reminder1hSentAt: null, reminder3dSentAt: null, attendanceConfirmedAt: null }
       const c = existing
-        ? await tx.discoveryCall.update({ where: { id: existing.id }, data: { ...data, rescheduleCount: { increment: 1 } } })
+        ? await tx.discoveryCall.update({ where: { id: existing.id }, data: { ...data, rescheduleCount: { increment: 1 }, calendarSequence: { increment: 1 } } })
         : await tx.discoveryCall.create({ data: { ...data, prospectId: p.id } })
       // Guarded on the status read before the lock: a Not a fit or pause recorded meanwhile wins.
       if (!existing) await mustTransition(tx, p.id, p.status, 'DISCOVERY_BOOKED', null, 'Discovery call booked')

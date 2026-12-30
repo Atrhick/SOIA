@@ -5,6 +5,7 @@ import { auth } from '@/lib/auth'
 import { loadCoachPathOverview, loadCourseChoices, loadEarlierChecklistCounts } from '@/lib/coach-path/admin-data'
 import { loadCoachReadyCourse } from '@/lib/coach-path/coach-ready'
 import { loadSafetyPage } from '@/lib/coach-path/safety-page-server'
+import { PRACTICE_NIGHTS_ON } from '@/lib/package-b-switch'
 import { CoachReadyCoursePicker } from '@/components/coach-path/coach-ready-course-picker'
 import { groupsMissingSecondAdult } from '@/lib/groups/second-adult-server'
 import { checkInOverview, type CheckInRow } from '@/lib/groups/check-in-server'
@@ -182,6 +183,14 @@ export default async function CoachPathPage() {
         </p>
         <CoachReadyCoursePicker current={course?.id ?? null} courses={courses} disabled={!!session.user.isImpersonating} />
       </section>
+
+      {PRACTICE_NIGHTS_ON && (
+        <section aria-labelledby="pn-h" className={card}>
+          <h2 id="pn-h" className="text-lg font-semibold text-gray-900">Practice nights</h2>
+          <p className="text-sm text-gray-700">Set a date, a host and the coaches for box 3. Coaches still waiting are listed at the top.</p>
+          <Link href="/admin/coach-path/practice-nights" className="mt-2 inline-block text-sm font-semibold text-primary-700 underline">Open practice nights</Link>
+        </section>
+      )}
 
       <section aria-labelledby="safety-h" className={card}>
         <h2 id="safety-h" className="text-lg font-semibold text-gray-900">Safety page</h2>

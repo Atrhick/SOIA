@@ -19,6 +19,8 @@ import * as mail from '@/lib/get-involved/emails'
 import { afterNotAFitEmails, chooseRole, markNotAFit } from '@/lib/get-involved/journey'
 import { listRoleConfigs } from '@/lib/get-involved/roles'
 import { afterCancelEmails, busyBlocks, eligibleHosts, emailInviter, isStatusConflict, journeyUrl, mustTransition, notifyAdmins, upcomingCounts } from '@/lib/get-involved/server'
+import { CHANGE_HOST_ERROR, changeHost, hostOptionsFor } from '@/lib/get-involved/change-host-server'
+import { CHANGE_HOST_ON, PACKAGE_B_OFF_LINE } from '@/lib/package-b-switch'
 import { afterStaffMoveEmails, blockedDaysByUser, bookedCallsOnDays, countWaitingProspects, hostsForSlots, lockBookings, notifyWaitingProspects, openSlotsWithBlocks } from '@/lib/get-involved/discovery-slots'
 
 type Result = { success: true } | { error: string }
@@ -578,7 +580,7 @@ export async function moveDiscoveryCall(callId: string, input: z.input<typeof mo
       const host = hosts.find((h) => h.userId === hostId)!
       const c = await tx.discoveryCall.update({
         where: { id: call.id },
-        data: { hostId, startsAt, endsAt: new Date(startsAt.getTime() + CALL_MINUTES * 60_000), meetingUrl: host.meetingUrl, reminder24hSentAt: null, reminder1hSentAt: null, reminder3dSentAt: null, attendanceConfirmedAt: null, rescheduleCount: { increment: 1 } },
+        data: { hostId, startsAt, endsAt: new Date(startsAt.getTime() + CALL_MINUTES * 60_000), meetingUrl: host.meetingUrl, reminder24hSentAt: null, reminder1hSentAt: null, reminder3dSentAt: null, attendanceConfirmedAt: null, rescheduleCount: { increment: 1 }, calendarSequence: { increment: 1 } },
       })
       await tx.auditLog.create({ data: { userId: g.session.user.id, action: 'MOVE_DISCOVERY_CALL', entityType: 'DiscoveryCall', entityId: call.id, details: JSON.stringify({ from: old.startsAt.toISOString(), to: startsAt.toISOString(), hostId }) } })
       return c
@@ -592,5 +594,39 @@ export async function moveDiscoveryCall(callId: string, input: z.input<typeof mo
   await afterStaffMoveEmails(call.prospect, moved, old)
   refresh()
   revalidatePath(`/admin/discovery-calls/${call.id}`)
+  return { success: true }
+}
+
+// ---------- change the host of a booked call (Package B, admins only) ----------
+
+export type HostChoice = { userId: string; name: string; fit: import('@/lib/get-involved/change-host').HostFit }
+
+/** Hosts this call can move to, with how each fits the time (free, day off, outside times, busy, no link). */
+export async function hostOptionsForCall(callId: string): Promise<{ options: HostChoice[]; currentHostId: string | null } | { error: string }> {
+  const g = await requireAdmin()
+  if (!g.session) return { error: g.error }
+  if (!CHANGE_HOST_ON) return { error: PACKAGE_B_OFF_LINE }
+  const r = await hostOptionsFor(String(callId ?? ''))
+  if (!r) return { error: CHANGE_HOST_ERROR.GONE }
+  return r
+}
+
+const changeHostSchema = z.object({ hostUserId: z.string().min(1).max(64), checked: z.boolean(), expectedHostId: z.string().max(64).nullable() })
+
+export async function changeCallHost(callId: string, input: z.input<typeof changeHostSchema>): Promise<Result> {
+  const g = await requireAdmin()
+  if (!g.session) return { error: g.error }
+  if (!CHANGE_HOST_ON) return { error: PACKAGE_B_OFF_LINE }
+  const parsed = changeHostSchema.safeParse(input)
+  if (!parsed.success) return { error: 'Pick a host.' }
+  try {
+    const r = await changeHost(String(callId ?? ''), parsed.data, g.session.user.id)
+    if (!r.ok) return { error: CHANGE_HOST_ERROR[r.error] }
+  } catch (e) {
+    console.error('[GET-INVOLVED] change host failed', e)
+    return { error: 'Something went wrong. Please try again.' }
+  }
+  refresh()
+  revalidatePath(`/admin/discovery-calls/${callId}`)
   return { success: true }
 }

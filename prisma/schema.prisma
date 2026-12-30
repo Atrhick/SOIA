@@ -89,6 +89,9 @@ model User {
   lmsExerciseAnswers      LMSExerciseAnswer[]
   lmsQuizProgress         LMSQuizProgress[]
   lmsExerciseComments     LMSExerciseComment[]  @relation("LMSExerciseCommentAuthor")
+  // Package B: practice nights (host, and the coaches invited)
+  hostedPracticeNights    PracticeNight[]       @relation("PracticeNightHost")
+  practiceNightInvites    PracticeNightInvite[] @relation("PracticeNightInvites")
 
   @@index([role, status])
   @@map("users")
@@ -2564,6 +2567,8 @@ model DiscoveryCall {
   topicsCovered              String[]            @default([])
   parentAttendeeName         String?
   parentAttendeeRelationship String?
+  // Package B: bumped whenever the call's details change (host, time), so the .ics replaces the old entry (same UID).
+  calendarSequence           Int                 @default(0)
 
   @@index([hostId, startsAt])
   @@index([prospectId])
@@ -4657,4 +4662,50 @@ model CoachPath {
 
   @@index([readyAt])
   @@map("coach_paths")
+}
+
+// Package B (QA 2026-12-30): a practice night for coaches. Host = an active admin or a Ready, unpaused coach
+// (checked on save and again when marking). A coach is on at most one upcoming night (moving them deletes the
+// old invite when it has no result). Times are stored as real instants; timeZone is the zone the admin typed it in.
+model PracticeNight {
+  id               String                @id @default(cuid())
+  startsAt         DateTime
+  minutes          Int                   @default(60)
+  timeZone         String                @default("America/Chicago")
+  place            String // a meeting link or a place
+  hostUserId       String?
+  host             User?                 @relation("PracticeNightHost", fields: [hostUserId], references: [id], onDelete: SetNull)
+  createdById      String?
+  cancelledAt      DateTime?
+  reminderSentAt   DateTime?
+  calendarSequence Int                   @default(0)
+  invites          PracticeNightInvite[]
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@index([startsAt])
+  @@index([hostUserId])
+  @@map("practice_nights")
+}
+
+enum PracticeNightResult {
+  DONE
+  SECOND_TRY
+}
+
+model PracticeNightInvite {
+  id           String               @id @default(cuid())
+  nightId      String
+  night        PracticeNight        @relation(fields: [nightId], references: [id], onDelete: Cascade)
+  coachUserId  String
+  coach        User                 @relation("PracticeNightInvites", fields: [coachUserId], references: [id], onDelete: Cascade)
+  result       PracticeNightResult?
+  resultAt     DateTime?
+  resultById   String?
+  cantMakeItAt DateTime?
+  createdAt    DateTime             @default(now())
+
+  @@unique([nightId, coachUserId])
+  @@index([coachUserId])
+  @@map("practice_night_invites")
 }

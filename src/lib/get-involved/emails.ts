@@ -223,6 +223,22 @@ export function rescheduledEmail(p: CallMailBase & { oldStartsAt: Date }): Mail 
   }
 }
 
+/** Package B: an admin changed the host. Same time, new host and link; the calendar file replaces the old entry. */
+export function hostChangedEmail(p: CallMailBase & { calendarUrl: string }): Mail {
+  return {
+    subject: `Your discovery call is now with ${p.hostName}`,
+    html: layout(
+      `${p.parent ? parentNote(p.parent.first, p.firstName) : ''}
+       <p style="${P}">Hi ${esc(p.firstName)}, your discovery call is now with <strong>${esc(p.hostName)}</strong>. It's at the same time. There's a new link to join.</p>
+       ${callBox(p.startsAt, p.tz, p.hostName, p.meetingUrl)}
+       <p style="${SMALL}">Added it to your calendar already? <a href="${esc(p.calendarUrl)}" style="color:#0369a1">Download the updated calendar file</a>. It replaces the old one.</p>`,
+      p.meetingUrl ? { label: 'Join the call', url: p.meetingUrl } : undefined,
+      manageLinks(p.manageUrl),
+      callFooter(p),
+    ),
+  }
+}
+
 export function cancelledEmail(p: { firstName: string; startsAt: Date; tz: string; bookUrl: string; byHost: boolean; noParent?: boolean; prospectId?: string | null }): Mail {
   const lead = p.noParent
     ? `We need a parent or guardian on the call, so we've moved yours off the calendar. Let's find a time that works for you both.`
@@ -283,7 +299,7 @@ export function inviterCallUpdateEmail(p: { inviterFirst: string; prospectName: 
 }
 
 export function hostCallEmail(p: {
-  kind: 'new' | 'moved' | 'cancelled'
+  kind: 'new' | 'moved' | 'cancelled' | 'reassigned'
   hostName: string
   prospectName: string
   startsAt: Date
@@ -297,8 +313,8 @@ export function hostCallEmail(p: {
   tz?: string | null
 }): Mail {
   const tz = p.tz || 'America/Chicago'
-  const head = p.kind === 'new' ? 'A new discovery call is on your calendar.' : p.kind === 'moved' ? 'A discovery call has moved.' : 'A discovery call was cancelled.'
-  const subj = p.kind === 'new' ? 'New discovery call' : p.kind === 'moved' ? 'Discovery call moved' : 'Discovery call cancelled'
+  const head = p.kind === 'new' ? 'A new discovery call is on your calendar.' : p.kind === 'moved' ? 'A discovery call has moved.' : p.kind === 'reassigned' ? "An admin gave this discovery call to another host. You don't need to do anything." : 'A discovery call was cancelled.'
+  const subj = p.kind === 'new' ? 'New discovery call' : p.kind === 'moved' ? 'Discovery call moved' : p.kind === 'reassigned' ? 'Discovery call given to another host' : 'Discovery call cancelled'
   return {
     subject: `${subj}: ${p.prospectName}, ${formatCallTime(p.startsAt, tz)}`,
     html: layout(

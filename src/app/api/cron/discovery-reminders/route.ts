@@ -35,6 +35,8 @@ import { primeEmailFooter } from '@/lib/get-involved/emails/footer-settings'
 import { dayBeforeReminderEmail } from '@/lib/get-involved/emails/reminders'
 import { runGuestJobs } from '@/lib/event-plans/guests-jobs'
 import { runRoleApprovalReminders } from '@/lib/get-involved/role-approval'
+import { runPracticeNightReminders } from '@/lib/coach-path/practice-nights-server'
+import { PRACTICE_NIGHTS_ON } from '@/lib/package-b-switch'
 
 export const dynamic = 'force-dynamic'
 
@@ -118,10 +120,12 @@ export async function POST(req: Request) {
     const adminDigest = await runAdminDigest().catch((e) => { console.error('[CRON] admin digest failed', e); return 0 })
     const noCallNotices = await runNoCallNotices().catch((e) => { console.error('[CRON] no-call notices failed', e); return 0 })
     const messageEmails = await runUnreadMessageEmails().catch((e) => { console.error('[CRON] unread message emails failed', e); return 0 })
+    // Package B: the day-before practice night reminder (host + coaches coming), once per night.
+    const practiceNights = PRACTICE_NIGHTS_ON ? await runPracticeNightReminders() : 0
     // Event plans Phase 3: guest consent reminders/expiry (only with EVENT_PLANNING on) and the 180-day erase (always runs).
     let guests: Awaited<ReturnType<typeof runGuestJobs>> | null = null
     try { guests = await runGuestJobs(new Date()) } catch (e) { console.error('[CRON] guest jobs failed', e) }
-    return NextResponse.json({ ok: true, sent, deleted, journey, outreach, roleApprovals, programPages, draftNotices, adminDigest, noCallNotices, messageEmails, guests })
+    return NextResponse.json({ ok: true, sent, deleted, journey, outreach, roleApprovals, programPages, draftNotices, adminDigest, noCallNotices, messageEmails, guests, practiceNights })
   } catch (e) {
     console.error('[CRON] discovery reminders failed', e)
     return NextResponse.json({ ok: false }, { status: 500 })

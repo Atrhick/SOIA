@@ -58,6 +58,10 @@ export const SCHEMA_PROBES: Probe[] = [
   () => prisma.discountCodeTry.findFirst({ select: { id: true } }),
   () => prisma.prospectPayment.findFirst({ where: { method: 'COVERED' }, select: { id: true, listPriceCents: true, discountCents: true, amountDueCents: true, dueAfterJoin: true, dueAt: true, feeReminderSentAt: true, refundedAt: true, refundedById: true, refundReason: true } }),
   () => prisma.ambassadorGroup.findFirst({ where: { secondAdultUserId: null }, select: { id: true, secondAdultUserId: true } }),
+  // Package B: DiscoveryCall.calendarSequence, practice_nights, practice_night_invites, PracticeNightResult.
+  () => prisma.discoveryCall.findFirst({ select: { id: true, calendarSequence: true } }),
+  () => prisma.practiceNight.findFirst({ select: { id: true, startsAt: true, minutes: true, timeZone: true, place: true, hostUserId: true, cancelledAt: true, reminderSentAt: true, calendarSequence: true } }),
+  () => prisma.practiceNightInvite.findFirst({ where: { result: 'SECOND_TRY' }, select: { id: true, nightId: true, coachUserId: true, resultAt: true, resultById: true, cantMakeItAt: true } }),
 ]
 
 export const CACHE_MS = 60_000
