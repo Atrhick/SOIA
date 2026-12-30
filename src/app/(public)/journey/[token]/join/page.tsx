@@ -77,7 +77,8 @@ export default async function JoinPage({ params, searchParams }: { params: { tok
       // Coach roles: told about the fee before they join (paid after acceptance, not today), with any discount already given.
       coachFee: feeLater ? { amount: formatDollars(pay?.dueAfterJoin ? dueCents : feeLater), full: pay?.dueAfterJoin && dueCents !== feeLater ? formatDollars(feeLater) : null, refundLine: (pay?.dueAfterJoin ? dueCents : feeLater) > 0 ? REFUND_RULE_LINE : null, orderLine: COACH_ORDER_LINE } : null,
       minor: p.ageRange === 'UNDER_18', parentConsent: !!p.parentConsentAt,
-      terms: { version: terms.version, body: terms.body, title: paid ? `${cfg.label} agreement` : `${cfg.label} terms` },
+      // version goes back with the form (the match check); shownVersion is the number these words get once accepted.
+      terms: { version: terms.version, shownVersion: terms.id ? terms.version : terms.version + 1, body: terms.body, title: paid ? `${cfg.label} agreement` : `${cfg.label} terms` },
       price: paid ? { amount: formatDollars(cfg.priceCents), billing: billingLabel(cfg.billing), label: priceLabel(cfg), online } : null,
     }
   } else if (pos.stage === 'PAYMENT') {

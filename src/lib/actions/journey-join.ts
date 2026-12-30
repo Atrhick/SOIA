@@ -106,7 +106,7 @@ export async function acceptTermsAndJoin(token: string, input: unknown): Promise
     accepted = await prisma.$transaction(async (tx) => {
       const terms = await ensureLiveTerms(tx, cfg.role)
       // Checked again here, after the password hash: the prospect is only ever bound to the text they read.
-      if (!termsStillMatch(parsed.data.termsVersion, terms, defaultTermsBody(cfg.role))) throw new Error(TERMS_CHANGED)
+      if (!termsStillMatch(parsed.data.termsVersion, terms, defaultTermsBody(cfg.role), !live.id)) throw new Error(TERMS_CHANGED)
       termsVersion = terms.version
       // Conditional write: a double submit or a second tab can only accept once. The chosen password is
       // kept for every role, so it still works if the login has to wait (paid roles, or an ambassador

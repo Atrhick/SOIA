@@ -8,7 +8,9 @@ const { state, db, mailbox, notices } = vi.hoisted(() => {
     prospect: null as null | Record<string, unknown>,
     row: null as null | Row,
     saved: true,
-    terms: { id: 't2', version: 2, body: '1. Be kind.\n2. Stay safe.' },
+    defaultsWritten: false,
+    terms: { id: 't2' as string | null, version: 2, body: '1. Be kind.\n2. Stay safe.' },
+    ensured: 0,
     whoFor: 'Young people who want to lead.',
     writes: 0,
   }
@@ -43,6 +45,7 @@ const { state, db, mailbox, notices } = vi.hoisted(() => {
     user: { findFirst: vi.fn(async (): Promise<unknown> => null) },
     auditLog: { create: vi.fn(async () => ({})) },
     adminNotification: { create: vi.fn(async () => ({})) },
+    $transaction: async (fn: (tx: unknown) => unknown) => fn(db),
   }
   return { state, db, mailbox: [] as { to: string; subject: string; html: string }[], notices: [] as string[] }
 })
@@ -53,6 +56,11 @@ vi.mock('./roles', () => ({
   getRoleConfig: async (role: string) => ({ role, label: 'Youth ambassador', whoFor: state.whoFor, orientationPoints: ['Meet your coach'], billing: 'FREE', priceCents: 0, priceNote: null }),
   prospectRoleConfig: async () => ({ role: 'YOUTH_AMBASSADOR', label: 'Youth ambassador', whoFor: state.whoFor, orientationPoints: [], billing: 'FREE', priceCents: 0, priceNote: null }),
   getLiveTerms: async () => ({ ...state.terms }),
+  // Built-in terms with no row: saved as the next version (the real one is tested in roles-terms.test.ts).
+  ensureLiveTerms: async () => {
+    if (!state.terms.id) { state.ensured++; state.terms = { id: `t${state.terms.version + 1}`, version: state.terms.version + 1, body: state.terms.body } }
+    return { ...state.terms }
+  },
   termsById: async (id: string) => (id === state.terms.id ? { ...state.terms } : { id, version: 1, body: 'old' }),
 }))
 vi.mock('./server', () => ({
@@ -61,7 +69,7 @@ vi.mock('./server', () => ({
   callsPathFor: (role: string) => (role === 'COACH' ? '/coach/discovery-calls' : '/admin/discovery-calls'),
 }))
 vi.mock('./journey', () => ({ extendJourneyLink: async () => 'journey-token-1234567890', journeyFactsFor: () => ({}) }))
-vi.mock('./core', async (orig) => ({ ...(await orig<typeof import('./core')>()), journeyPosition: () => ({ stage: 'TERMS', nextStep: '' }) }))
+vi.mock('./core', async (orig) => ({ ...(await orig<typeof import('./core')>()), journeyPosition: () => ({ stage: 'TERMS', nextStep: '' }), roleDefaultsWritten: () => state.defaultsWritten }))
 
 import { approvalSummary, loadApprovalPage, recordApproval, recordDecline, roleApprovalGate, runRoleApprovalReminders, sendRoleApproval } from './role-approval'
 import { hashApprovalToken, tokenFromNonce } from './role-approval-core'
@@ -82,7 +90,7 @@ const linkFromMail = () => {
 const form = { signature: 'Pat Parent', relationship: 'Parent', publicInvitePage: false }
 
 beforeEach(() => {
-  state.row = null; state.saved = true; state.writes = 0
+  state.row = null; state.saved = true; state.writes = 0; state.defaultsWritten = false; state.ensured = 0
   state.terms = { id: 't2', version: 2, body: '1. Be kind.\n2. Stay safe.' }
   state.whoFor = 'Young people who want to lead.'
   mailbox.length = 0; notices.length = 0
@@ -115,10 +123,30 @@ describe('sending the approval link', () => {
     expect(mailbox).toHaveLength(0)
     expect(state.row).toBeNull()
   })
-  it('unsaved Role Settings: told to the host, no email', async () => {
+  it('unsaved Role Settings, role without approved text: told to the host, no email', async () => {
     state.saved = false
+    state.defaultsWritten = false
     const r = await sendRoleApproval('p1', { byUserId: 'u-host', source: 'HOST' })
     expect(r.ok === false && r.blockers?.[0]).toMatch(/never been saved/)
+    expect(mailbox).toHaveLength(0)
+  })
+  it('unsaved Role Settings, approved built-in text: the link goes out', async () => {
+    state.saved = false
+    state.defaultsWritten = true
+    expect(await sendRoleApproval('p1', { byUserId: 'u-host', source: 'HOST' })).toMatchObject({ ok: true })
+    expect(mailbox).toHaveLength(1)
+  })
+  it('built-in terms with no row yet: saved as the next version first, and the link is bound to that row', async () => {
+    state.terms = { id: null, version: 1, body: '## 1. What this is\nApproved text.' }
+    expect(await sendRoleApproval('p1', { byUserId: 'u-host', source: 'HOST' })).toMatchObject({ ok: true })
+    expect(state.ensured).toBe(1)
+    expect(state.row).toMatchObject({ termsId: 't2', termsVersion: 2 })
+  })
+  it('placeholder terms are never sent, saved or not', async () => {
+    state.terms = { id: null, version: 0, body: '[Youth ambassador terms: to be written]' }
+    const r = await sendRoleApproval('p1', { byUserId: 'u-host', source: 'HOST' })
+    expect(r).toMatchObject({ ok: false, code: 'BLOCKED' })
+    expect(state.ensured).toBe(0)
     expect(mailbox).toHaveLength(0)
   })
   it('not for adults or for people who already have a login', async () => {

@@ -4,6 +4,7 @@
  * "Preview as prospect": the unsaved form rendered the way the journey pages show it
  * (assessment, orientation, join / give). Nothing in here is interactive except the tabs.
  */
+import { TermsText } from '@/components/get-involved/terms-text'
 import { useEffect, useRef, useState } from 'react'
 import { X, PlayCircle, AlertTriangle } from 'lucide-react'
 import { RoleConfig, billingLabel, formatDollars, isPaidRole } from '@/lib/get-involved/core'
@@ -139,7 +140,7 @@ export function RolePreview({ cfg, terms, termsVersion, onClose }: { cfg: RoleCo
                 </div>
                 <div>
                   <p className="text-xs text-gray-600 mb-1">{termsVersion}</p>
-                  <div className="max-h-56 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-800 whitespace-pre-wrap break-words">{terms || '[No terms yet]'}</div>
+                  <div className="max-h-56 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-800 break-words">{terms ? <TermsText body={terms} /> : '[No terms yet]'}</div>
                 </div>
                 <div className="flex items-center gap-3 text-sm text-gray-800"><span className="h-[18px] w-[18px] shrink-0 rounded border-2 border-gray-400" />I have read and accept the {cfg.label.toLowerCase()} terms</div>
                 <div className={fakeInput}>Choose a password</div>

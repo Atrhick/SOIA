@@ -11,7 +11,7 @@ describe('ambassador ages (default)', () => {
     expect(offered('AGE_18_24')).toContain('AMBASSADOR')
     expect(offered('AGE_25_55')).not.toContain('AMBASSADOR')
     expect(offered('AGE_56_PLUS')).not.toContain('AMBASSADOR')
-    expect(offered('UNDER_18')).toEqual(['YOUTH_AMBASSADOR', 'VOLUNTEER'])
+    expect(offered('UNDER_18')).toEqual(['YOUTH_AMBASSADOR']) // Volunteer: 18 and over (Pervis 2026-12-30)
   })
   it('a 25+ person still has roles to choose from (no dead end)', () => {
     for (const age of ['AGE_25_55', 'AGE_56_PLUS']) {

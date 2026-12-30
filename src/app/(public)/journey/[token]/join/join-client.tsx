@@ -1,5 +1,6 @@
 'use client'
 
+import { TermsText } from '@/components/get-involved/terms-text'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, CreditCard, Eye, EyeOff, Loader2, Mail } from 'lucide-react'
@@ -16,7 +17,7 @@ export type JoinView =
       paid: boolean
       minor: boolean
       parentConsent: boolean
-      terms: { version: number; body: string; title: string }
+      terms: { version: number; shownVersion: number; body: string; title: string }
       price: { amount: string; billing: string; label: string; online: boolean } | null
       /** Coach roles: the fee is paid after acceptance (coach path), shown here so nobody is surprised. */
       coachFee: { amount: string; full: string | null; refundLine: string | null; orderLine: string } | null
@@ -170,11 +171,11 @@ function Terms({ token, v }: { token: string; v: Extract<JoinView, { kind: 'term
       <section aria-labelledby="terms-title" className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <h2 id="terms-title" className="font-bold text-gray-900">{v.terms.title}</h2>
-          {v.terms.version > 0 && <span className="text-xs text-gray-500">Version {v.terms.version}</span>}
+          <span className="text-xs text-gray-500">Version {v.terms.shownVersion}</span>
         </div>
         <div tabIndex={0} role="region" aria-labelledby="terms-title"
-          className="max-h-72 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm leading-relaxed text-gray-700 whitespace-pre-line break-words focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600">
-          {v.terms.body}
+          className="max-h-72 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm leading-relaxed text-gray-700 break-words focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600">
+          <TermsText body={v.terms.body} />
         </div>
       </section>
 

@@ -168,10 +168,14 @@ export function RoleSettingsClient({ configs, liveTerms, history, inProgress, wa
   const described = (k: string, hint?: boolean) => [hint ? `${fid(k)}-hint` : '', errors[k] ? `${fid(k)}-err` : ''].filter(Boolean).join(' ') || undefined
   const border = (k: string) => (errors[k] ? 'border-red-500' : 'border-gray-300')
   const ErrorText = ({ k }: { k: string }) => (errors[k] ? <p id={`${fid(k)}-err`} className="mt-1 text-sm text-red-700">{errors[k]}</p> : null)
-  const termsLine = live.version === 0
-    ? 'Not published yet. Prospects see this placeholder until you save; saving publishes version 1.'
-    : `Version ${live.version}${live.createdAt ? ` · published ${fmtDate(live.createdAt)}` : ''} · prospects see the version that was live when they accepted.`
-  const previewVersion = termsDirty ? `Version ${live.version + 1} (after you save)` : live.version === 0 ? 'Version 1 (after you save)' : `Version ${live.version}`
+  // live.id null = the built-in text with no row yet (nothing saved, or the saved version is still placeholder text).
+  const builtIn = !live.id && !termsNotReady(live.body)
+  const termsLine = builtIn
+    ? `The approved built-in text. Prospects see it now. It's saved as version ${live.version + 1} when the first person accepts it, or when you save a change.`
+    : live.version === 0
+      ? 'Not published yet. Prospects see this placeholder until you save; saving publishes version 1.'
+      : `Version ${live.version}${live.createdAt ? ` · published ${fmtDate(live.createdAt)}` : ''} · prospects see the version that was live when they accepted.`
+  const previewVersion = termsDirty || !live.id ? `Version ${live.version + 1}${termsDirty ? ' (after you save)' : ''}` : `Version ${live.version}`
   const waiting = inProgress[role] ?? 0
 
   return (
@@ -390,7 +394,7 @@ export function RoleSettingsClient({ configs, liveTerms, history, inProgress, wa
                     <ul className="divide-y divide-gray-100 border-t border-gray-200">
                       {roleHistory.map((v) => (
                         <li key={v.id} className="p-3 space-y-1">
-                          <p className="text-sm text-gray-900"><span className="font-semibold">Version {v.version}</span>{v.version === live.version ? <span className="ml-2 text-xs font-semibold rounded-full px-2 py-0.5 bg-green-100 text-green-800">Live</span> : null}</p>
+                          <p className="text-sm text-gray-900"><span className="font-semibold">Version {v.version}</span>{live.id && v.version === live.version ? <span className="ml-2 text-xs font-semibold rounded-full px-2 py-0.5 bg-green-100 text-green-800">Live</span> : null}</p>
                           <p className="text-xs text-gray-600">{fmtDate(v.createdAt)}{v.createdBy ? ` · ${v.createdBy}` : ''} · accepted by {v.acceptedCount} {v.acceptedCount === 1 ? 'person' : 'people'}</p>
                           <details>
                             <summary className="cursor-pointer text-xs font-semibold text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 rounded">Show text</summary>

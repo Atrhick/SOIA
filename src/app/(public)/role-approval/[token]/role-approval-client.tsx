@@ -1,5 +1,6 @@
 'use client'
 
+import { TermsText } from '@/components/get-involved/terms-text'
 import { useState } from 'react'
 import { CheckCircle2, Loader2 } from 'lucide-react'
 import { parentApproveRole, parentDeclineRole } from '@/lib/actions/role-approval'
@@ -86,7 +87,7 @@ export function RoleApprovalClient({ token, page }: { token: string; page: Open 
 
       <section className="space-y-2" aria-labelledby="terms">
         <h2 id="terms" className={h2}>The terms (version {page.terms.version})</h2>
-        <div tabIndex={0} aria-label={`The ${page.roleLabel} terms`} className={`max-h-72 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm leading-6 text-gray-800 whitespace-pre-wrap break-words ${focusRing}`}>{page.terms.body}</div>
+        <div tabIndex={0} aria-label={`The ${page.roleLabel} terms`} className={`max-h-72 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm leading-6 text-gray-800 break-words ${focusRing}`}><TermsText body={page.terms.body} /></div>
         <p className="text-[13px] text-gray-600">{c} will also read these and agree to them themselves before their login is made.</p>
       </section>
 

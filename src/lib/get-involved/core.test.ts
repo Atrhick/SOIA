@@ -173,7 +173,7 @@ describe('role defaults', () => {
   })
   it('offers 17 and under only free roles open to them', () => {
     const all = GET_INVOLVED_ROLES.map((r) => DEFAULT_ROLE_CONFIGS[r])
-    expect(rolesForAge(all, 'UNDER_18').map((c) => c.role)).toEqual(['YOUTH_AMBASSADOR', 'VOLUNTEER'])
+    expect(rolesForAge(all, 'UNDER_18').map((c) => c.role)).toEqual(['YOUTH_AMBASSADOR']) // Volunteer is 18 and over by default (Pervis 2026-12-30)
     expect(rolesForAge(all, 'AGE_25_55').map((c) => c.role)).not.toContain('YOUTH_AMBASSADOR')
     const paidForKids = { ...DEFAULT_ROLE_CONFIGS.COACH, ageRanges: ['UNDER_18' as const] }
     expect(rolesForAge([paidForKids], 'UNDER_18')).toEqual([])

@@ -4,6 +4,7 @@
  * unit tested (see core.test.ts).
  */
 import { TZDate } from '@date-fns/tz'
+import { APPROVED_ROLE_TEXT } from './approved-role-text'
 
 export type AgeRangeValue = 'UNDER_18' | 'AGE_18_24' | 'AGE_25_55' | 'AGE_56_PLUS'
 
@@ -310,14 +311,18 @@ export function coachQuestionHint(text: string): string | null {
 }
 
 function makeDefault(role: GetInvolvedRoleValue, label: string, whoFor: string, ageRanges: AgeRangeValue[], priceCents: number, billing: RoleBillingValue, priceNote: string | null = null): RoleConfig {
+  // Pervis approved the text for Coach, Ambassador, Youth ambassador and Volunteer (2026-12-30): approved-role-text.ts.
+  const approved = APPROVED_ROLE_TEXT[role as keyof typeof APPROVED_ROLE_TEXT]
   return {
-    role, label, whoFor, ageRanges, active: true, priceCents, priceNote, billing,
+    role, label, whoFor: approved?.whoFor ?? whoFor, ageRanges, active: true, priceCents, priceNote, billing,
     questions: COACH_ROLES_DEFAULT.includes(role)
       ? COACH_CALL_QUESTIONS.map((q) => ({ text: q.text, type: 'SHORT_TEXT' as const, choices: [] }))
-      : [1, 2, 3].map((n) => ({ text: `[${label} question ${n}: being rewritten]`, type: 'SHORT_TEXT' as const, choices: [] })),
+      : approved?.questions
+        ? approved.questions.map((q) => ({ ...q, choices: [...q.choices] }))
+        : [1, 2, 3].map((n) => ({ text: `[${label} question ${n}: being rewritten]`, type: 'SHORT_TEXT' as const, choices: [] })),
     orientationUrl: null,
     orientationMinutes: role === 'COACH' ? 40 : null,
-    orientationPoints: ['[Key point 1 about the role]', '[Key point 2 about the role]', '[Key point 3 about the role]'],
+    orientationPoints: approved ? [...approved.orientationPoints] : ['[Key point 1 about the role]', '[Key point 2 about the role]', '[Key point 3 about the role]'],
     comprehensionCheck: false,
     comprehensionQuestion: null,
     handoffUrl: null,
@@ -336,15 +341,19 @@ export const DEFAULT_ROLE_CONFIGS: Record<GetInvolvedRoleValue, RoleConfig> = {
   // and coaching. Default only: a saved Role Settings row keeps its own ages. Nobody already in the role is removed.
   AMBASSADOR: makeDefault('AMBASSADOR', 'Ambassador', '[Who the ambassador role is for]', ['AGE_18_24'], 0, 'FREE'),
   YOUTH_AMBASSADOR: makeDefault('YOUTH_AMBASSADOR', 'Youth ambassador', '[Who the youth ambassador role is for]', ['UNDER_18'], 0, 'FREE'),
-  VOLUNTEER: makeDefault('VOLUNTEER', 'Volunteer', '[Who the volunteer role is for]', ['UNDER_18', ...ADULT], 0, 'FREE'),
+  // Pervis 2026-12-30: volunteers are 18 and over for now (young people join as Youth ambassadors). Default only.
+  VOLUNTEER: makeDefault('VOLUNTEER', 'Volunteer', '[Who the volunteer role is for]', ADULT, 0, 'FREE'),
   SPONSOR: makeDefault('SPONSOR', 'Sponsor / donor', '[Who the sponsor / donor role is for]', ADULT, 0, 'GIFT'),
 }
 
-/** Placeholder terms used until an admin saves version 1 (version 0 = never saved). */
+/**
+ * The built-in terms: the approved text for Coach, Ambassador, Youth ambassador and Volunteer, placeholder text
+ * (so the role is "Not ready" and can't be joined) for the rest. Used while no version is saved, and while the
+ * latest saved version is still placeholder text (getLiveTerms in roles.ts).
+ */
 export function defaultTermsBody(role: GetInvolvedRoleValue): string {
-  if (role === 'VOLUNTEER') {
-    return '[Volunteer terms: to be written]\n1. What volunteers do and how often.\n2. Code of conduct and working with young people.\n3. Background check where required.\n4. Privacy: how we use your details.\n5. How to step back at any time.'
-  }
+  const approved = APPROVED_ROLE_TEXT[role as keyof typeof APPROVED_ROLE_TEXT]
+  if (approved) return approved.terms
   return `[${DEFAULT_ROLE_CONFIGS[role].label} terms: expectations, code of conduct, refund policy. To be written.]`
 }
 
@@ -463,6 +472,22 @@ export function parseQuestions(json: unknown, fallback: AssessmentQuestion[]): A
   })
 }
 
+const HAS_PLACEHOLDER = /\[[^\]\n]{2,}\]/
+/** Saved text, or the default when the saved text is still [placeholder] text and the default isn't. */
+function writtenOr(saved: string, fallback: string): string {
+  return HAS_PLACEHOLDER.test(saved) && !HAS_PLACEHOLDER.test(fallback) ? fallback : saved
+}
+/** Saved points, or the default list when any saved point is still [placeholder] text and the default list isn't. */
+function pointsOr(saved: string[], fallback: string[]): string[] {
+  return saved.some((p) => HAS_PLACEHOLDER.test(p)) && !fallback.some((p) => HAS_PLACEHOLDER.test(p)) ? [...fallback] : saved
+}
+
+/** The role's built-in text is all written (no [placeholder]): who it's for, the three questions and the points. */
+export function roleDefaultsWritten(role: GetInvolvedRoleValue): boolean {
+  const d = DEFAULT_ROLE_CONFIGS[role]
+  return ![d.whoFor, ...d.orientationPoints, ...d.questions.map((q) => q.text)].some((t) => HAS_PLACEHOLDER.test(t))
+}
+
 /**
  * A saved row (or null) merged over the defaults. Pass the Prisma GetInvolvedRoleConfig row as-is,
  * or a parsed Prospect.roleConfigSnapshot. `saved` is true when a row was given.
@@ -476,7 +501,9 @@ export function roleConfigFromRow(role: GetInvolvedRoleValue, row: Record<string
   return {
     role,
     label: text(row.label, d.label),
-    whoFor: text(row.whoFor, d.whoFor),
+    // A saved field still in [placeholder] text takes the default when the default is really written; text an
+    // admin typed is never replaced.
+    whoFor: writtenOr(text(row.whoFor, d.whoFor), d.whoFor),
     ageRanges: ages,
     active: typeof row.active === 'boolean' ? row.active : d.active,
     priceCents: typeof row.priceCents === 'number' && row.priceCents >= 0 ? Math.round(row.priceCents) : d.priceCents,
@@ -485,7 +512,7 @@ export function roleConfigFromRow(role: GetInvolvedRoleValue, row: Record<string
     questions: parseQuestions(row.questions, d.questions),
     orientationUrl: opt(row.orientationUrl),
     orientationMinutes: typeof row.orientationMinutes === 'number' && row.orientationMinutes > 0 ? Math.round(row.orientationMinutes) : 'orientationMinutes' in row ? null : d.orientationMinutes,
-    orientationPoints: Array.isArray(row.orientationPoints) ? (row.orientationPoints as unknown[]).map((p) => str(p, 300).trim()).filter(Boolean) : d.orientationPoints,
+    orientationPoints: pointsOr(Array.isArray(row.orientationPoints) ? (row.orientationPoints as unknown[]).map((p) => str(p, 300).trim()).filter(Boolean) : d.orientationPoints, d.orientationPoints),
     comprehensionCheck: typeof row.comprehensionCheck === 'boolean' ? row.comprehensionCheck : d.comprehensionCheck,
     comprehensionQuestion: opt(row.comprehensionQuestion),
     handoffUrl: opt(row.handoffUrl),
@@ -787,9 +814,14 @@ export function canMoveStatus(from: string, to: string): boolean {
  * The terms a prospect read (submittedVersion, from the Join page) are still the ones being bound.
  * Version 0 is the unsaved default text: it only matches a version 1 created from that same text.
  */
-export function termsStillMatch(submittedVersion: number, bound: { version: number; body: string }, defaultBody: string): boolean {
+/**
+ * Inside the accept transaction: the person is bound only to the text they read. `livePending` = when they
+ * submitted, the live terms were the built-in text with no row of its own yet (nothing saved, or the latest saved
+ * version still placeholder text); then ensureLiveTerms makes the next version from that text.
+ */
+export function termsStillMatch(submittedVersion: number, bound: { version: number; body: string }, defaultBody: string, livePending = submittedVersion === 0): boolean {
   if (bound.version === submittedVersion) return true
-  return submittedVersion === 0 && bound.version === 1 && bound.body === defaultBody
+  return livePending && bound.version === submittedVersion + 1 && bound.body === defaultBody
 }
 
 /** User roles that get an invite link (/join/[slug]) and One-A-Day / My Team pages. */

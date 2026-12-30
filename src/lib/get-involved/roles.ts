@@ -8,6 +8,7 @@
 import { z } from 'zod'
 import { GetInvolvedRole, Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
+import { termsNotReady } from './terms-check'
 import {
   GET_INVOLVED_ROLES, GetInvolvedRoleValue, QUESTION_COUNT, RoleConfig, defaultTermsBody, isGetInvolvedRole, roleConfigFromRow,
 } from './core'
@@ -40,7 +41,11 @@ export async function prospectRoleConfig(p: { journeyRole: string | null; roleCo
 // ---------- terms ----------
 
 export interface LiveTerms {
-  /** null = never saved (the default placeholder, version 0). Use ensureLiveTerms before binding a prospect. */
+  /**
+   * null = the built-in text (defaultTermsBody) with no row of its own yet: nothing saved (version 0), or the latest
+   * saved version is still [placeholder] text and the built-in text is written (version = that saved version; the
+   * built-in text becomes the next one). Use ensureLiveTerms before binding anyone to it.
+   */
   id: string | null
   role: GetInvolvedRoleValue
   version: number
@@ -50,20 +55,30 @@ export interface LiveTerms {
 
 export async function getLiveTerms(role: GetInvolvedRoleValue, db: Db = prisma): Promise<LiveTerms> {
   const row = await db.getInvolvedRoleTerms.findFirst({ where: { role: role as GetInvolvedRole }, orderBy: { version: 'desc' } })
-  if (!row) return { id: null, role, version: 0, body: defaultTermsBody(role), createdAt: null }
+  const fallback = defaultTermsBody(role)
+  if (!row) return { id: null, role, version: 0, body: fallback, createdAt: null }
+  // A version that is still placeholder text (an earlier default, saved by ensureLiveTerms or by a save) gives way to
+  // the approved built-in text. Old rows are never changed: whoever accepted them keeps that record.
+  if (termsNotReady(row.body) && !termsNotReady(fallback)) return { id: null, role, version: row.version, body: fallback, createdAt: null }
   return { id: row.id, role, version: row.version, body: row.body, createdAt: row.createdAt }
 }
 
-/** The live terms as a real row (creates version 1 from the default text if none exists). Use when a prospect accepts. */
+/**
+ * The live terms as a real row: when they are the built-in text with no row yet, saves it as the next version
+ * (1, or one after a placeholder version). Use when someone accepts or a parent is asked.
+ */
 export async function ensureLiveTerms(tx: Prisma.TransactionClient, role: GetInvolvedRoleValue): Promise<LiveTerms & { id: string }> {
   const live = await getLiveTerms(role, tx)
   if (live.id) return live as LiveTerms & { id: string }
   try {
-    const row = await tx.getInvolvedRoleTerms.create({ data: { role: role as GetInvolvedRole, version: 1, body: live.body } })
-    return { id: row.id, role, version: 1, body: row.body, createdAt: row.createdAt }
+    const row = await tx.getInvolvedRoleTerms.create({ data: { role: role as GetInvolvedRole, version: live.version + 1, body: live.body } })
+    return { id: row.id, role, version: row.version, body: row.body, createdAt: row.createdAt }
   } catch (e) {
-    // Someone else created version 1 at the same moment.
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return (await getLiveTerms(role, tx)) as LiveTerms & { id: string }
+    // Someone else made that version at the same moment: use theirs (the caller checks it is the text that was read).
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+      const again = await getLiveTerms(role, tx)
+      if (again.id) return again as LiveTerms & { id: string }
+    }
     throw e
   }
 }

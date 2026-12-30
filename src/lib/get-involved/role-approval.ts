@@ -6,9 +6,10 @@
 import { GetInvolvedRole, Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { sendEmail } from '@/lib/email'
-import { isGetInvolvedRole, isPaidRole, journeyPosition, priceLabel, roleHasLogin, stagePath, userRoleFor } from './core'
+import { GetInvolvedRoleValue, isGetInvolvedRole, isPaidRole, journeyPosition, priceLabel, roleDefaultsWritten, roleHasLogin, stagePath, userRoleFor } from './core'
 import { appUrl } from './emails'
-import { getLiveTerms, getRoleConfig, prospectRoleConfig, termsById } from './roles'
+import { ensureLiveTerms, getLiveTerms, getRoleConfig, prospectRoleConfig, termsById } from './roles'
+import { termsNotReady } from './terms-check'
 import { callsPathFor, notifyAdmins, userDisplayName } from './server'
 import { extendJourneyLink, journeyFactsFor } from './journey'
 import {
@@ -56,7 +57,9 @@ async function factsFor(p: ApprovalProspect, now = new Date()) {
   const row = p.roleApproval
   const state: ApprovalState = terms ? approvalState(row, p, terms.version, now) : 'NONE'
   const blockers = live && terms
-    ? approvalBlockers({ roleLabel: live.label, settingsSaved: !!saved, whoFor: live.whoFor, orientationPoints: live.orientationPoints, terms: { saved: !!terms.id, body: terms.body } })
+    // Approved built-in text counts as filled in (roleDefaultsWritten), and so do approved built-in terms: sending the
+    // link saves them as a real version first (sendRoleApproval), so the parent always approves a real row.
+    ? approvalBlockers({ roleLabel: live.label, settingsSaved: !!saved || roleDefaultsWritten(role!), whoFor: live.whoFor, orientationPoints: live.orientationPoints, terms: { saved: !!terms.id || !termsNotReady(terms.body), body: terms.body } })
     : []
   return { role, snapshot, live, terms, row, state, blockers }
 }
@@ -143,7 +146,12 @@ export async function sendRoleApproval(prospectId: string, opts: { byUserId: str
   }
   if (!p.parentEmail) return { ok: false, code: 'NO_EMAIL', error: 'There is no parent email on file, so the link can\'t be sent.' }
   const now = new Date()
-  const f = await factsFor(p, now)
+  let f = await factsFor(p, now)
+  // Approved built-in terms with no row yet: save them as the next version, so the link is bound to a real row.
+  if (!f.blockers.length && f.live && f.terms && !f.terms.id) {
+    await prisma.$transaction((tx) => ensureLiveTerms(tx, p.journeyRole as GetInvolvedRoleValue))
+    f = await factsFor(p, now)
+  }
   if (f.blockers.length || !f.terms?.id || !f.live) return { ok: false, code: 'BLOCKED', error: 'The approval link can\'t be sent yet.', blockers: f.blockers }
   const plan = sendPlan(f.row, p, f.terms.version, now, { askAgainAfterNo: opts.askAgainAfterNo })
   if (!plan.ok) {
