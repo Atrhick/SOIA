@@ -61,9 +61,12 @@ export function markRefusal(viewer: { userId: string; isAdmin: boolean }, n: Nig
   return null
 }
 
-/** The day-before reminder: once, between 24 hours and 1 hour before the start. */
+/**
+ * The day-before reminder: once, between 24 hours and 1 hour before the start. A night with no working host is
+ * still due (QA 2026-12-30): the coaches are reminded and the admins are told it needs a new host.
+ */
 export function reminderDue(n: NightFacts & { reminderSentAt: Date | null }, now: Date): boolean {
-  if (n.cancelledAt || n.reminderSentAt || !n.hostUserId) return false
+  if (n.cancelledAt || n.reminderSentAt) return false
   const left = n.startsAt.getTime() - now.getTime()
   return left > 3600_000 && left <= REMINDER_HOURS * 3600_000
 }
@@ -82,6 +85,32 @@ export function inviteProblem(c: Omit<WaitingFacts, 'onUpcomingNight'>, hostUser
   if (c.notClear || c.paused) return 'They can’t be invited right now.'
   if (c.practiceStatus === 'DONE' || c.ready) return 'They’ve already done their practice night.'
   return null
+}
+
+/** Can the host still mark (or change a mark) on this night? From the start to 7 days after, not cancelled. */
+export function hostMarkOpen(n: NightFacts, now: Date): boolean {
+  return !n.cancelledAt && now.getTime() >= n.startsAt.getTime() && now.getTime() <= n.startsAt.getTime() + MARK_WINDOW_DAYS * 86400_000
+}
+
+export const READY_NEEDS_ADMIN = 'They’re already Ready. Only an admin can change Done to Second try.'
+
+/**
+ * Changing a result already recorded (QA 2026-12-30: a wrong tap must be fixable). Whoever may mark may change it,
+ * except that a host can't turn Done into Second try for a coach who is already Ready; only an admin can.
+ */
+export function resultChangeRefusal(viewerIsAdmin: boolean, current: PracticeResult | null, next: PracticeResult, coachReady: boolean): string | null {
+  if (!current || current === next) return null
+  if (current === 'DONE' && next === 'SECOND_TRY' && coachReady && !viewerIsAdmin) return READY_NEEDS_ADMIN
+  return null
+}
+
+/** A web address typed without https:// ("zoom.us/j/123") gets it added on save, so it can be tapped. */
+export function normalizePlace(place: string): string {
+  const t = place.trim()
+  if (/^https:\/\//i.test(t)) return t
+  if (/^http:\/\//i.test(t)) return `https://${t.slice(7)}`
+  if (!/\s/.test(t) && /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(:\d+)?([/?#]\S*)?$/i.test(t)) return `https://${t}`
+  return t
 }
 
 /** What the coach's box 3 says about their night. */

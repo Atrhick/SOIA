@@ -81,7 +81,7 @@ export async function removeCoachFromNight(nightId: unknown, coachUserId: unknow
 
 export async function cancelPracticeNight(nightId: unknown): Promise<Result> {
   const me = await admin(); if ('error' in me) return { ok: false, error: me.error }
-  return run(async () => { await cancelNight(String(nightId ?? ''), me.id); return 'Cancelled. The host and the coaches have been told.' })
+  return run(async () => { const r = await cancelNight(String(nightId ?? ''), me.id); return r.told ? 'Cancelled. The host and the coaches have been told.' : 'Cancelled. It had already ended, so nobody was told.' })
 }
 
 /** Host (Ready coach or admin) or an admin: Done / Second try for one coach. */
@@ -96,6 +96,7 @@ export async function markPracticeResult(inviteId: unknown, result: unknown): Pr
   return run(async () => {
     const out = await markResult(String(inviteId ?? ''), r.data, { userId: session.user.id, isAdmin: session.user.role === 'ADMIN' })
     const first = out.coachName.split(' ')[0]
+    if (out.changed) return `Changed to ${r.data === 'DONE' ? 'Done' : 'Second try'} for ${first}.`
     if (r.data === 'SECOND_TRY') return `Saved. ${first} will be invited to another night.`
     return out.readyChange === 'GAINED' ? `Box 3 done for ${first}! They’re now Ready.` : `Box 3 done for ${first}!`
   })

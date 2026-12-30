@@ -8,7 +8,8 @@ import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Plus } from 'lucide-react'
 import { NightTime } from '@/components/practice-nights/night-time'
-import { NIGHT_ZONES, isLink, nightFields } from '@/lib/coach-path/practice-nights'
+import { ResultBadge, ResultButtons } from '@/components/practice-nights/result-cell'
+import { NIGHT_ZONES, fmtNight, isLink, nightFields } from '@/lib/coach-path/practice-nights'
 import { addCoachesToNight, cancelPracticeNight, createPracticeNight, markPracticeResult, removeCoachFromNight, updatePracticeNight } from '@/lib/actions/practice-nights'
 import type { adminPracticeData, NightView } from '@/lib/coach-path/practice-nights-server'
 
@@ -65,13 +66,13 @@ export function PracticeNightsAdmin({ data, me, readOnly }: { data: Data; me: st
       <section aria-labelledby="upcoming-h" className="space-y-3">
         <h2 id="upcoming-h" className="text-lg font-semibold text-gray-900">Coming up</h2>
         {data.upcoming.length === 0 && <p className="text-sm text-gray-600">No practice nights planned.</p>}
-        {data.upcoming.map((n) => <NightCard key={n.id} n={n} hosts={data.hosts} waiting={data.waiting} me={me} readOnly={readOnly} />)}
+        {data.upcoming.map((n) => <NightCard key={n.id} n={n} hosts={data.hosts} waiting={data.waiting} me={me} readOnly={readOnly} others={data.upcoming.filter((o) => o.id !== n.id && !o.cancelled && !o.started)} />)}
       </section>
 
       {data.past.length > 0 && (
         <section aria-labelledby="past-h" className="space-y-3">
           <h2 id="past-h" className="text-lg font-semibold text-gray-900">Last 30 days</h2>
-          {data.past.map((n) => <NightCard key={n.id} n={n} hosts={data.hosts} waiting={data.waiting} me={me} readOnly={readOnly} />)}
+          {data.past.map((n) => <NightCard key={n.id} n={n} hosts={data.hosts} waiting={data.waiting} me={me} readOnly={readOnly} others={[]} />)}
         </section>
       )}
     </div>
@@ -82,16 +83,16 @@ function WaitingRow({ w, nights, readOnly }: { w: Data['waiting'][number]; night
   const id = useId()
   const [night, setNight] = useState('')
   const { busy, act, Msg } = useAct()
-  const open = nights.filter((n) => !n.cancelled && n.hostUserId !== w.userId)
+  const open = nights.filter((n) => !n.cancelled && !n.started && n.hostUserId !== w.userId)
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5">
-      <p className="min-w-0 text-sm text-gray-900"><span className="font-semibold">{w.name}</span>{w.secondTry && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Second try</span>}</p>
+      <p className="min-w-0 text-sm text-gray-900"><span className="font-semibold">{w.name}</span>{!w.courseDone && <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">Coach Ready not finished</span>}{w.secondTry && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Second try</span>}</p>
       {!readOnly && (open.length === 0 ? <p className="text-xs text-gray-600">Make a night first to add them.</p> : (
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <label htmlFor={`${id}-n`} className="sr-only">Night for {w.name}</label>
           <select id={`${id}-n`} value={night} onChange={(e) => setNight(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 text-sm sm:w-56 sm:flex-none">
             <option value="">Choose a night</option>
-            {open.map((n) => <option key={n.id} value={n.id}>{new Intl.DateTimeFormat('en-US', { timeZone: n.timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(n.startsAt))} · {n.hostName ?? 'no host'}</option>)}
+            {open.map((n) => <option key={n.id} value={n.id}>{fmtNight(n.startsAt, n.timeZone)} · {n.hostName ?? 'no host'}</option>)}
           </select>
           <button type="button" className={small} disabled={!night || busy} onClick={() => act(() => addCoachesToNight(night, [w.userId]))} aria-label={`Add ${w.name} to a night`}>{busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}<span className="whitespace-nowrap">Add to a night</span></button>
         </div>
@@ -157,7 +158,7 @@ function NightForm({ hosts, waiting, n, onDone }: { hosts: Data['hosts']; waitin
   )
 }
 
-function NightCard({ n, hosts, waiting, me, readOnly }: { n: NightView; hosts: Data['hosts']; waiting: Data['waiting']; me: string; readOnly: boolean }) {
+function NightCard({ n, hosts, waiting, me, readOnly, others }: { n: NightView; hosts: Data['hosts']; waiting: Data['waiting']; me: string; readOnly: boolean; others: NightView[] }) {
   const [editing, setEditing] = useState(false)
   const { busy, act, Msg } = useAct()
   const coming = n.invites.filter((i) => !i.cantMakeIt)
@@ -184,16 +185,12 @@ function NightCard({ n, hosts, waiting, me, readOnly }: { n: NightView; hosts: D
           <ul className="mt-1 divide-y divide-gray-100">
             {coming.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="min-w-0 text-sm text-gray-900">{i.name}{i.result && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${i.result === 'DONE' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>{i.result === 'DONE' ? 'Done' : 'Second try'}</span>}</span>
-                {!readOnly && !i.result && (
+                <span className="min-w-0 text-sm text-gray-900">{i.name}{i.result && <ResultBadge result={i.result} />}</span>
+                {!readOnly && (
                   <span className="flex flex-wrap gap-2">
-                    {n.started && !n.cancelled && i.coachUserId !== me ? (
-                      <>
-                        <button type="button" className={small} disabled={busy} onClick={() => act(() => markPracticeResult(i.id, 'DONE'))}>Done</button>
-                        <button type="button" className={small} disabled={busy} onClick={() => act(() => markPracticeResult(i.id, 'SECOND_TRY'))}>Second try</button>
-                      </>
-                    ) : null}
-                    {n.upcoming && <button type="button" className={small} disabled={busy} onClick={() => act(() => removeCoachFromNight(n.id, i.coachUserId))}>Take off</button>}
+                    <ResultButtons name={i.name} result={i.result} busy={busy} canMark={!n.cancelled && i.coachUserId !== me && (n.started || !!i.result)} onMark={(r) => act(() => markPracticeResult(i.id, r))} />
+                    {n.upcoming && !i.result && <MoveCoach coachUserId={i.coachUserId} name={i.name} others={others.filter((o) => o.hostUserId !== i.coachUserId)} />}
+                    {n.upcoming && !i.result && <button type="button" className={small} disabled={busy} onClick={() => act(() => removeCoachFromNight(n.id, i.coachUserId))}>Take off</button>}
                   </span>
                 )}
               </li>
@@ -204,5 +201,27 @@ function NightCard({ n, hosts, waiting, me, readOnly }: { n: NightView; hosts: D
       </div>
       <Msg />
     </article>
+  )
+}
+
+/** "Move" a coach to another upcoming night: the move code (one "moved" email). Only when there's somewhere to go. */
+function MoveCoach({ coachUserId, name, others }: { coachUserId: string; name: string; others: NightView[] }) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [to, setTo] = useState('')
+  const { busy, act, Msg } = useAct()
+  if (others.length === 0) return null
+  if (!open) return <button type="button" className={small} onClick={() => setOpen(true)}>Move</button>
+  return (
+    <span className="flex w-full flex-wrap items-center gap-2">
+      <label htmlFor={`${id}-to`} className="sr-only">Move {name} to</label>
+      <select id={`${id}-to`} value={to} onChange={(e) => setTo(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 text-sm">
+        <option value="">Move to…</option>
+        {others.map((o) => <option key={o.id} value={o.id}>{fmtNight(o.startsAt, o.timeZone)} · {o.hostName ?? 'no host'}</option>)}
+      </select>
+      <button type="button" className={small} disabled={!to || busy} onClick={async () => { if (await act(() => addCoachesToNight(to, [coachUserId]))) setOpen(false) }}>{busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Move</button>
+      <button type="button" className={small} onClick={() => setOpen(false)}>Close</button>
+      <span className="w-full empty:hidden"><Msg /></span>
+    </span>
   )
 }

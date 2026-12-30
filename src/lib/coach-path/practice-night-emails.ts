@@ -52,7 +52,7 @@ export function coachNightEmail(kind: CoachNightKind, f: NightMailFacts): Mail {
   const subject = kind === 'INVITED' ? `You’re invited: practice night, ${when}` : kind === 'MOVED' ? `Your practice night is now ${when}` : kind === 'CHANGED' ? `Practice night update: ${when}` : `Tomorrow: practice night, ${when}`
   return {
     subject,
-    html: layout(`<p style="${P}">${hi} ${lead}</p>${box(f)}${calendarLine(f)}<p style="${SMALL}">Can’t make it? Tap “I can’t make it” on your coach path and we’ll find you another night.</p>`, { label: 'Open my coach path', url: f.pageUrl }, '', { audience: 'team' }),
+    html: layout(`<p style="${P}">${hi} ${lead}</p>${box(f)}${calendarLine(f)}${kind === 'MOVED' ? `<p style="${SMALL}">If you added the old night to your calendar, please delete it.</p>` : ''}<p style="${SMALL}">Can’t make it? Tap “I can’t make it” on your coach path and we’ll find you another night.</p>`, { label: 'Open my coach path', url: f.pageUrl }, '', { audience: 'team' }),
   }
 }
 
@@ -65,7 +65,7 @@ export function hostNightEmail(kind: HostNightKind, f: NightMailFacts): Mail {
       html: layout(`<p style="${P}">${hi} ${kind === 'CANCELLED' ? `the practice night on <strong>${esc(when)}</strong> is cancelled.` : `another host is taking the practice night on <strong>${esc(when)}</strong>.`} Nothing for you to do. Thank you.</p>`, undefined, '', { audience: 'team' }),
     }
   }
-  const coming = f.coming && f.coming.length ? `<p style="${P}"><strong>Coming:</strong> ${f.coming.map(esc).join(', ')}</p>` : `<p style="${P}">Nobody has been added yet. We’ll tell you when coaches are invited.</p>`
+  const coming = f.coming && f.coming.length ? `<p style="${P}"><strong>Coming:</strong> ${f.coming.map(esc).join(', ')}</p>` : `<p style="${P}">Your practice night page shows who’s coming.</p>`
   const lead = kind === 'HOSTING' ? 'thank you for hosting a practice night.' : kind === 'CHANGED' ? 'the practice night you’re hosting has changed.' : 'a quick reminder: you’re hosting a practice night tomorrow.'
   const subject = kind === 'HOSTING' ? `You’re hosting a practice night, ${when}` : kind === 'CHANGED' ? `Practice night update: ${when}` : `Tomorrow: you’re hosting a practice night, ${when}`
   return {

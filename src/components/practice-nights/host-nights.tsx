@@ -6,13 +6,11 @@
  */
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2 } from 'lucide-react'
 import { NightTime } from './night-time'
+import { ResultBadge, ResultButtons } from './result-cell'
 import { isLink } from '@/lib/coach-path/practice-nights'
 import { markPracticeResult } from '@/lib/actions/practice-nights'
 import type { NightView } from '@/lib/coach-path/practice-nights-server'
-
-const small = 'h-9 px-3 rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-800 hover:bg-gray-50 inline-flex items-center gap-1.5 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600'
 
 export function HostNights({ nights, me, readOnly }: { nights: NightView[]; me: string; readOnly: boolean }) {
   if (nights.length === 0) return null
@@ -35,6 +33,7 @@ function HostNight({ n, me, readOnly }: { n: NightView; me: string; readOnly: bo
     setBusy(null)
     setMsg(r.ok ? { ok: true, text: r.message } : { ok: false, text: r.error })
     if (r.ok) router.refresh()
+    return r.ok
   }
   return (
     <article className="space-y-2 border-t border-gray-100 pt-3 first:border-0 first:pt-0">
@@ -44,13 +43,8 @@ function HostNight({ n, me, readOnly }: { n: NightView; me: string; readOnly: bo
         <ul className="divide-y divide-gray-100">
           {coming.map((i) => (
             <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="min-w-0 text-sm text-gray-900">{i.name}{i.result && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${i.result === 'DONE' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>{i.result === 'DONE' ? 'Done' : 'Second try'}</span>}</span>
-              {!readOnly && !i.result && n.started && i.coachUserId !== me && (
-                <span className="flex gap-2">
-                  <button type="button" className={small} disabled={!!busy} onClick={() => mark(i.id, 'DONE')}>{busy === i.id && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}Done</button>
-                  <button type="button" className={small} disabled={!!busy} onClick={() => mark(i.id, 'SECOND_TRY')}>Second try</button>
-                </span>
-              )}
+              <span className="min-w-0 text-sm text-gray-900">{i.name}{i.result && <ResultBadge result={i.result} />}</span>
+              <ResultButtons name={i.name} result={i.result} busy={!!busy} canMark={!readOnly && n.markOpen && i.coachUserId !== me} onMark={(r) => mark(i.id, r)} />
             </li>
           ))}
         </ul>

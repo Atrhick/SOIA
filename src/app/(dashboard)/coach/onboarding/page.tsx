@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { FEE_OPEN_LINE, READY_LINE } from '@/lib/coach-path/boxes'
 import { redirect } from 'next/navigation'
-import { ArrowRight, Award, CheckCircle2, Clock, Hourglass, Sparkles, UserCircle } from 'lucide-react'
+import { ArrowRight, Award, CalendarCheck, CheckCircle2, Clock, Hourglass, Sparkles, UserCircle } from 'lucide-react'
 import { auth } from '@/lib/auth'
 import { loadCoachPathPage } from '@/lib/coach-path/coach-ready'
 import { pausedRefusalFor } from '@/lib/coach-path/paused'
@@ -11,6 +11,7 @@ import { keepLine, type BoxState, type CoachBox } from '@/lib/coach-path/boxes'
 import { coachUpcomingNight } from '@/lib/coach-path/practice-nights-server'
 import { PRACTICE_NIGHTS_ON } from '@/lib/package-b-switch'
 import { CoachNightLine, type CoachNight } from '@/components/practice-nights/coach-night'
+import { NightTime } from '@/components/practice-nights/night-time'
 
 /**
  * Coach path (Release 2): three boxes and one next step, in place of the old checklist. The coach never
@@ -32,7 +33,7 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
   // Package B: the coach's upcoming practice night shows in box 3 (not once box 3 is done).
   const practiceDone = view.boxes.find((b) => b.key === 'PRACTICE')?.state === 'DONE'
   const upcoming = PRACTICE_NIGHTS_ON && !practiceDone && view.next.kind !== 'HOLD' ? await coachUpcomingNight(session.user.id) : null
-  const night: CoachNight | null = upcoming ? { ...upcoming, zone: 'America/Chicago' } : null
+  const night: CoachNight | null = upcoming
   const keep = view.next.kind === 'READY' || view.next.kind === 'HOLD' ? null : keepLine(ambassadors, groups)
 
   return (
@@ -64,7 +65,10 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
             </div>
           ) : feeHasButton && view.next.kind !== 'READY' && view.next.kind !== 'BUTTON'
             ? <p className="rounded-xl border border-primary-200 bg-primary-50 p-5 font-medium text-gray-900" data-next="fee">Next: finish your coach fee below.</p>
-            : <NextStepPanel next={view.next} firstName={firstName} />}
+            : night && view.next.kind === 'OURS'
+              // Box 3 is booked: the top card names the night instead of "Nothing for you to do right now". No button.
+              ? <p className="rounded-xl border border-primary-200 bg-primary-50 p-5 font-medium text-gray-900" data-next="practice-night">Your practice night is booked: <NightTime iso={night.startsAt} zone={night.zone} /> with {night.hostName}. The details are in step 3 below.</p>
+              : <NextStepPanel next={view.next} firstName={firstName} />}
 
           {fee && <CoachFeeCard fee={fee} returned={returned} />}
 
@@ -88,6 +92,8 @@ export default async function CoachPathPage({ searchParams }: { searchParams?: {
   )
 }
 
+const BOOKED_STYLE = { ring: 'border-primary-300 bg-white', label: 'Booked', Icon: CalendarCheck, icon: 'text-primary-700' }
+
 const STATE_STYLE: Record<BoxState, { ring: string; label: string; Icon: typeof CheckCircle2; icon: string }> = {
   DONE: { ring: 'border-green-300 bg-green-50', label: 'Done', Icon: CheckCircle2, icon: 'text-green-700' },
   YOURS: { ring: 'border-primary-300 bg-white', label: 'Your turn', Icon: Sparkles, icon: 'text-primary-700' },
@@ -96,9 +102,9 @@ const STATE_STYLE: Record<BoxState, { ring: string; label: string; Icon: typeof 
 }
 
 function Box({ b, n, night, readOnly }: { b: CoachBox; n: number; night: CoachNight | null; readOnly: boolean }) {
-  const st = STATE_STYLE[b.state]
+  const st = night ? BOOKED_STYLE : STATE_STYLE[b.state]
   return (
-    <li className={`rounded-xl border p-4 ${st.ring}`} data-box={b.key} data-state={b.state}>
+    <li className={`rounded-xl border p-4 ${st.ring}`} data-box={b.key} data-state={night ? 'BOOKED' : b.state}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Step {n}</span>
         <span className={`inline-flex items-center gap-1 text-xs font-medium ${st.icon}`}>
