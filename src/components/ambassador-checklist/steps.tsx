@@ -4,7 +4,7 @@
  */
 import Link from 'next/link'
 import { CheckCircle2, Circle } from 'lucide-react'
-import { CHECKLIST_TYPES, COACH_AWAY_LINE, FINISHED_LINE, NO_COACH_LINE, STEP_HOW, STEP_LABELS, meetingLine, type StepType } from '@/lib/ambassador-checklist/core'
+import { CHECKLIST_TYPES, COACH_AWAY_LINE, FINISHED_LINE, NO_COACH_LINE, SETTING_UP_LINE, settingUp, STEP_HOW, STEP_LABELS, meetingLine, type StepType } from '@/lib/ambassador-checklist/core'
 import type { AmbassadorSteps } from '@/lib/ambassador-checklist/ambassador-view'
 
 const btn = 'inline-flex min-h-[44px] items-center justify-center rounded-lg bg-primary-700 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-800 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
@@ -30,7 +30,7 @@ export function NextStepCard({ s }: { s: AmbassadorSteps }) {
     return (
       <section aria-labelledby="next-step" className="rounded-2xl border border-green-200 bg-green-50 p-5">
         <h2 id="next-step" className="text-lg font-semibold text-gray-900">All three done</h2>
-        <p className="mt-1 text-gray-700">{FINISHED_LINE}</p>
+        <p className="mt-1 text-gray-700">{settingUp(s.status, s.facts) ? SETTING_UP_LINE : FINISHED_LINE}</p>
       </section>
     )
   }
@@ -89,7 +89,7 @@ export function ChecklistList({ s }: { s: AmbassadorSteps }) {
           )
         })}
       </ol>
-      {!s.next && <p className="rounded-xl border border-green-200 bg-green-50 p-4 text-gray-800">{FINISHED_LINE}</p>}
+      {!s.next && <p className="rounded-xl border border-green-200 bg-green-50 p-4 text-gray-800">{settingUp(s.status, s.facts) ? SETTING_UP_LINE : FINISHED_LINE}</p>}
     </div>
   )
 }

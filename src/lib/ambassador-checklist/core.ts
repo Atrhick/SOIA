@@ -25,6 +25,13 @@ export const STEP_HOW: Record<StepType, string> = {
 }
 
 export const NO_GROUP_LINE = 'Your coach will invite you to a group.'
+/** All three done but still Getting started (a check is holding them, e.g. no parent's yes): no reason shown to them. */
+export const SETTING_UP_LINE = "We're finishing setting up your account. There's nothing more you need to do right now."
+export const COACH_SETTING_UP_LINE = 'All three are done. Our team is finishing their account.'
+/** Waiting on the team: all three done and still Getting started. */
+export const settingUp = (status: string, f: StepFacts) => status === 'PENDING' && allDone(f)
+/** The old onboarding list must never show the Release C rows, switch on or off (QA 2026-12-30: the undo leaked them). */
+export const OLD_STEPS_PROGRESS_WHERE: { task: { type: { notIn: StepType[] } } } = { task: { type: { notIn: ['COACH_TALK', 'FIRST_MEETING', 'FIRST_LESSON'] } } }
 export const FINISHED_LINE = "You've done all three. Next: keep going to your weekly group, and carry on with your lessons."
 export const NO_COACH_LINE = "We're matching you with a coach."
 export const COACH_AWAY_LINE = 'Your coach is away for now. If you need anything, use Get help.'

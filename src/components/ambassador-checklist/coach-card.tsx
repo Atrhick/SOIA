@@ -4,11 +4,11 @@
  */
 import Link from 'next/link'
 import { CheckCircle2, Circle } from 'lucide-react'
-import { CHECKLIST_TYPES, STEP_LABELS, ambassadorStatusLabel, coachTalkedLabel, messageLink } from '@/lib/ambassador-checklist/core'
+import { CHECKLIST_TYPES, COACH_SETTING_UP_LINE, STEP_LABELS, settingUp, ambassadorStatusLabel, coachTalkedLabel, messageLink } from '@/lib/ambassador-checklist/core'
 import type { ChecklistView } from '@/lib/ambassador-checklist/server'
 import { TalkedButton } from './talked-button'
 
-const COACH_LABELS = { COACH_TALK: 'You and they have talked', FIRST_MEETING: 'First group meeting', FIRST_LESSON: 'First lesson' } as const
+const COACH_LABELS = { COACH_TALK: "You've talked", FIRST_MEETING: 'First group meeting', FIRST_LESSON: 'First lesson' } as const
 
 export function CoachChecklistCard(p: { ambassadorId: string; userId: string | null; firstName: string; status: string; view: ChecklistView; canPress: boolean }) {
   const { facts, minor } = p.view
@@ -27,6 +27,7 @@ export function CoachChecklistCard(p: { ambassadorId: string; userId: string | n
           </li>
         ))}
       </ul>
+      {settingUp(p.status, facts) && <p className="mt-4 border-t border-gray-100 pt-4 text-sm text-gray-700">{COACH_SETTING_UP_LINE}</p>}
       {!facts.COACH_TALK && (
         <div className="mt-4 space-y-3 border-t border-gray-100 pt-4">
           <p className="text-sm text-gray-700">

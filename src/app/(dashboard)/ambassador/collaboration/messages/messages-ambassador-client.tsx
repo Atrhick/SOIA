@@ -146,12 +146,14 @@ export function MessagesAmbassadorClient({
 
   // Release C: "Message <name>" links open that conversation (?to=<userId>). The server applies the usual rules.
   const opened = useRef(false)
+  // A refused link shows on the page, not only inside the New message dialog (QA 2026-12-30).
+  const [linkError, setLinkError] = useState<string | null>(null)
   useEffect(() => {
     if (!openWith || opened.current) return
     opened.current = true
     void (async () => {
       const r = await getOrCreateDirectMessage(openWith)
-      if ('error' in r && r.error) setDmError(r.error)
+      if ('error' in r && r.error) setLinkError(r.error)
       if (r.channelId) await handleSelectDM(r.channelId)
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -313,6 +315,13 @@ export function MessagesAmbassadorClient({
           New Message
         </Button>
       </div>
+
+      {linkError && (
+        <div role="alert" className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <span className="min-w-0">{linkError}</span>
+          <button type="button" onClick={() => setLinkError(null)} className="min-h-[44px] font-medium underline underline-offset-2">Close</button>
+        </div>
+      )}
 
       <Card>
         <CardHeader>

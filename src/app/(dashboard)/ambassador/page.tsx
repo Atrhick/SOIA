@@ -11,6 +11,7 @@ import { InlineEmptyState } from '@/components/ui/empty-state'
 import { RELEASE_C_ON } from '@/lib/release-c-switch'
 import { loadAmbassadorSteps } from '@/lib/ambassador-checklist/ambassador-view'
 import { NextStepCard } from '@/components/ambassador-checklist/steps'
+import { OLD_STEPS_PROGRESS_WHERE } from '@/lib/ambassador-checklist/core'
 import {
   ClipboardList,
   Lightbulb,
@@ -42,6 +43,7 @@ export default async function AmbassadorDashboardPage() {
         select: { firstName: true, lastName: true },
       },
       onboardingProgress: {
+        where: OLD_STEPS_PROGRESS_WHERE, // never the Release C rows, switch on or off
         select: {
           id: true,
           status: true,
