@@ -1,5 +1,6 @@
 'use server'
 
+import { CHECKLIST_TASK_LOCKED, CHECKLIST_TYPES } from '@/lib/ambassador-checklist/core'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
@@ -217,6 +218,7 @@ export async function getAmbassadorOnboardingTasks() {
   }
 
   const tasks = await prisma.ambassadorOnboardingTask.findMany({
+    where: { type: { notIn: [...CHECKLIST_TYPES] } }, // Release C rows are fixed in code, not edited here
     orderBy: { sortOrder: 'asc' },
     include: {
       _count: {
@@ -284,6 +286,7 @@ export async function updateAmbassadorOnboardingTask(taskId: string, formData: F
   if (!session || session.user.role !== 'ADMIN') {
     return { error: 'Unauthorized' }
   }
+  if (await isChecklistTask(taskId)) return { error: CHECKLIST_TASK_LOCKED }
 
   const rawData = {
     label: formData.get('label') as string,
@@ -328,6 +331,7 @@ export async function deleteAmbassadorOnboardingTask(taskId: string) {
   if (!session || session.user.role !== 'ADMIN') {
     return { error: 'Unauthorized' }
   }
+  if (await isChecklistTask(taskId)) return { error: CHECKLIST_TASK_LOCKED }
 
   try {
     // Check if task has any progress records
@@ -407,6 +411,7 @@ export async function toggleTaskActive(taskId: string, taskType: 'coach' | 'amba
     } else {
       const task = await prisma.ambassadorOnboardingTask.findUnique({ where: { id: taskId } })
       if (!task) return { error: 'Task not found' }
+      if ((CHECKLIST_TYPES as readonly string[]).includes(task.type)) return { error: CHECKLIST_TASK_LOCKED }
 
       await prisma.ambassadorOnboardingTask.update({
         where: { id: taskId },
@@ -420,4 +425,10 @@ export async function toggleTaskActive(taskId: string, taskType: 'coach' | 'amba
     console.error('Error toggling task active status:', error)
     return { error: 'Failed to toggle task status' }
   }
+}
+
+/** Release C: the three checklist task rows are picked by type in code; nobody edits, switches on or deletes them here. */
+async function isChecklistTask(taskId: string): Promise<boolean> {
+  const t = await prisma.ambassadorOnboardingTask.findUnique({ where: { id: taskId }, select: { type: true } })
+  return !!t && (CHECKLIST_TYPES as readonly string[]).includes(t.type)
 }

@@ -1,5 +1,6 @@
 'use server'
 
+import { coachAssigned } from '@/lib/ambassador-checklist/server'
 import { forgetLogin } from '@/lib/login-status'
 import { emailParentLink, openConsentRequest } from '@/lib/ambassador-consent/server'
 import { ageOn, isMinor } from '@/lib/messaging/guardians'
@@ -85,6 +86,8 @@ export async function createAmbassador(formData: FormData) {
 
       return ambassador
     })
+    // Release C: the coach made them, so no "joined you" notice; the 3-day clock starts.
+    await coachAssigned(result.id, { byUserId: session.user.id })
 
     revalidatePath('/coach/ambassadors')
     return { success: true, ambassadorId: result.id }
@@ -514,6 +517,8 @@ export async function adminUpdateAmbassador(ambassadorId: string, formData: Form
       })
     })
     if (closeConsent) forgetLogin(ambassador.userId ?? '')
+    // Release C: a new coach is told once and the 3-day clock restarts.
+    if (data.coachId !== ambassador.coachId) await coachAssigned(ambassadorId, { coachChanged: true })
 
     if (consentToken) {
       const mail = await emailParentLink(ambassadorId, consentToken)

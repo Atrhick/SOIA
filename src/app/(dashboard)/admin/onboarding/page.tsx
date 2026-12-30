@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { CHECKLIST_TYPES } from '@/lib/ambassador-checklist/core'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { OnboardingConfigClient } from './onboarding-config-client'
@@ -22,6 +23,7 @@ export default async function AdminOnboardingConfigPage() {
 
   // Fetch ambassador onboarding tasks
   const ambassadorTasks = await prisma.ambassadorOnboardingTask.findMany({
+    where: { type: { notIn: [...CHECKLIST_TYPES] } }, // Release C rows are fixed in code
     orderBy: { sortOrder: 'asc' },
     include: {
       _count: {

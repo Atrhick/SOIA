@@ -8,6 +8,9 @@ import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
 import { SectionHeader } from '@/components/ui/page-header'
 import { InlineEmptyState } from '@/components/ui/empty-state'
+import { RELEASE_C_ON } from '@/lib/release-c-switch'
+import { loadAmbassadorSteps } from '@/lib/ambassador-checklist/ambassador-view'
+import { NextStepCard } from '@/components/ambassador-checklist/steps'
 import {
   ClipboardList,
   Lightbulb,
@@ -70,6 +73,8 @@ export default async function AmbassadorDashboardPage() {
   if (!ambassador) {
     redirect('/login')
   }
+  // Release C: one next step at the top instead of the old onboarding list.
+  const steps = RELEASE_C_ON ? await loadAmbassadorSteps(ambassador.id, { save: true }) : null
 
   // Calculate onboarding progress
   const requiredTasks = ambassador.onboardingProgress.filter(p => p.task.isRequired)
@@ -116,18 +121,20 @@ export default async function AmbassadorDashboardPage() {
               </p>
             </div>
             <Badge
-              variant={ambassador.status === 'APPROVED' ? 'success' : 'warning'}
+              variant={(steps?.status ?? ambassador.status) === 'APPROVED' ? 'success' : 'warning'}
               size="lg"
               className="bg-white/20 text-white border-white/30"
             >
-              {ambassador.status === 'APPROVED' ? 'Active' : ambassador.status}
+              {steps ? steps.statusLabel : ambassador.status === 'APPROVED' ? 'Active' : ambassador.status}
             </Badge>
           </div>
         </div>
       </div>
 
-      {/* Onboarding Progress Card */}
-      <Card variant="default">
+      {steps && <NextStepCard s={steps} />}
+
+      {/* Onboarding Progress Card (before Release C) */}
+      {!steps && <Card variant="default">
         <CardHeader>
           <SectionHeader
             title="Onboarding Progress"
@@ -186,7 +193,7 @@ export default async function AmbassadorDashboardPage() {
             </div>
           </div>
         </CardContent>
-      </Card>
+      </Card>}
 
       {/* Business Idea & Classes Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -309,7 +316,7 @@ export default async function AmbassadorDashboardPage() {
             <Link href="/ambassador/onboarding" className="quick-action group">
               <ClipboardList className="h-6 w-6 text-gray-400 quick-action-icon mb-2 group-hover:text-amber-600" />
               <span className="text-sm font-medium text-gray-700 group-hover:text-amber-700">
-                Continue Onboarding
+                {steps ? 'My first steps' : 'Continue Onboarding'}
               </span>
             </Link>
             <Link href="/ambassador/time" className="quick-action group">

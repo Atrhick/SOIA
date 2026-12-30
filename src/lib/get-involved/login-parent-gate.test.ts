@@ -20,7 +20,7 @@ const { db, gate, created } = vi.hoisted(() => {
       create: vi.fn(async (a: { data: Record<string, unknown> }) => { created.push(a.data); return { id: 'u-new' } }),
       findUnique: vi.fn(async () => ({ invitePageOffAt: created[0]?.invitePageOffAt ?? null })),
     },
-    ambassador: { create: vi.fn(async () => ({})) },
+    ambassador: { create: vi.fn(async () => ({})), findUnique: vi.fn(async () => ({ id: 'a1', coach: { firstName: 'Casey' } })) },
     $transaction: async (fn: (tx: unknown) => unknown) => fn(db),
   }
   return { db, gate, created }
@@ -30,6 +30,11 @@ const mails = vi.hoisted(() => [] as { to: string; html: string }[])
 vi.mock('@/lib/email', () => ({ sendEmail: vi.fn(async (m: { to: string; html: string }) => { mails.push(m); return { sent: true } }) }))
 vi.mock('@/lib/welcome-invite', () => ({ sendWelcomeInvite: vi.fn() }))
 vi.mock('./emails/team', () => ({ sendInviterJoined: vi.fn() }))
+// Release C: telling the coach is tested in src/lib/ambassador-checklist. The Release B lines below are checked
+// with the switch off; the Release C first step has its own test at the end.
+const releaseC = vi.hoisted(() => ({ on: false }))
+vi.mock('@/lib/release-c-switch', () => ({ get RELEASE_C_ON() { return releaseC.on } }))
+vi.mock('@/lib/ambassador-checklist/server', () => ({ coachAssigned: vi.fn() }))
 vi.mock('./server', () => ({ emailEquals: (e: string) => e, notifyAdmins: vi.fn(), transitionStatus: vi.fn(async () => true) }))
 vi.mock('./roles', () => ({ prospectRoleConfig: async () => ({ role: 'YOUTH_AMBASSADOR', label: 'Youth ambassador', billing: 'FREE', priceCents: 0 }) }))
 vi.mock('./role-approval', () => ({ NEEDS_PARENT_ERROR: 'waiting for parent', roleApprovalGate: vi.fn(async () => gate.value) }))
@@ -91,5 +96,19 @@ describe('"login ready" email: the first step matches the invite page (teen and 
     gate.value = { needed: true, allowed: true, publicInvitePage: true }
     await completeJourney('p1')
     expect(mails[0].html).toContain('One-A-Day')
+  })
+  it('Release C: an ambassador is told to talk to their coach (teen and parent copy)', async () => {
+    releaseC.on = true
+    try {
+      gate.value = { needed: true, allowed: true, publicInvitePage: true }
+      await completeJourney('p1')
+      expect(mails.length).toBeGreaterThan(0)
+      for (const m of mails) {
+        expect(m.html).toContain('talk to your coach, Casey')
+        expect(m.html).not.toContain('One-A-Day')
+      }
+    } finally {
+      releaseC.on = false
+    }
   })
 })

@@ -1,5 +1,6 @@
 'use server'
 
+import { afterAttendance } from '@/lib/ambassador-checklist/server'
 import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
@@ -356,6 +357,8 @@ export async function markAttendance(input: z.input<typeof attendanceSchema>): P
     console.error('markAttendance failed:', error)
     return { error: 'Could not save that. Please tap again.' }
   }
+  // Release C: an ambassador's "Go to your first group meeting" step.
+  await afterAttendance(ambassadorId, status)
   revalidatePath(`/coach/groups/${meeting.groupId}/register`)
   return { success: true }
 }

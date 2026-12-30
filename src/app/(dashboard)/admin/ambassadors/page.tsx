@@ -1,4 +1,7 @@
 import Link from 'next/link'
+import { RELEASE_C_ON } from '@/lib/release-c-switch'
+import { parsePeriod } from '@/lib/ambassador-checklist/counts'
+import { JourneyCountsCard } from '@/components/ambassador-checklist/journey-counts-card'
 import { consentLabel, consentState } from '@/lib/ambassador-consent/core'
 import { redirect } from 'next/navigation'
 import { Prisma, AmbassadorStatus } from '@prisma/client'
@@ -55,7 +58,7 @@ async function getAmbassadors(filter: Filter, q: string, page: number) {
   return { rows, total, counts }
 }
 
-export default async function AdminAmbassadorsPage({ searchParams }: { searchParams: { filter?: string; q?: string; page?: string } }) {
+export default async function AdminAmbassadorsPage({ searchParams }: { searchParams: { filter?: string; q?: string; page?: string; journey?: string } }) {
   const session = await auth()
   if (!session || session.user.role !== 'ADMIN') redirect('/login')
 
@@ -112,6 +115,20 @@ export default async function AdminAmbassadorsPage({ searchParams }: { searchPar
           {waiting > 0 && <> · <Link href={href('PENDING')} className="font-semibold text-amber-700 hover:underline">{waiting} waiting for review</Link></>}
         </p>
       </div>
+
+      {RELEASE_C_ON && (
+        <JourneyCountsCard
+          period={parsePeriod(searchParams.journey)}
+          hrefFor={(p) => {
+            const sp = new URLSearchParams()
+            if (filter !== 'all') sp.set('filter', filter)
+            if (q) sp.set('q', q)
+            if (p !== 'month') sp.set('journey', p)
+            const s = sp.toString()
+            return `/admin/ambassadors${s ? `?${s}` : ''}`
+          }}
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Filter ambassadors" className="flex flex-wrap gap-1.5">

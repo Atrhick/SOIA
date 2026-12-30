@@ -1,7 +1,7 @@
 'use client'
 
 import { MessageText } from '@/components/collaboration/message-text'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -87,10 +87,13 @@ export function MessagesClient({
   directMessages: initialDMs,
   availableUsers: initialUsers,
   userId,
+  openWith,
 }: {
   directMessages: DirectMessage[]
   availableUsers: AvailableUser[]
   userId: string
+  /** Open the conversation with this person on arrival (Release C links). */
+  openWith?: string | null
 }) {
   const [directMessages, setDirectMessages] = useState(initialDMs)
   const [availableUsers] = useState(initialUsers)
@@ -134,6 +137,19 @@ export function MessagesClient({
       setIsLoading(false)
     }
   }
+
+  // Release C: "Message <name>" links open that conversation (?to=<userId>). The server applies the usual rules.
+  const opened = useRef(false)
+  useEffect(() => {
+    if (!openWith || opened.current) return
+    opened.current = true
+    void (async () => {
+      const r = await getOrCreateDirectMessage(openWith)
+      if ('error' in r && r.error) setDmError(r.error)
+      if (r.channelId) await handleSelectDM(r.channelId)
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openWith])
 
   const handleSendDM = async () => {
     if (!selectedDM || !newDMContent.trim()) return

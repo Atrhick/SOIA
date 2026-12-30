@@ -1,5 +1,6 @@
 'use server'
 
+import { coachAssigned } from '@/lib/ambassador-checklist/server'
 import { refuseIfPaused } from '@/lib/coach-path/paused'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -295,6 +296,9 @@ export async function createAmbassadorAccount(formData: FormData) {
         }),
       },
     })
+
+    // Release C: tell the coach (not when that coach made the account) and start the 3-day clock.
+    await coachAssigned(result.ambassador.id, { byUserId: session.user.id })
 
     revalidatePath('/coach/ambassadors')
     revalidatePath('/admin/ambassadors')

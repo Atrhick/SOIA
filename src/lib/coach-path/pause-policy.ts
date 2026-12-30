@@ -48,6 +48,9 @@ export const PAUSE_POLICY: Record<string, Partial<Record<PauseClass, string[]>>>
     blocked: ['createAmbassadorAccount'],
     others: ['getCoachesForAssignment', 'updateAmbassadorProfile'],
   },
+  'src/lib/actions/ambassador-checklist.ts': {
+    blocked: ['markCoachTalked'],
+  },
   'src/lib/actions/ambassador-consent.ts': {
     others: ['confirmParentConsent', 'declineParentConsentForAmbassador', 'resendParentConsent'],
   },

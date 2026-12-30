@@ -3,6 +3,8 @@
  * Shared by the Join page (free roles: terms + password + login in one step) and the payment
  * hand-off (paid roles: after payment completes). Callers check the token/auth first.
  */
+import { RELEASE_C_ON } from '@/lib/release-c-switch'
+import { coachAssigned } from '@/lib/ambassador-checklist/server'
 import crypto from 'crypto'
 import bcrypt from 'bcryptjs'
 import { Prisma } from '@prisma/client'
@@ -12,7 +14,7 @@ import { sendWelcomeInvite } from '@/lib/welcome-invite'
 import { moveOldFeeToNewRules } from '@/lib/coach-fee/server'
 import { billingLabel, canCreateLogin, formatDollars, isPaidRole, paysAtJoin, roleHasLogin, userRoleFor } from './core'
 import { appUrl } from './emails'
-import { accountReadyEmail, firstStepLine } from './emails/joined'
+import { accountReadyEmail, firstStepLine, talkToCoachLine } from './emails/joined'
 import { sendInviterJoined } from './emails/team'
 import { emailEquals, notifyAdmins, transitionStatus } from './server'
 import { prospectRoleConfig } from './roles'
@@ -135,6 +137,11 @@ export async function createJourneyLogin(prospectId: string, opts: { passwordHas
       })
       return user.id
     })
+    // Release C: the coach is told once (merged with "joined your team" when they invited them) and the 3-day clock starts.
+    if (userRole === 'AMBASSADOR') {
+      const amb = await prisma.ambassador.findUnique({ where: { userId }, select: { id: true } })
+      if (amb) await coachAssigned(amb.id, { byUserId: opts.byUserId })
+    }
     return { ok: true, userId, userRole, needsPasswordSetup: !supplied }
   } catch (e) {
     if (e instanceof Error && e.message === 'STALE') return { ok: false, error: 'Your login already exists. Please sign in.' }
@@ -181,7 +188,8 @@ export async function completeJourney(prospectId: string, opts: { passwordHash?:
       await sendWelcomeInvite(r.userId, p.firstName, label)
     } else {
       const login = await prisma.user.findUnique({ where: { id: r.userId }, select: { invitePageOffAt: true } })
-      const firstStep = firstStepLine({ userRole: r.userRole, invitePageOff: !!login?.invitePageOffAt })
+      const coachOf = RELEASE_C_ON && r.userRole === 'AMBASSADOR' ? await prisma.ambassador.findUnique({ where: { userId: r.userId }, select: { coach: { select: { firstName: true } } } }) : null
+      const firstStep = coachOf ? talkToCoachLine(coachOf.coach.firstName) : firstStepLine({ userRole: r.userRole, invitePageOff: !!login?.invitePageOffAt })
       const m = accountReadyEmail({ firstName: p.firstName, roleLabel: label, email: p.email, signInUrl: appUrl(r.userRole === 'AMBASSADOR' ? '/ambassador-login' : '/login'), receipt, firstStep })
       await sendEmail({ to: p.email, ...m })
       if (p.ageRange === 'UNDER_18' && p.parentEmail) await sendEmail({ to: p.parentEmail, ...m })

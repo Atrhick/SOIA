@@ -38,5 +38,7 @@ export const config = {
     '/admin/plans/:path*', '/coach/plans/:path*', '/ambassador/plans/:path*',
     // Event plans Phase 3: the Check-in desk, so a desk link survives sign-in.
     '/desk/:path*',
+    // Release C: "Message <coach>" / "Say hello" links in emails and on the welcome page.
+    '/ambassador/collaboration/messages', '/coach/collaboration/messages',
   ],
 }

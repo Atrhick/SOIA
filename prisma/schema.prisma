@@ -258,6 +258,15 @@ model Ambassador {
   /// (src/lib/ambassador-consent). No row = the older behaviour, untouched.
   parentConsent          AmbassadorParentConsent?
 
+  /// Release C (src/lib/ambassador-checklist): when the current coach was given them (the 3-day clock), the one
+  /// "joined you" notice to that coach, the one admin alert after 3 days with no contact, the one "blocked" bell,
+  /// and the cron's place in its small batches. All reset or set only by that code.
+  coachSince         DateTime?
+  coachToldAt        DateTime?
+  noContactAlertAt   DateTime?
+  checklistBlockedAt DateTime?
+  checklistCheckedAt DateTime?
+
   notes String? @db.Text
 
   createdAt DateTime @default(now())
@@ -1174,6 +1183,11 @@ enum AmbassadorOnboardingTaskType {
   POWER_TEAM
   CLASS_SELECTION
   MANUAL_STATUS
+  // Release C: the three-step ambassador checklist. Their task rows are inactive and not required (picked by type
+  // in code), so nothing that reads active tasks ever sees them (src/lib/ambassador-checklist).
+  COACH_TALK
+  FIRST_MEETING
+  FIRST_LESSON
 }
 
 enum AmbassadorOnboardingStatus {

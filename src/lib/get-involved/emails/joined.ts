@@ -15,6 +15,13 @@ export function firstStepLine(p: { userRole: string | null | undefined; invitePa
   return canInvite(p.userRole) && !p.invitePageOff ? FIRST_STEP_INVITE : FIRST_STEP_LOOK_AROUND
 }
 
+/** Release C: an ambassador's first step is the same everywhere (welcome page, this email, their home page). */
+export function talkToCoachLine(coachFirst: string | null | undefined): string {
+  return coachFirst?.trim()
+    ? `Your first step: talk to your coach, ${coachFirst.trim()}. Sign in and tap "Message ${coachFirst.trim()}" at the top of your home page.`
+    : "Your first step: sign in. We're matching you with a coach, and they'll say hello soon."
+}
+
 export function accountReadyEmail(p: {
   firstName: string
   roleLabel: string

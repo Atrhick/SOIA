@@ -62,6 +62,9 @@ export const SCHEMA_PROBES: Probe[] = [
   () => prisma.discoveryCall.findFirst({ select: { id: true, calendarSequence: true } }),
   () => prisma.practiceNight.findFirst({ select: { id: true, startsAt: true, minutes: true, timeZone: true, place: true, hostUserId: true, cancelledAt: true, reminderSentAt: true, calendarSequence: true } }),
   () => prisma.practiceNightInvite.findFirst({ where: { result: 'SECOND_TRY' }, select: { id: true, nightId: true, coachUserId: true, resultAt: true, resultById: true, cantMakeItAt: true } }),
+  // Release C: the three new checklist task types and the Ambassador checklist columns.
+  () => prisma.ambassadorOnboardingTask.findFirst({ where: { type: { in: ['COACH_TALK', 'FIRST_MEETING', 'FIRST_LESSON'] } }, select: { id: true } }),
+  () => prisma.ambassador.findFirst({ select: { id: true, coachSince: true, coachToldAt: true, noContactAlertAt: true, checklistBlockedAt: true, checklistCheckedAt: true } }),
 ]
 
 export const CACHE_MS = 60_000

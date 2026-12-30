@@ -19,6 +19,8 @@ export function WelcomeClient(p: {
   inviter: boolean
   /** Release B: a 17-and-under whose parent left the invite page off. No invite talk at all. */
   inviteOff?: boolean
+  /** Release C: an ambassador's first step is "Talk to your coach", with one Message button. */
+  coachTalk?: { coachFirst: string | null; href: string } | null
 }) {
   const [copied, setCopied] = useState(false)
   const [note, setNote] = useState<string | null>(null)
@@ -48,13 +50,28 @@ export function WelcomeClient(p: {
         </p>
       </div>
 
+      {p.coachTalk && (
+        <section aria-labelledby="coach-title" className={`${panel} max-w-2xl`}>
+          <h2 id="coach-title" className="text-[13px] font-bold uppercase tracking-wide text-primary-800">Your first step</h2>
+          {p.coachTalk.coachFirst ? (
+            <>
+              <p className="text-lg font-semibold text-gray-900">Talk to your coach: say hello to {p.coachTalk.coachFirst}.</p>
+              <p className="text-gray-700">Sign in with the email and password you just chose, and your conversation opens.</p>
+              <a href={p.coachTalk.href} className={journeyBtn}>Message {p.coachTalk.coachFirst}</a>
+            </>
+          ) : (
+            <p className="text-gray-700">We&apos;re matching you with a coach. Sign in to your dashboard, and they&apos;ll say hello soon.</p>
+          )}
+        </section>
+      )}
+
       {p.inviter && p.inviteOff ? (
         <section aria-labelledby="first-title" className={`${panel} max-w-2xl`}>
           <h2 id="first-title" className="text-[13px] font-bold uppercase tracking-wide text-primary-800">Your first steps</h2>
           <ol className="space-y-3">
             {[
               'Sign in to your dashboard with the email and password you just chose.',
-              'Say hello to your coach in Messages. They will help you get started.',
+              ...(p.coachTalk ? [] : ['Say hello to your coach in Messages. They will help you get started.']),
               'Your coach adds you to a group that meets once a week. The day and time will be on your dashboard.',
             ].map((t, i) => (
               <li key={t} className="flex gap-3 text-gray-700">

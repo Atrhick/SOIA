@@ -3,6 +3,9 @@
  * Server only, NOT 'use server' (nothing here is a public endpoint). The page checks ADMIN before calling.
  * Read-only; every list has a `take` limit and the queries run in parallel.
  */
+import { RELEASE_C_ON } from '@/lib/release-c-switch'
+import { checklistView } from '@/lib/ambassador-checklist/server'
+import { CHECKLIST_TYPES, STEP_LABELS } from '@/lib/ambassador-checklist/core'
 import prisma from '@/lib/prisma'
 import { rolesOf } from '@/lib/roles'
 import { onboardingSummary } from '@/lib/onboarding/ambassador-core'
@@ -318,7 +321,19 @@ export async function loadPersonHub(userId: string, now = new Date()): Promise<P
       links: [{ label: 'Open coach record', href: `/admin/coaches/${coach.id}` }],
     })
   }
-  if (amb) {
+  // Release C: the three steps, worked out for display (no writes), and why finishing hasn't made them Active.
+  const ambView = amb && RELEASE_C_ON ? await checklistView(amb.id) : null
+  if (amb && ambView) {
+    const done = CHECKLIST_TYPES.filter((t) => ambView.facts[t])
+    areas.push({
+      key: 'amb-onboarding',
+      title: 'Ambassador first steps',
+      status: `Account ${(AMBASSADOR_STATUS_LABELS[amb.status] ?? sentenceCase(amb.status)).toLowerCase()} · ${done.length} of 3 steps done${done.length ? ` (${done.map((t) => STEP_LABELS[t].toLowerCase()).join(', ')})` : ''}`,
+      empty: false,
+      links: [],
+      ...(ambView.blockedReason ? { note: `Finished all three but not Active yet: ${ambView.blockedReason}` } : {}),
+    })
+  } else if (amb) {
     areas.push({
       key: 'amb-onboarding',
       title: 'Ambassador onboarding',
@@ -329,6 +344,8 @@ export async function loadPersonHub(userId: string, now = new Date()): Promise<P
       links: [{ label: 'Open ambassador onboarding', href: '/admin/ambassador-onboarding' }],
       note: 'Shows every ambassador, not just this person.',
     })
+  }
+  if (amb) {
     const idea = amb.businessIdea
     areas.push({
       key: 'idea',

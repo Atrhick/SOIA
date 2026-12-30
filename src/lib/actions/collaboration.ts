@@ -17,6 +17,7 @@ import { MINOR_DM_OFF, MINOR_DM_REFUSED } from '@/lib/messaging/minor-dm'
 import { activeAdminIds, directThreadOpen, minorLinks, minorThreadAllowed } from '@/lib/messaging/minor-dm-server'
 import { isEventPlanChannel } from '@/lib/event-plans/safeguarding-server'
 import { PLAN_CHANNEL_LOCKED } from '@/lib/event-plans/safeguarding'
+import { afterDirectMessage } from '@/lib/ambassador-checklist/server'
 
 /** Parents see only the channels and conversations they were added to; everyone else goes by the channel's roles, plus any private channel they are a member of. */
 async function canUseChannel(
@@ -413,6 +414,8 @@ export async function createPost(formData: FormData) {
         content: validated.data.content,
       },
     })
+    // Release C: "Talk to your coach" ticks once both have typed in their conversation.
+    if (channel.type === 'DIRECT_MESSAGE') await afterDirectMessage(validated.data.channelId)
 
     revalidateCollaboration()
     return { success: true, post }
@@ -472,6 +475,7 @@ export async function createReply(formData: FormData) {
         content: validated.data.content,
       },
     })
+    if (post.channel.type === 'DIRECT_MESSAGE') await afterDirectMessage(post.channel.id) // Release C
 
     revalidateCollaboration()
     return { success: true, reply }
@@ -992,6 +996,7 @@ export async function sendDirectMessage(channelId: string, content: string) {
 
     // Tell the other people in the conversation (bell, phone, and email after a quiet hour).
     await notifyDirectMessage(channelId, session.user.id, message.content)
+    await afterDirectMessage(channelId) // Release C: "Talk to your coach"
 
     revalidateCollaboration()
     return {

@@ -1,5 +1,6 @@
 'use server'
 
+import { coachAssigned } from '@/lib/ambassador-checklist/server'
 import { validYmd } from '@/lib/ambassador-age/core'
 import { forgetLogin } from '@/lib/login-status'
 import { auth } from '@/lib/auth'
@@ -563,6 +564,11 @@ export async function setUserRoles(input: z.infer<typeof setRolesSchema>) {
   } catch (error) {
     console.error('Error setting user roles:', error)
     return { error: 'Failed to save roles' }
+  }
+  // Release C: a new ambassador profile's coach is told (not when they're their own coach) and the 3-day clock starts.
+  if (needsAmbassador) {
+    const amb = await prisma.ambassador.findUnique({ where: { userId }, select: { id: true } })
+    if (amb) await coachAssigned(amb.id, { byUserId: ambassadorCoachId === 'SELF' ? userId : session.user.id })
   }
 
   revalidatePath('/admin/users')

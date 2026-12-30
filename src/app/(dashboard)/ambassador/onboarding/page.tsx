@@ -4,6 +4,9 @@ import { prisma } from '@/lib/prisma'
 import { loadAmbassadorOnboarding } from '@/lib/onboarding/ambassador'
 import { learnerVisibleNote } from '@/lib/onboarding/ambassador-core'
 import { AmbassadorOnboardingClient } from './onboarding-client'
+import { RELEASE_C_ON } from '@/lib/release-c-switch'
+import { loadAmbassadorSteps } from '@/lib/ambassador-checklist/ambassador-view'
+import { ChecklistList } from '@/components/ambassador-checklist/steps'
 
 export default async function AmbassadorOnboardingPage() {
   const session = await auth()
@@ -19,6 +22,12 @@ export default async function AmbassadorOnboardingPage() {
 
   if (!ambassador) {
     redirect('/login')
+  }
+
+  // Release C: the three steps, each shown once (the ambassador's own checklist saves them first).
+  if (RELEASE_C_ON) {
+    const s = await loadAmbassadorSteps(ambassador.id, { save: true })
+    if (s) return <ChecklistList s={s} />
   }
 
   // Every step in the onboarding config, like the coach checklist and the admin count;

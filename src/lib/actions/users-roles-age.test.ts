@@ -16,12 +16,15 @@ const db = vi.hoisted(() => {
     user: { findUnique: vi.fn() },
     coachProfile: { findUnique: vi.fn(async () => ({ id: 'cp-ready' })) },
     discoveryCall: { count: vi.fn(async () => 0) },
+    ambassador: { findUnique: vi.fn(async () => ({ id: 'a-new' })) },
     $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   }
 })
 vi.mock('@/lib/auth', () => ({ auth: vi.fn(async () => ({ user: { id: 'admin', role: 'ADMIN' } })) }))
 vi.mock('@/lib/prisma', () => ({ prisma: db, default: db }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+// Release C: telling the coach is tested in src/lib/ambassador-checklist.
+vi.mock('@/lib/ambassador-checklist/server', () => ({ coachAssigned: vi.fn() }))
 vi.mock('@/lib/coach-path/server', () => ({ newAmbassadorRefusal: vi.fn(async () => null), coachMayTakeYoungPeople: vi.fn(async () => true) }))
 
 import { setUserRoles } from './users'

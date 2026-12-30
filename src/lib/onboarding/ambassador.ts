@@ -1,3 +1,6 @@
+import { RELEASE_C_ON } from '@/lib/release-c-switch'
+import { checklistView } from '@/lib/ambassador-checklist/server'
+import { allDone } from '@/lib/ambassador-checklist/core'
 import { prisma } from '@/lib/prisma'
 import { countOnboarding, mergeOnboarding } from './ambassador-core'
 
@@ -13,6 +16,11 @@ export async function loadAmbassadorOnboarding(ambassadorId: string) {
 
 /** Two counts, for the menu: has this ambassador had every required step approved? */
 export async function ambassadorOnboardingDone(ambassadorId: string): Promise<boolean> {
+  // Release C: the three steps (worked out for display, no writes).
+  if (RELEASE_C_ON) {
+    const v = await checklistView(ambassadorId)
+    return !!v && allDone(v.facts)
+  }
   const [required, approved] = await Promise.all([
     prisma.ambassadorOnboardingTask.count({ where: { isActive: true, isRequired: true } }),
     prisma.ambassadorOnboardingProgress.count({

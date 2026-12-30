@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import { RELEASE_C_ON } from '@/lib/release-c-switch'
+import { messageLink } from '@/lib/ambassador-checklist/core'
 import { redirect } from 'next/navigation'
 import prisma from '@/lib/prisma'
 import { inviterRoleOf, journeyPosition, stagePath } from '@/lib/get-involved/core'
@@ -63,6 +65,11 @@ export default async function WelcomePage({ params }: { params: { token: string 
     try { inviteUrl = appUrl(`/join/${await ensureInviteSlug(p.userId)}`) } catch { inviteUrl = null }
   }
   const paid = p.payment?.status === 'COMPLETED'
+  // Release C: an ambassador's first step, the same as in the email and on their home page.
+  const amb = RELEASE_C_ON && user?.role === 'AMBASSADOR'
+    ? await prisma.ambassador.findUnique({ where: { userId: p.userId }, select: { coach: { select: { firstName: true, userId: true } } } })
+    : null
+  const coachTalk = amb ? { coachFirst: amb.coach.firstName?.trim() || null, href: amb.coach.userId ? messageLink('ambassador', amb.coach.userId) : signInPath } : null
   return (
     <WelcomeClient
       firstName={p.firstName}
@@ -74,6 +81,7 @@ export default async function WelcomePage({ params }: { params: { token: string 
       signInPath={signInPath}
       inviter={!!inviterRoleOf(user)}
       inviteOff={inviteOff}
+      coachTalk={coachTalk}
     />
   )
 }

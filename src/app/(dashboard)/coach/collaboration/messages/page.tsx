@@ -5,7 +5,7 @@ import { getDirectMessages, getUsersForDM } from '@/lib/actions/collaboration'
 import { Mail } from 'lucide-react'
 import { MessagesClient } from './messages-client'
 
-export default async function CoachMessagesPage() {
+export default async function CoachMessagesPage({ searchParams }: { searchParams?: { to?: string | string[] } }) {
   const session = await auth()
 
   if (!session || session.user.role !== 'COACH') {
@@ -42,6 +42,7 @@ export default async function CoachMessagesPage() {
       directMessages={directMessages}
       availableUsers={availableUsers}
       userId={session.user.id}
+      openWith={typeof searchParams?.to === 'string' ? searchParams.to : null}
     />
   )
 }

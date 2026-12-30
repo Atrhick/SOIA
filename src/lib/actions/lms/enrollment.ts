@@ -10,6 +10,7 @@ import { readCast } from '@/lib/lessons/device-voices'
 import { readSayAs } from '@/lib/lessons/spoken-text'
 import { isProofTitle } from '@/lib/lms/proof'
 import { readQuizContent, readQuizState, type QuizState } from '@/lib/lms/lesson-quiz'
+import { afterLessonComplete } from '@/lib/ambassador-checklist/server'
 
 const LEARNING_PATHS = ['/coach/learning', '/ambassador/learning']
 
@@ -746,6 +747,8 @@ export async function updateContentProgress(
     }
 
     const courseCompleted = await updateCourseProgress(enrollment.id)
+    // Release C: an ambassador's "Finish your first lesson" step.
+    if (lessonComplete) await afterLessonComplete(session.user.id)
 
     revalidateLearning(course.id)
     return { success: true, isComplete, lessonComplete, courseCompleted }
@@ -850,6 +853,8 @@ export async function markLessonComplete(lessonId: string) {
     }
 
     const courseCompleted = await updateCourseProgress(enrollment.id)
+    // Release C: an ambassador's "Finish your first lesson" step.
+    await afterLessonComplete(session.user.id)
 
     revalidateLearning(course.id)
     return { success: true, courseCompleted }
