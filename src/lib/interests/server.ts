@@ -6,6 +6,7 @@
  * - versions: seeds inserted once, the LIVE version, drafts, publish under a lock.
  * - tally: counts only.
  */
+import { createHash } from 'crypto'
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { INTERESTS_STAGE_1, INTERESTS_STAGE_2, INTERESTS_STAGE_3, INTERESTS_STAGE_4 } from '@/lib/interests-switch'
@@ -159,21 +160,100 @@ export async function inviterIdBySlug(slug: string | null | undefined): Promise<
 
 // ---------- versions ----------
 
+/** Thrown inside a transaction to roll it back and answer with this message. */
+class Refused extends Error {}
+const DRAFT_MOVED = 'The draft has changed since you opened it. Please reload.'
+async function refusable<T>(run: () => Promise<T>): Promise<T | string> {
+  try { return await run() } catch (e) { if (e instanceof Refused) return e.message; throw e }
+}
+
+
 export interface VersionRow { id: string; number: number; status: string; content: InterestContent; revision: number; publishedAt: Date | null; updatedAt: Date }
 
 const asRow = (v: { id: string; number: number; status: string; content: Prisma.JsonValue; revision: number; publishedAt: Date | null; updatedAt: Date }): VersionRow => ({ ...v, content: v.content as unknown as InterestContent })
 
-/** Inserts the starting content once per kind, as version 1 DRAFT, only if that kind has no version at all. */
+/** Same content by value: object keys sorted (jsonb doesn't keep key order), then sha256. */
+export function contentHash(c: unknown): string {
+  const sort = (o: unknown): unknown =>
+    Array.isArray(o) ? o.map(sort) : o && typeof o === 'object' ? Object.fromEntries(Object.keys(o as object).sort().map((k) => [k, sort((o as Record<string, unknown>)[k])])) : o
+  return createHash('sha256').update(JSON.stringify(sort(c))).digest('hex')
+}
+
+/**
+ * Earlier starting words, by hash only (the files are kept in seeds/previous/ for the tests). A draft 1 that still
+ * holds one of these exactly was never touched by anyone, so it can take the new starting words.
+ */
+export const PREVIOUS_SEED_HASHES: Record<InterestKindKey, readonly string[]> = {
+  young: ['c4ae3d7a92c64ec4a957b787718bae75aed19403c437effb0a08b4eed3fdf46c'], // seeds/previous/young-1.json (Dec 30, 2026)
+  coach: ['ff659e4268f1267c38605c16132d8a01d2e79726c963f8d9d8483aa036733ef6'], // seeds/previous/coach-1.json (Dec 30, 2026)
+}
+
+type Tx = Prisma.TransactionClient
+type VersionLite = { id: string; number: number; status: string; publishedAt: Date | null; revision: number; content: Prisma.JsonValue }
+
+/** The kind has exactly one version: number 1, still a draft, never published. Anything else is left alone. */
+async function onlyFirstDraft(tx: Tx, kind: InterestKindKey): Promise<VersionLite | null> {
+  const all = await tx.interestVersion.findMany({ where: { kind: KIND_DB[kind] }, select: { id: true, number: true, status: true, publishedAt: true, revision: true, content: true }, take: 2 })
+  const v = all.length === 1 ? all[0] : null
+  return v && v.number === 1 && v.status === 'DRAFT' && !v.publishedAt ? v : null
+}
+
+/**
+ * The starting content, per kind, under the versions lock:
+ * - no version at all: inserted as version 1 DRAFT;
+ * - only draft 1, never published, still exactly an earlier starting text (nobody changed a word): it takes the new
+ *   starting text, the revision goes up and it's audited. Saves don't take the lock, so it's written only if the
+ *   revision is still the one checked. Edited, live or retired: left alone (see restartFromNewWording).
+ */
 export async function ensureInterestSeeds(userId: string): Promise<void> {
   for (const kind of ['young', 'coach'] as const) {
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'interest-versions-' + kind}))`
       const n = await tx.interestVersion.count({ where: { kind: KIND_DB[kind] } })
-      if (n) return
-      await tx.interestVersion.create({ data: { kind: KIND_DB[kind], number: 1, status: 'DRAFT', content: SEEDS[kind] as unknown as Prisma.InputJsonValue, createdById: userId, updatedById: userId } })
-      await tx.auditLog.create({ data: { userId, action: 'INTEREST_SEEDED', entityType: 'InterestVersion', entityId: kind, details: JSON.stringify({ kind, number: 1 }) } })
+      if (!n) {
+        await tx.interestVersion.create({ data: { kind: KIND_DB[kind], number: 1, status: 'DRAFT', content: SEEDS[kind] as unknown as Prisma.InputJsonValue, createdById: userId, updatedById: userId } })
+        await tx.auditLog.create({ data: { userId, action: 'INTEREST_SEEDED', entityType: 'InterestVersion', entityId: kind, details: JSON.stringify({ kind, number: 1 }) } })
+        return
+      }
+      const v = await onlyFirstDraft(tx, kind)
+      if (!v) return
+      const was = contentHash(v.content)
+      if (!PREVIOUS_SEED_HASHES[kind].includes(was) || was === contentHash(SEEDS[kind])) return
+      const r = await tx.interestVersion.updateMany({
+        where: { id: v.id, status: 'DRAFT', revision: v.revision },
+        data: { content: SEEDS[kind] as unknown as Prisma.InputJsonValue, revision: { increment: 1 }, updatedById: userId },
+      })
+      if (r.count !== 1) return
+      await tx.auditLog.create({ data: { userId, action: 'INTEREST_SEED_UPDATED', entityType: 'InterestVersion', entityId: v.id, details: JSON.stringify({ kind, number: 1, from: was.slice(0, 12), to: contentHash(SEEDS[kind]).slice(0, 12) }) } })
     })
   }
+}
+
+/** For the Assessments list: draft 1 was edited, so it can't take the new starting words by itself. */
+export async function canRestartFromNewWording(kind: InterestKindKey): Promise<boolean> {
+  const v = await onlyFirstDraft(prisma, kind)
+  return !!v && contentHash(v.content) !== contentHash(SEEDS[kind])
+}
+
+/**
+ * "Start again from the new wording": draft 1 (only version, never published) gets the new starting text. Refused if
+ * it changed since the page loaded (revision). The words it had are kept in the audit row.
+ */
+export async function restartFromNewWording(kind: InterestKindKey, id: string, revision: number, userId: string): Promise<true | string> {
+  return refusable(() => prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'interest-versions-' + kind}))`
+    const v = await onlyFirstDraft(tx, kind)
+    if (!v || v.id !== id) return 'This only works while draft 1 is the only version and was never published. Please reload.'
+    if (v.revision !== revision) return DRAFT_MOVED
+    if (contentHash(v.content) === contentHash(SEEDS[kind])) return 'This draft already has the new wording.'
+    const r = await tx.interestVersion.updateMany({
+      where: { id, status: 'DRAFT', revision },
+      data: { content: SEEDS[kind] as unknown as Prisma.InputJsonValue, revision: { increment: 1 }, updatedById: userId },
+    })
+    if (r.count !== 1) throw new Refused(DRAFT_MOVED)
+    await tx.auditLog.create({ data: { userId, action: 'INTEREST_DRAFT_RESTARTED', entityType: 'InterestVersion', entityId: id, details: JSON.stringify({ kind, number: 1, replaced: v.content }) } })
+    return true as const
+  }))
 }
 
 export async function liveVersion(kind: InterestKindKey): Promise<VersionRow | null> {
@@ -231,13 +311,6 @@ export async function makeDraft(kind: InterestKindKey, userId: string): Promise<
     await tx.auditLog.create({ data: { userId, action: 'INTEREST_DRAFT_MADE', entityType: 'InterestVersion', entityId: v.id, details: JSON.stringify({ kind, number: v.number, from: from?.number ?? null }) } })
     return { id: v.id }
   })
-}
-
-/** Thrown inside a transaction to roll it back and answer with this message. */
-class Refused extends Error {}
-const DRAFT_MOVED = 'The draft has changed since you opened it. Please reload.'
-async function refusable<T>(run: () => Promise<T>): Promise<T | string> {
-  try { return await run() } catch (e) { if (e instanceof Refused) return e.message; throw e }
 }
 
 /**

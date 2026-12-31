@@ -468,7 +468,7 @@ function Invite(p: {
         {badge && <div className="mt-6 lg:hidden">{badge}</div>}
         <h3 className="mt-6 text-[20px] font-bold">{v.question}</h3>
         {needsTick && c.contact.adultTick && (
-          // Kept above the choices: "Pick a time now" and "Have X write to me" both need it (stages 3 and 4).
+          // Kept above the choices: booking a time and asking to be written to both need it (stages 3 and 4).
           <div className="mt-3">
             <label className="inline-flex min-h-[44px] items-center gap-3 font-semibold">
               <input type="checkbox" checked={p.adult} onChange={(e) => p.setAdult(e.target.checked)} className="h-5 w-5" />

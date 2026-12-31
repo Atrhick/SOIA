@@ -3,13 +3,13 @@
  * preview and (stage 3) the coach's card. Rules: BUILD-PLAN.md section 4 (tested in result.test.ts).
  *
  * - Level per strength: sum of its two answers. 2-3 low, 4 medium, 5-6 high.
- * - "How you get there": the lower answer of the picked strength (tie: the earlier question); when that is a high
+ * - The advice on what to work on next (`next`): the lower answer of the picked strength (tie: the earlier question); when that is a high
  *   answer, the strength's own `high` lines.
  * - "You've already started": up to three proof lines. First the picked strength's highest line (tie: the earlier
  *   question), then the others by points, then question order. Coach set: the "comes to you" line first, then two.
  *   No lines: `nothingYet`.
  * - Own words: the strength with the lowest result is suggested (tie: the first in the list) and stands in for
- *   "picked" everywhere; the page leads with their sentence and heads the advice "One place to start".
+ *   "picked" everywhere; the page leads with their sentence and heads the advice with `ownNextHeading`.
  */
 import { fill, type Answer, type InterestAnswers, type InterestContent, type Question } from './content'
 
@@ -84,7 +84,7 @@ export function buildResult(c: InterestContent, a: InterestAnswers): InterestRes
     : want.strength!
   const strength = c.strengths.find((s) => s.id === picked)!
 
-  // How you get there: the lower answer of the picked strength; a tie goes to the earlier question (stable sort).
+  // The next line: the lower answer of the picked strength; a tie goes to the earlier question (stable sort).
   const mine = scored.filter((s) => s.strength === picked).sort((x, y) => (x.ans.points ?? 0) - (y.ans.points ?? 0))
   const low = mine[0]?.ans
   const nx = !low || (low.points ?? 0) >= 3 ? strength.high : { next: low.next ?? '', step: low.step ?? '' }

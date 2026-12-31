@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
-import { CLOSED_REASON, ensureInterestSeeds, invitePeople, openingProblems, readInterestSettings, versionList, INTERESTS_FEATURE } from '@/lib/interests/server'
+import { CLOSED_REASON, canRestartFromNewWording, ensureInterestSeeds, invitePeople, openingProblems, readInterestSettings, versionList, INTERESTS_FEATURE } from '@/lib/interests/server'
 import type { InterestKindKey } from '@/lib/interests/content'
 import { INTERESTS_STAGE_2 } from '@/lib/interests-switch'
 import { AssessmentActions, OpenToggle, TeamEmailForm, UseAgainButton } from './assessments-client'
@@ -26,7 +26,8 @@ export default async function AssessmentsAdmin() {
     versionList('young'), versionList('coach'), openingProblems('young'), openingProblems('coach'),
   ])
   const [youngVersions, coachVersions, youngProblems, coachProblems] = rest as [Awaited<ReturnType<typeof versionList>>, Awaited<ReturnType<typeof versionList>>, string[], string[]]
-  const people = await invitePeople()
+  const [people, youngRestart, coachRestart] = await Promise.all([invitePeople(), canRestartFromNewWording('young'), canRestartFromNewWording('coach')])
+  const restart = { young: youngRestart, coach: coachRestart }
   const settings = readInterestSettings(row?.settings)
   const data = { young: { versions: youngVersions, problems: youngProblems, open: settings.youngOpen }, coach: { versions: coachVersions, problems: coachProblems, open: settings.coachOpen } }
 
@@ -66,7 +67,7 @@ export default async function AssessmentsAdmin() {
               <div><dt className="font-semibold text-gray-900">Live</dt><dd className="text-gray-700">{live ? `Version ${live.number}, published ${fmt(live.publishedAt)}` : 'Nothing published yet'}</dd></div>
               <div><dt className="font-semibold text-gray-900">Draft</dt><dd className="text-gray-700">{draft ? `Version ${draft.number}, last changed ${fmt(draft.updatedAt)}` : 'No draft'}</dd></div>
             </dl>
-            <AssessmentActions kind={kind} canAct={canAct} people={people} editor={INTERESTS_STAGE_2} live={live ? { id: live.id, number: live.number } : null} draft={draft ? { id: draft.id, number: draft.number, revision: draft.revision } : null} />
+            <AssessmentActions kind={kind} canAct={canAct} people={people} editor={INTERESTS_STAGE_2} restart={restart[kind]} live={live ? { id: live.id, number: live.number } : null} draft={draft ? { id: draft.id, number: draft.number, revision: draft.revision } : null} />
             {d.versions.length > 0 && (
               <details className="mt-4 text-sm">
                 <summary className="min-h-[44px] cursor-pointer py-2 font-semibold text-gray-900">All versions ({d.versions.length})</summary>

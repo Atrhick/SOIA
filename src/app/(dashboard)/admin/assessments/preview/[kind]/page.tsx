@@ -17,7 +17,7 @@ export default async function InterestPreview({ params, searchParams }: { params
   if (!v) notFound()
   const slug = typeof searchParams.slug === 'string' && searchParams.slug.trim() ? searchParams.slug.trim().slice(0, 120) : null
   const who = await interestReplier(kind, await inviterIdBySlug(slug))
-  // "See the one for coaches" and "Under 18?" open the other preview (same link), never the public page.
+  // The links to the other assessment (coaches, under 18) open the other preview (same link), never the public page.
   const q = slug ? `?slug=${encodeURIComponent(slug)}` : ''
   const links = { young: `/admin/assessments/preview/young${q}`, coach: `/admin/assessments/preview/coach${q}` }
   return (

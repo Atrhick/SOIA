@@ -1,338 +1,338 @@
 {
- "young": [
-  {
-   "name": "Maya",
-   "label": "Newer to this",
-   "text": "I fix phones for my grandmother’s whole street.",
-   "a": {
-    "theme": "unsure",
-    "age": "adult",
-    "want": "start",
-    "s1": 1,
-    "p1": 1,
-    "c1": 2,
-    "s2": 1,
-    "p2": 2,
-    "c2": 2,
-    "block": "where"
-   },
-   "lines": {
-    "eyebrow": "Who you said you want to be",
-    "headline": "Someone who actually starts things",
-    "when": "An ordinary Tuesday, a year from now",
-    "scene": "It’s a little after six. Someone asks what you’ve been up to, and you have an answer. It’s the third thing you tried, and somebody just paid you for it.",
-    "closing": "You weren’t sure it would work. You started anyway. You still don’t always know the next step. You’ve gotten used to trying a small one.",
-    "quote": {
-     "label": "What most people don’t know",
-     "text": "I fix phones for my grandmother’s whole street."
+  "young": [
+    {
+      "name": "Maya",
+      "label": "Newer to this",
+      "text": "I fix phones for my grandmother’s whole street.",
+      "a": {
+        "theme": "unsure",
+        "age": "adult",
+        "want": "start",
+        "s1": 1,
+        "p1": 1,
+        "c1": 2,
+        "s2": 1,
+        "p2": 2,
+        "c2": 2,
+        "block": "where"
+      },
+      "lines": {
+        "eyebrow": "The person you want to be",
+        "headline": "Someone who makes things happen",
+        "when": "Picture a Tuesday a year from now",
+        "scene": "Someone asks what you’ve been up to, and this time you have something to tell them. You tried a few things that didn’t work out. Then you found one you really like, and you’ve stuck with it.",
+        "closing": "A year ago, you weren’t sure you could do any of this, but you started anyway. You still don’t always know what comes next, but now you take one small step and figure it out from there.",
+        "quote": {
+          "label": "Something most people don’t know about you",
+          "text": "I fix phones for my grandmother’s whole street."
+        },
+        "proofs": [
+          "Someone counted on you for something important in the past few months.",
+          "If you can’t do something you promised, you own up to it."
+        ],
+        "nothingYet": null,
+        "levels": [
+          {
+            "name": "Taking action",
+            "label": "Room to grow",
+            "picked": true
+          },
+          {
+            "name": "Speaking up",
+            "label": "Room to grow",
+            "picked": false
+          },
+          {
+            "name": "Following through",
+            "label": "Getting there",
+            "picked": false
+          }
+        ],
+        "next": "You have an idea you like, but you haven’t done anything with it yet. You don’t have to do it all at once. Just start small.",
+        "step": "Ask yourself, “What could I get done on my idea in an hour?” Then do that this week.",
+        "doubt": null
+      }
     },
-    "proofs": [
-     "People have trusted you with something that mattered.",
-     "When something slips, you own up to it."
-    ],
-    "nothingYet": null,
-    "levels": [
-     {
-      "name": "Starting things",
-      "label": "Newer for you",
-      "picked": true
-     },
-     {
-      "name": "Speaking up",
-      "label": "Newer for you",
-      "picked": false
-     },
-     {
-      "name": "Being counted on",
-      "label": "Getting going",
-      "picked": false
-     }
-    ],
-    "next": "Your last good idea is still in your head. What’s next is letting it out while it’s small.",
-    "step": "When I get an idea I like, I’ll write down a version I could finish in one hour. Then I’ll do it.",
-    "doubt": null
-   }
-  },
-  {
-   "name": "Leo",
-   "label": "Partway there",
-   "text": "I’ve written about forty songs.",
-   "a": {
-    "theme": "make",
-    "age": "adult",
-    "want": "speak",
-    "s1": 3,
-    "p1": 2,
-    "c1": 3,
-    "s2": 2,
-    "p2": 2,
-    "c2": 2,
-    "block": "think"
-   },
-   "lines": {
-    "eyebrow": "Who you said you want to be",
-    "headline": "Someone who can talk to anyone",
-    "when": "An ordinary Tuesday, a year from now",
-    "scene": "It’s a little after six. You’re packing an order at the kitchen table. It’s for someone you’ve never met, who heard about you from somebody else.",
-    "closing": "Earlier today you asked someone you’d never met for help. It took one message. You still wonder what people think. It doesn’t stop you now.",
-    "quote": {
-     "label": "What most people don’t know",
-     "text": "I’ve written about forty songs."
+    {
+      "name": "Leo",
+      "label": "Partway there",
+      "text": "I’ve written about forty songs.",
+      "a": {
+        "theme": "make",
+        "age": "adult",
+        "want": "speak",
+        "s1": 3,
+        "p1": 2,
+        "c1": 3,
+        "s2": 2,
+        "p2": 2,
+        "c2": 2,
+        "block": "think"
+      },
+      "lines": {
+        "eyebrow": "The person you want to be",
+        "headline": "Someone who can talk to anyone",
+        "when": "Picture a Tuesday a year from now",
+        "scene": "You’re at the kitchen table, packing an order for someone you’ve never met. They heard about you from another customer.",
+        "closing": "Earlier today, you asked a complete stranger for advice, and it didn’t even feel like a big deal. You still care what people think sometimes. You just don’t let it stop you anymore.",
+        "quote": {
+          "label": "Something most people don’t know about you",
+          "text": "I’ve written about forty songs."
+        },
+        "proofs": [
+          "You might rewrite a message a few times, but you still send it.",
+          "You had an idea, and you tried it out. A lot of ideas never get that far.",
+          "Someone counted on you for something important this week."
+        ],
+        "nothingYet": null,
+        "levels": [
+          {
+            "name": "Taking action",
+            "label": "Already a strength",
+            "picked": false
+          },
+          {
+            "name": "Speaking up",
+            "label": "Getting there",
+            "picked": true
+          },
+          {
+            "name": "Following through",
+            "label": "Already a strength",
+            "picked": false
+          }
+        ],
+        "next": "You already reach out to people. Now try not to overthink it. Your message doesn’t have to be perfect.",
+        "step": "Send one message you’ve been putting off. Read it over once, then hit send.",
+        "doubt": null
+      }
     },
-    "proofs": [
-     "You rewrite the message a few times, and then you still send it.",
-     "You had an idea and tried a small version. A lot of ideas never get that far.",
-     "Someone counted on you this week."
-    ],
-    "nothingYet": null,
-    "levels": [
-     {
-      "name": "Starting things",
-      "label": "Already showing",
-      "picked": false
-     },
-     {
-      "name": "Speaking up",
-      "label": "Getting going",
-      "picked": true
-     },
-     {
-      "name": "Being counted on",
-      "label": "Already showing",
-      "picked": false
-     }
-    ],
-    "next": "You do reach out. What’s next is sending the second draft instead of the sixth.",
-    "step": "When I’ve rewritten a message twice, I’ll send it.",
-    "doubt": null
-   }
-  },
-  {
-   "name": "Dani",
-   "label": "Well on the way, age 17",
-   "text": "I run the snack table at all my brother’s games.",
-   "a": {
-    "theme": "people",
-    "age": "teen",
-    "want": "count",
-    "s1": 3,
-    "p1": 3,
-    "c1": 3,
-    "s2": 3,
-    "p2": 2,
-    "c2": 3,
-    "block": "alone"
-   },
-   "lines": {
-    "eyebrow": "Who you said you want to be",
-    "headline": "Someone people count on",
-    "when": "An ordinary Tuesday, a year from now",
-    "scene": "It’s a little after six, and the room is louder than you planned for. You sold every ticket. Two people who’d never met an hour ago are swapping numbers.",
-    "closing": "A friend needs something by Friday and asks you first, because you do what you say. And you’re not doing it by yourself.",
-    "quote": {
-     "label": "What most people don’t know",
-     "text": "I run the snack table at all my brother’s games."
-    },
-    "proofs": [
-     "Someone counted on you this week.",
-     "You had an idea and tried a small version. A lot of ideas never get that far.",
-     "When you need help, you ask for it."
-    ],
-    "nothingYet": null,
-    "levels": [
-     {
-      "name": "Starting things",
-      "label": "Already showing",
-      "picked": false
-     },
-     {
-      "name": "Speaking up",
-      "label": "Already showing",
-      "picked": false
-     },
-     {
-      "name": "Being counted on",
-      "label": "Already showing",
-      "picked": true
-     }
-    ],
-    "next": "People already lean on you. What’s next is choosing what you say yes to, so you can keep it up.",
-    "step": "When someone asks me for something new, I’ll say “Let me check and tell you tomorrow” before I say yes.",
-    "doubt": null
-   }
-  }
- ],
- "coach": [
-  {
-   "name": "Carol",
-   "label": "Newer to this",
-   "text": "Ask what it costs before you say yes.",
-   "a": {
-    "now": "none",
-    "theme": "money",
-    "want": "saw",
-    "a1": 1,
-    "r1": 1,
-    "u1": 2,
-    "a2": 1,
-    "r2": 2,
-    "u2": 2,
-    "block": "expert"
-   },
-   "lines": {
-    "eyebrow": "Who you said you want to be",
-    "headline": "Someone who spots the good in people early",
-    "when": "An ordinary Tuesday, ten years from now",
-    "scene": "Someone in their late twenties is signing the lease on their first shop. They tell the friend beside them about the night your group went through the numbers.",
-    "closing": "What they remember most is that you asked questions first. You still don’t call yourself an expert. They never needed you to be one.",
-    "quote": {
-     "label": "What you’d tell a 17-year-old",
-     "text": "Ask what it costs before you say yes."
-    },
-    "proofs": [
-     "You call back, even when it’s late.",
-     "You can say, “You know more about this than I do.”",
-     "When someone drops off, you reach out."
-    ],
-    "nothingYet": null,
-    "levels": [
-     {
-      "name": "Seeing people",
-      "label": "Newer for you",
-      "picked": true
-     },
-     {
-      "name": "Being real",
-      "label": "Newer for you",
-      "picked": false
-     },
-     {
-      "name": "Showing up",
-      "label": "Getting going",
-      "picked": false
-     }
-    ],
-    "next": "You see the problem fast, and you want to save them the trouble. What’s next is asking one question first.",
-    "step": "When someone younger tells me a plan, I’ll ask “What made you choose that?” before I say anything else.",
-    "doubt": {
-     "heading": "You said: “I’m not an expert.”",
-     "reply": "You named something you learned the hard way. That’s what you’d bring. The lessons are already written, and you’d practice before you meet a group."
+    {
+      "name": "Dani",
+      "label": "Well on the way, age 17",
+      "text": "I run the snack table at all my brother’s games.",
+      "a": {
+        "theme": "people",
+        "age": "teen",
+        "want": "count",
+        "s1": 3,
+        "p1": 3,
+        "c1": 3,
+        "s2": 3,
+        "p2": 2,
+        "c2": 3,
+        "block": "alone"
+      },
+      "lines": {
+        "eyebrow": "The person you want to be",
+        "headline": "Someone people can count on",
+        "when": "Picture a Tuesday a year from now",
+        "scene": "The event you planned is tonight. It’s sold out, and the room is full. Two people who just met are already trading numbers.",
+        "closing": "Your phone buzzes. It’s a friend who needs help by Friday. They came to you first because they know you’ll come through. And you’re not doing everything by yourself anymore. You’ve found people who have your back.",
+        "quote": {
+          "label": "Something most people don’t know about you",
+          "text": "I run the snack table at all my brother’s games."
+        },
+        "proofs": [
+          "Someone counted on you for something important this week.",
+          "You had an idea, and you tried it out. A lot of ideas never get that far.",
+          "You ask for help when you need it."
+        ],
+        "nothingYet": null,
+        "levels": [
+          {
+            "name": "Taking action",
+            "label": "Already a strength",
+            "picked": false
+          },
+          {
+            "name": "Speaking up",
+            "label": "Already a strength",
+            "picked": false
+          },
+          {
+            "name": "Following through",
+            "label": "Already a strength",
+            "picked": true
+          }
+        ],
+        "next": "People already know they can count on you. Just be careful not to say yes to everything, so you don’t wear yourself out.",
+        "step": "Before you say yes to anything new this week, say, “Let me check and get back to you tomorrow.”",
+        "doubt": null
+      }
     }
-   }
-  },
-  {
-   "name": "Andre",
-   "label": "Partway there",
-   "text": "Call people back, even when it’s bad news.",
-   "a": {
-    "now": "client",
-    "theme": "business",
-    "want": "truth",
-    "a1": 2,
-    "r1": 2,
-    "u1": 3,
-    "a2": 2,
-    "r2": 2,
-    "u2": 3,
-    "block": "time"
-   },
-   "lines": {
-    "eyebrow": "Who you said you want to be",
-    "headline": "Someone who tells the truth and stays",
-    "when": "An ordinary Tuesday, ten years from now",
-    "scene": "Someone in their late twenties is showing a new hire how to price a job. “I learned this the hard way,” they say. “Actually, no. Somebody else did, and told me.”",
-    "closing": "What they remember most is that you told them where you’d gone wrong, and you didn’t leave when it got awkward. You were busy that year, too. You kept one hour a week for them.",
-    "quote": {
-     "label": "What you’d tell a 17-year-old",
-     "text": "Call people back, even when it’s bad news."
+  ],
+  "coach": [
+    {
+      "name": "Carol",
+      "label": "Newer to this",
+      "text": "Ask what it costs before you say yes.",
+      "a": {
+        "now": "none",
+        "theme": "money",
+        "want": "saw",
+        "a1": 1,
+        "r1": 1,
+        "u1": 2,
+        "a2": 1,
+        "r2": 2,
+        "u2": 2,
+        "block": "expert"
+      },
+      "lines": {
+        "eyebrow": "You’d like to be remembered as",
+        "headline": "Someone who believed in people",
+        "when": "Picture a Tuesday ten years from now",
+        "scene": "Someone you once helped is signing the lease on their first shop. They’re telling a friend about the night you went over the numbers with the whole group.",
+        "closing": "What they remember most is that you listened to them and believed in them. You weren’t an expert, and that didn’t matter to them.",
+        "quote": {
+          "label": "Your advice to a 17-year-old",
+          "text": "Ask what it costs before you say yes."
+        },
+        "proofs": [
+          "If you forget to call someone, you still call when you remember.",
+          "You can admit when someone younger knows more about something than you do.",
+          "When someone misses a meeting, you follow up."
+        ],
+        "nothingYet": null,
+        "levels": [
+          {
+            "name": "Listening to people",
+            "label": "Room to grow",
+            "picked": true
+          },
+          {
+            "name": "Being open with people",
+            "label": "Room to grow",
+            "picked": false
+          },
+          {
+            "name": "Being there for people",
+            "label": "Getting there",
+            "picked": false
+          }
+        ],
+        "next": "When you see a problem with someone’s plan, you want to say so right away. But it’s easier for them to hear it if you ask a question first.",
+        "step": "When someone tells you about a plan this week, start by asking, “How did you come up with that?”",
+        "doubt": {
+          "heading": "You said, “I’m not an expert.”",
+          "reply": "You don’t have to be. You’ve learned something the hard way, and that could help a young person. If you coach with us, we’ll give you the lessons, and you’ll practice before you meet your group."
+        }
+      }
     },
-    "proofs": [
-     "Your customers already come to you when things go wrong.",
-     "You’re willing to talk about a mistake once you’ve worked it out.",
-     "When a day gets away from you, you say so and set a new time."
-    ],
-    "nothingYet": null,
-    "levels": [
-     {
-      "name": "Seeing people",
-      "label": "Getting going",
-      "picked": false
-     },
-     {
-      "name": "Being real",
-      "label": "Getting going",
-      "picked": true
-     },
-     {
-      "name": "Showing up",
-      "label": "Already showing",
-      "picked": false
-     }
-    ],
-    "next": "You’ll tell the story once it has a good ending. What’s next is telling one that doesn’t.",
-    "step": "When someone tells me about a mistake, I’ll tell them one of mine before I give any advice.",
-    "doubt": {
-     "heading": "You said: “Time.”",
-     "reply": "It’s one group meeting a week, about an hour, for 12 weeks. You read the lesson first. Then there’s a break, and you decide whether to do it again."
-    }
-   }
-  },
-  {
-   "name": "Ruth",
-   "label": "Well on the way",
-   "text": "You’re allowed to start again.",
-   "a": {
-    "now": "family",
-    "theme": "over",
-    "want": "show",
-    "a1": 3,
-    "r1": 3,
-    "u1": 3,
-    "a2": 3,
-    "r2": 3,
-    "u2": 3,
-    "block": "life"
-   },
-   "lines": {
-    "eyebrow": "Who you said you want to be",
-    "headline": "Someone who shows up every time",
-    "when": "An ordinary Tuesday, ten years from now",
-    "scene": "Someone in their late twenties is reopening after a bad year. “I knew one person who’d started over,” they tell a friend. “So I knew it could be done.”",
-    "closing": "What they remember most is that you were there every week. Your own life was never perfect. They knew that, and they listened anyway.",
-    "quote": {
-     "label": "What you’d tell a 17-year-old",
-     "text": "You’re allowed to start again."
+    {
+      "name": "Andre",
+      "label": "Partway there",
+      "text": "Call people back, even when it’s bad news.",
+      "a": {
+        "now": "client",
+        "theme": "business",
+        "want": "truth",
+        "a1": 2,
+        "r1": 2,
+        "u1": 3,
+        "a2": 2,
+        "r2": 2,
+        "u2": 3,
+        "block": "time"
+      },
+      "lines": {
+        "eyebrow": "You’d like to be remembered as",
+        "headline": "Someone who was honest and never gave up on people",
+        "when": "Picture a Tuesday ten years from now",
+        "scene": "Someone you once helped is showing a new employee how to price a job. “I used to charge way too little,” they say, “until someone showed me how to do it right.” They’re talking about you.",
+        "closing": "What they remember most is that you never gave up on them, and you were honest about your own mistakes. You were busy, but you made time for them.",
+        "quote": {
+          "label": "Your advice to a 17-year-old",
+          "text": "Call people back, even when it’s bad news."
+        },
+        "proofs": [
+          "Your customers come to you when something goes wrong.",
+          "You’re willing to talk about your mistakes.",
+          "If you can’t call when you promised, you send a message that day and set a new time."
+        ],
+        "nothingYet": null,
+        "levels": [
+          {
+            "name": "Listening to people",
+            "label": "Getting there",
+            "picked": false
+          },
+          {
+            "name": "Being open with people",
+            "label": "Getting there",
+            "picked": true
+          },
+          {
+            "name": "Being there for people",
+            "label": "Already a strength",
+            "picked": false
+          }
+        ],
+        "next": "It’s easier to talk about a mistake that turned out okay. But the ones that didn’t can help people too.",
+        "step": "Tell someone younger about a mistake you made and what you’d do differently now.",
+        "doubt": {
+          "heading": "You said, “I don’t have the time.”",
+          "reply": "If you coach with us, you’ll meet with a small group for about an hour a week for 12 weeks. You’ll also need a little time to read each lesson. After the 12 weeks, you can take a break and decide if you want to do it again."
+        }
+      }
     },
-    "proofs": [
-     "Someone younger in your family already comes to you when things go wrong.",
-     "When a day gets away from you, you say so and set a new time.",
-     "You’d ask what made them choose the plan before you pointed at the flaw."
-    ],
-    "nothingYet": null,
-    "levels": [
-     {
-      "name": "Seeing people",
-      "label": "Already showing",
-      "picked": false
-     },
-     {
-      "name": "Being real",
-      "label": "Already showing",
-      "picked": false
-     },
-     {
-      "name": "Showing up",
-      "label": "Already showing",
-      "picked": true
-     }
-    ],
-    "next": "You already keep your word. What’s next is doing it for one young person, week after week.",
-    "step": "I’ll pick one person who’d be glad to hear from me, and I’ll tell them which day I’ll call.",
-    "doubt": {
-     "heading": "You said: “My own life isn’t sorted out.”",
-     "reply": "You’d have lessons to follow, a second adult beside you and a break between groups."
+    {
+      "name": "Ruth",
+      "label": "Well on the way",
+      "text": "You’re allowed to start again.",
+      "a": {
+        "now": "family",
+        "theme": "over",
+        "want": "show",
+        "a1": 3,
+        "r1": 3,
+        "u1": 3,
+        "a2": 3,
+        "r2": 3,
+        "u2": 3,
+        "block": "life"
+      },
+      "lines": {
+        "eyebrow": "You’d like to be remembered as",
+        "headline": "Someone who was always there",
+        "when": "Picture a Tuesday ten years from now",
+        "scene": "Someone you once helped is reopening their business after a rough year. “Someone who helped me had to start over once too,” they tell a friend. “So I figured I could do it.”",
+        "closing": "What they remember most is that you were there every week. You didn’t have it all figured out, and that was okay with them.",
+        "quote": {
+          "label": "Your advice to a 17-year-old",
+          "text": "You’re allowed to start again."
+        },
+        "proofs": [
+          "Someone younger in your family comes to you when something goes wrong.",
+          "If you can’t call when you promised, you send a message that day and set a new time.",
+          "If you saw a problem with a young person’s plan, you’d ask a question before you pointed it out."
+        ],
+        "nothingYet": null,
+        "levels": [
+          {
+            "name": "Listening to people",
+            "label": "Already a strength",
+            "picked": false
+          },
+          {
+            "name": "Being open with people",
+            "label": "Already a strength",
+            "picked": false
+          },
+          {
+            "name": "Being there for people",
+            "label": "Already a strength",
+            "picked": true
+          }
+        ],
+        "next": "You already keep your word. Now reach out to someone who isn’t expecting to hear from you.",
+        "step": "Think of someone who’d love to hear from you. Tell them what day you’ll call, and then call.",
+        "doubt": {
+          "heading": "You said, “I don’t have my own life figured out.”",
+          "reply": "Most of us don’t. If you coach with us, you’ll have lessons to follow and a second adult there every week."
+        }
+      }
     }
-   }
-  }
- ]
+  ]
 }

@@ -133,7 +133,7 @@ const LABELS: Record<string, [section: string, label: string]> = {
   'results.levelsHeading': ['Results page', 'Heading over the strengths and their levels'],
   'results.pickedNote': ['Results page', 'Note beside the strength they picked'],
   'results.suggestedNote': ['Results page', 'Note beside the strength we suggest, when they wrote their own words'],
-  'results.nextHeading': ['Results page', 'Heading over “how you get there”'],
+  'results.nextHeading': ['Results page', 'Heading over the advice on what to work on next'],
   'results.ownNextHeading': ['Results page', 'That same heading, when they wrote their own words'],
   'results.stepHeading': ['Results page', 'Heading over the one thing to try this week'],
   'results.footer': ['Results page', 'Line at the bottom of the results page'],
@@ -220,8 +220,8 @@ function answerLabel(type: string, key: string, sub: string | null, who: string)
     ask: `${who}: what the first message asks about (fills {ask})${NOT_YET}`,
   } as Record<string, string>)[key] ?? null
   if (type === 'scored') return ({
-    proof: `${who}: line under “You’ve already started” when they pick it (can be empty)`,
-    next: `${who}: “How you get there”, when it’s their lowest answer for this strength`,
+    proof: `${who}: line in the list of what they already have going for them, when they pick it (can be empty)`,
+    next: `${who}: the advice on what to work on next, when it’s their lowest answer for this strength`,
     step: `${who}: “One thing to try this week”, when it’s their lowest answer for this strength`,
   } as Record<string, string>)[key] ?? null
   if (type === 'block') {
@@ -229,7 +229,7 @@ function answerLabel(type: string, key: string, sub: string | null, who: string)
     if (key === 'doubt' && sub === 'quote') return `${who}: the doubt in their own words (shown as “You said: …”)`
     if (key === 'doubt' && sub === 'reply') return `${who}: our answer to that doubt`
   }
-  if (type === 'about' && key === 'started') return `${who}: first line under “You’ve already started” when they pick it (can be empty)`
+  if (type === 'about' && key === 'started') return `${who}: first line in the list of what they already have going for them, when they pick it (can be empty)`
   return null
 }
 
@@ -258,7 +258,7 @@ function placeOf(c: InterestContent, path: Path): { section: string; label: stri
       name: `${n}: name (results page, under “Where you are today”)`,
       headline: `${n}: big headline on the results page when it’s their strength`,
       close: `${n}: closing line under the scene when it’s their strength`,
-      'high.next': `${n}: “How you get there”, for someone already strong here`,
+      'high.next': `${n}: the advice on what to work on next, for someone already strong here`,
       'high.step': `${n}: “One thing to try this week”, for someone already strong here`,
     } as Record<string, string>)[path.slice(2).join('.')]
     return l ? { section: 'Strengths and levels', label: l, auto: false } : auto

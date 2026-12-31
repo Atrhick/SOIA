@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import type { InterestKindKey } from '@/lib/interests/content'
-import { CLOSED_REASON, discardDraft, makeDraft, openingProblems, publishDraft, reuseVersion, saveDraft, updateInterestSettings } from '@/lib/interests/server'
+import { CLOSED_REASON, discardDraft, makeDraft, openingProblems, publishDraft, restartFromNewWording, reuseVersion, saveDraft, updateInterestSettings } from '@/lib/interests/server'
 import { INTERESTS_STAGE_2 } from '@/lib/interests-switch'
 
 type Result = { ok: true; message: string } | { ok: false; error: string }
@@ -118,4 +118,17 @@ export async function discardInterestDraft(input: unknown): Promise<Result> {
   if (typeof r === 'string') return { ok: false, error: r }
   revalidatePath('/admin/assessments')
   return { ok: true, message: 'Draft thrown away.' }
+}
+
+/** "Start again from the new wording": draft 1 (never published) gets the new starting text; its edits are replaced. */
+export async function restartInterestDraft(input: unknown): Promise<Result> {
+  if (!INTERESTS_STAGE_2) return { ok: false, error: STAGE_2_OFF }
+  const a = await admin()
+  if ('error' in a) return { ok: false, error: a.error }
+  const p = z.object({ kind: kindSchema, id: z.string().min(1).max(60), revision: z.number().int() }).safeParse(input)
+  if (!p.success) return { ok: false, error: 'Please reload and try again.' }
+  const r = await restartFromNewWording(p.data.kind, p.data.id, p.data.revision, a.id)
+  if (typeof r === 'string') return { ok: false, error: r }
+  revalidatePath('/admin/assessments')
+  return { ok: true, message: 'Draft 1 now has the new wording.' }
 }

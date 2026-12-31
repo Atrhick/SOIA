@@ -120,35 +120,35 @@ describe('every combination of scored answers and every picked strength, both se
 describe('own words, worked out by hand (the part the sample page can’t show)', () => {
   it('young: a tie for the lowest strength goes to the first in the list', () => {
     const c = SEEDS.young
-    // start 1+3=4, speak 1+3=4, count 2+2=4: all tied, so "Starting things" is suggested.
+    // start 1+3=4, speak 1+3=4, count 2+2=4: all tied, so the first strength (start) is suggested.
     const r = buildResult(c, { picks: { theme: 'make', age: 'adult', want: 'own', s1: 's1-3', s2: 's2-3', p1: 'p1-1', p2: 'p2-1', c1: 'c1-3', c2: 'c2-1', block: 'think' }, own: 'Someone who finishes what they start' })!
     expect(r.picked).toBe('start')
     expect(r.headline).toBe('“Someone who finishes what they start”')
-    expect(r.eyebrow).toBe('What you said you’d love to hear')
-    expect(r.closing).toBe('You think back to the sentence you wrote a year ago. It sounds more like you now. You still wonder what people think. It doesn’t stop you now.')
-    expect(r.nextHeading).toBe('One place to start')
+    expect(r.eyebrow).toBe('What you want people to say about you')
+    expect(r.closing).toBe('A year ago, you wrote down what you wanted people to say about you. Now they’re saying it. You still care what people think sometimes. You just don’t let it stop you anymore.')
+    expect(r.nextHeading).toBe('What to work on next')
     // the lower start answer is s1-3 ("It’s still in my head", 1 point)
-    expect(r.next).toBe('Your last good idea is still in your head. What’s next is letting it out while it’s small.')
-    expect(r.step).toBe('When I get an idea I like, I’ll write down a version I could finish in one hour. Then I’ll do it.')
-    expect(r.levels.map((l) => [l.label, l.note])).toEqual([['Getting going', 'This is a good one to start with.'], ['Getting going', null], ['Getting going', null]])
+    expect(r.next).toBe('You have an idea you like, but you haven’t done anything with it yet. You don’t have to do it all at once. Just start small.')
+    expect(r.step).toBe('Ask yourself, “What could I get done on my idea in an hour?” Then do that this week.')
+    expect(r.levels.map((l) => [l.label, l.note])).toEqual([['Getting there', 'This would be a good place to start.'], ['Getting there', null], ['Getting there', null]])
     // proofs: start's best (s2-3, 3 pts), then by points: s2-3 already used, p2-1 (3)... in question order
     expect(r.proofs).toEqual([
-      'You keep going while people can see you’re still learning.',
-      'When someone asks what’s next, you tell them what you’re really thinking.',
-      'People have trusted you with something that mattered.',
+      'You keep going, even when people can see you’re still learning.',
+      'When people ask what’s next for you, you give them a real answer.',
+      'Someone counted on you for something important in the past few months.',
     ])
   })
   it('coach: the lowest strength is suggested, and the "comes to you" line leads', () => {
     const c = SEEDS.coach
-    // saw 3+3=6, truth 1+2=3, show 2+3=5: "Being real" is suggested.
+    // saw 3+3=6, truth 1+2=3, show 2+3=5: truth is suggested.
     const r = buildResult(c, { picks: { theme: 'people', now: 'work', want: 'own', a1: 'a1-3', a2: 'a2-1', r1: 'r1-2', r2: 'r2-2', u1: 'u1-3', u2: 'u2-2', block: 'none' }, own: 'They believed me' })!
     expect(r.picked).toBe('truth')
-    expect(r.closing).toBe('It’s close to what you once hoped they’d say.')
-    expect(r.next).toBe('You keep that answer general. One real mistake could be the most useful thing you tell them.')
+    expect(r.closing).toBe('What they say about you is a lot like what you wrote today.')
+    expect(r.next).toBe('It’s not easy to talk about your mistakes. But hearing about a real mistake may help a young person more than advice would.')
     expect(r.proofs).toEqual([
-      'People at work already come to you when things go wrong.',
-      'You can say, “You know more about this than I do.”',
-      'You’d ask what made them choose the plan before you pointed at the flaw.',
+      'People at work come to you when something goes wrong.',
+      'You can admit when someone younger knows more about something than you do.',
+      'If you saw a problem with a young person’s plan, you’d ask a question before you pointed it out.',
     ])
     expect(r.doubt).toBeNull()
   })

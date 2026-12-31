@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { discardInterestDraft, makeInterestDraft, publishInterestDraft, saveInterestTeamEmail, setInterestOpen, reuseInterestVersion } from '@/lib/actions/interests'
+import { discardInterestDraft, makeInterestDraft, publishInterestDraft, restartInterestDraft, saveInterestTeamEmail, setInterestOpen, reuseInterestVersion } from '@/lib/actions/interests'
 
 const KIND_NAME = { young: 'Young adults', coach: 'Coaches' } as const
 const btn = 'inline-flex min-h-[44px] items-center rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-60'
@@ -24,7 +24,7 @@ function useAct() {
   return { pending, run, note }
 }
 
-export function AssessmentActions({ kind, canAct, live, draft, people, editor }: { kind: 'young' | 'coach'; canAct: boolean; people: { slug: string; label: string }[]; editor: boolean; live: { id: string; number: number } | null; draft: { id: string; number: number; revision: number } | null }) {
+export function AssessmentActions({ kind, canAct, live, draft, people, editor, restart }: { kind: 'young' | 'coach'; canAct: boolean; people: { slug: string; label: string }[]; editor: boolean; restart: boolean; live: { id: string; number: number } | null; draft: { id: string; number: number; revision: number } | null }) {
   const { pending, run, note } = useAct()
   const [slug, setSlug] = useState('')
   const target = draft ?? live
@@ -48,7 +48,9 @@ export function AssessmentActions({ kind, canAct, live, draft, people, editor }:
         {draft && <button type="button" disabled={!canAct || pending} className={editor ? plain : primary} onClick={() => { if (confirm(`Publish draft ${draft.number} of ${KIND_NAME[kind]}? It replaces what visitors see.`)) run(() => publishInterestDraft({ kind, id: draft.id, revision: draft.revision })) }}>Publish draft {draft.number}</button>}
         {draft && editor && <button type="button" disabled={!canAct || pending} className={plain} onClick={() => { if (confirm(`Throw away draft ${draft.number} of ${KIND_NAME[kind]}? Its changes are lost. Visitors never saw it.`)) run(() => discardInterestDraft({ kind, id: draft.id, revision: draft.revision })) }}>Throw away draft</button>}
         {!draft && <button type="button" disabled={!canAct || pending} className={plain} onClick={() => run(() => makeInterestDraft(kind))}>Make a new draft</button>}
+        {draft && editor && restart && <button type="button" disabled={!canAct || pending} className={plain} onClick={() => { if (confirm(`Start draft ${draft.number} of ${KIND_NAME[kind]} again from the new wording? Your edits to this draft will be replaced by the new wording.`)) run(() => restartInterestDraft({ kind, id: draft.id, revision: draft.revision })) }}>Start again from the new wording</button>}
       </div>
+      {draft && editor && restart && <p className="mt-2 text-sm text-gray-700">There is new starting wording. Draft {draft.number} has edits, so it kept its own words.</p>}
       {!canAct && <p className="mt-2 text-sm text-gray-700">Switch back to your own login to publish.</p>}
       {note}
     </div>
