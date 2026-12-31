@@ -212,7 +212,7 @@ export async function ensureInterestSeeds(userId: string): Promise<void> {
       const n = await tx.interestVersion.count({ where: { kind: KIND_DB[kind] } })
       if (!n) {
         await tx.interestVersion.create({ data: { kind: KIND_DB[kind], number: 1, status: 'DRAFT', content: SEEDS[kind] as unknown as Prisma.InputJsonValue, createdById: userId, updatedById: userId } })
-        await tx.auditLog.create({ data: { userId, action: 'INTEREST_SEEDED', entityType: 'InterestVersion', entityId: kind, details: JSON.stringify({ kind, number: 1 }) } })
+        await tx.auditLog.create({ data: { userId, action: 'INTEREST_SEEDED', entityType: 'InterestVersion', entityId: kind, details: JSON.stringify({ kind, number: 1, seed: contentHash(SEEDS[kind]) }) } })
         return
       }
       const v = await onlyFirstDraft(tx, kind)
@@ -224,15 +224,43 @@ export async function ensureInterestSeeds(userId: string): Promise<void> {
         data: { content: SEEDS[kind] as unknown as Prisma.InputJsonValue, revision: { increment: 1 }, updatedById: userId },
       })
       if (r.count !== 1) return
-      await tx.auditLog.create({ data: { userId, action: 'INTEREST_SEED_UPDATED', entityType: 'InterestVersion', entityId: v.id, details: JSON.stringify({ kind, number: 1, from: was.slice(0, 12), to: contentHash(SEEDS[kind]).slice(0, 12) }) } })
+      await tx.auditLog.create({ data: { userId, action: 'INTEREST_SEED_UPDATED', entityType: 'InterestVersion', entityId: v.id, details: JSON.stringify({ kind, number: 1, from: was.slice(0, 12), seed: contentHash(SEEDS[kind]) }) } })
     })
   }
 }
 
-/** For the Assessments list: draft 1 was edited, so it can't take the new starting words by itself. */
+const ORIGIN_ACTIONS = ['INTEREST_SEED_UPDATED', 'INTEREST_DRAFT_RESTARTED', 'INTEREST_DRAFT_MADE']
+
+/**
+ * Which starting words draft 1 began from, by its newest audit row: INTEREST_SEEDED (entityId = kind), or
+ * INTEREST_SEED_UPDATED / INTEREST_DRAFT_RESTARTED / INTEREST_DRAFT_MADE (entityId = the version). Their `seed` is the
+ * hash; an INTEREST_SEEDED row without one is from before hashes were written (the Dec 30, 2026 seed). Unknown = null.
+ */
+async function seedOrigin(tx: Tx, kind: InterestKindKey, versionId: string): Promise<string | null> {
+  const a = await tx.auditLog.findFirst({
+    where: { entityType: 'InterestVersion', OR: [{ action: 'INTEREST_SEEDED', entityId: kind }, { action: { in: ORIGIN_ACTIONS }, entityId: versionId }] },
+    orderBy: { createdAt: 'desc' },
+    select: { action: true, details: true },
+  })
+  if (!a) return null
+  let seed: unknown
+  try { seed = (JSON.parse(a.details ?? '{}') as { seed?: unknown }).seed } catch { return null }
+  if (typeof seed === 'string') return seed
+  return a.action === 'INTEREST_SEEDED' ? PREVIOUS_SEED_HASHES[kind][0] : null
+}
+
+/** Draft 1 began from EARLIER starting words and was edited since, so it couldn't take the new ones by itself. */
+async function restartable(tx: Tx, kind: InterestKindKey, v: VersionLite): Promise<boolean> {
+  const now = contentHash(SEEDS[kind])
+  if (contentHash(v.content) === now) return false
+  const origin = await seedOrigin(tx, kind, v.id)
+  return !!origin && origin !== now && PREVIOUS_SEED_HASHES[kind].includes(origin)
+}
+
+/** For the Assessments list: show "Start again from the new wording". */
 export async function canRestartFromNewWording(kind: InterestKindKey): Promise<boolean> {
   const v = await onlyFirstDraft(prisma, kind)
-  return !!v && contentHash(v.content) !== contentHash(SEEDS[kind])
+  return !!v && (await restartable(prisma, kind, v))
 }
 
 /**
@@ -245,13 +273,13 @@ export async function restartFromNewWording(kind: InterestKindKey, id: string, r
     const v = await onlyFirstDraft(tx, kind)
     if (!v || v.id !== id) return 'This only works while draft 1 is the only version and was never published. Please reload.'
     if (v.revision !== revision) return DRAFT_MOVED
-    if (contentHash(v.content) === contentHash(SEEDS[kind])) return 'This draft already has the new wording.'
+    if (!(await restartable(tx, kind, v))) return 'This draft already started from the new wording, so there is nothing to start again from.'
     const r = await tx.interestVersion.updateMany({
       where: { id, status: 'DRAFT', revision },
       data: { content: SEEDS[kind] as unknown as Prisma.InputJsonValue, revision: { increment: 1 }, updatedById: userId },
     })
     if (r.count !== 1) throw new Refused(DRAFT_MOVED)
-    await tx.auditLog.create({ data: { userId, action: 'INTEREST_DRAFT_RESTARTED', entityType: 'InterestVersion', entityId: id, details: JSON.stringify({ kind, number: 1, replaced: v.content }) } })
+    await tx.auditLog.create({ data: { userId, action: 'INTEREST_DRAFT_RESTARTED', entityType: 'InterestVersion', entityId: id, details: JSON.stringify({ kind, number: 1, seed: contentHash(SEEDS[kind]), replaced: v.content }) } })
     return true as const
   }))
 }
@@ -308,7 +336,7 @@ export async function makeDraft(kind: InterestKindKey, userId: string): Promise<
     const top = await tx.interestVersion.aggregate({ where: { kind: KIND_DB[kind] }, _max: { number: true } })
     const content = (from?.content ?? SEEDS[kind]) as Prisma.InputJsonValue
     const v = await tx.interestVersion.create({ data: { kind: KIND_DB[kind], number: (top._max.number ?? 0) + 1, status: 'DRAFT', content, createdById: userId, updatedById: userId } })
-    await tx.auditLog.create({ data: { userId, action: 'INTEREST_DRAFT_MADE', entityType: 'InterestVersion', entityId: v.id, details: JSON.stringify({ kind, number: v.number, from: from?.number ?? null }) } })
+    await tx.auditLog.create({ data: { userId, action: 'INTEREST_DRAFT_MADE', entityType: 'InterestVersion', entityId: v.id, details: JSON.stringify({ kind, number: v.number, from: from?.number ?? null, ...(from ? {} : { seed: contentHash(SEEDS[kind]) }) }) } })
     return { id: v.id }
   })
 }

@@ -4,8 +4,9 @@ import previousCoach from './seeds/previous/coach-1.json'
 
 // New starting words reach a site where draft 1 already exists, but only if nobody touched it.
 // An in-memory table with the versions lock: a second transaction waits until the first one ends.
+type Audit = { action: string; details: string; entityId: string; entityType: string; at: number }
 type Row = { id: string; kind: string; number: number; status: string; publishedAt: Date | null; revision: number; content: unknown; updatedById: string | null }
-const db = vi.hoisted(() => ({ rows: [] as Row[], audits: [] as { action: string; details: string }[], locks: new Map<string, Promise<void>>(), afterRead: null as null | (() => void) }))
+const db = vi.hoisted(() => ({ rows: [] as Row[], audits: [] as Audit[], locks: new Map<string, Promise<void>>(), afterRead: null as null | (() => void) }))
 vi.mock('@/lib/prisma', () => {
   const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x))
   // jsonb gives keys back in its own order: hand out copies with every object's keys reversed.
@@ -27,7 +28,14 @@ vi.mock('@/lib/prisma', () => {
   }
   const tx = {
     interestVersion: iv,
-    auditLog: { create: vi.fn(async ({ data }: { data: { action: string; details: string } }) => { db.audits.push(data) }) },
+    auditLog: {
+      create: vi.fn(async ({ data }: { data: Omit<Audit, 'at'> }) => { db.audits.push({ ...data, at: db.audits.length }) }),
+      // where { entityType, OR: [{ action, entityId }, { action: { in }, entityId }] }, newest first
+      findFirst: vi.fn(async ({ where }: { where: { entityType: string; OR: { action: string | { in: string[] }; entityId: string }[] } }) => {
+        const hit = db.audits.filter((a) => a.entityType === where.entityType && where.OR.some((o) => a.entityId === o.entityId && (typeof o.action === 'string' ? a.action === o.action : o.action.in.includes(a.action))))
+        return hit.sort((x, y) => y.at - x.at)[0] ?? null
+      }),
+    },
   }
   const p = {
     ...tx,
@@ -67,6 +75,7 @@ import { editProblems, editRefusal } from './editor'
 const PREV = { young: previousYoung, coach: previousCoach }
 const draft1 = (kind: 'YOUNG' | 'COACH', content: unknown, more: Partial<Row> = {}): Row =>
   ({ id: kind === 'YOUNG' ? 'y1' : 'c1', kind, number: 1, status: 'DRAFT', publishedAt: null, revision: 0, content: JSON.parse(JSON.stringify(content)), updatedById: 'seeder', ...more })
+const seededBefore = (entityId: 'young' | 'coach') => db.audits.push({ action: 'INTEREST_SEEDED', entityType: 'InterestVersion', entityId, details: JSON.stringify({ kind: entityId, number: 1 }), at: db.audits.length })
 const edited = <T,>(c: T): T => { const x = JSON.parse(JSON.stringify(c)); x.title = x.title + ' (Pervis)'; return x }
 
 beforeEach(() => { db.rows = []; db.audits = []; db.locks.clear(); db.afterRead = null })
@@ -109,6 +118,7 @@ describe('ensureInterestSeeds', () => {
   })
   it('an edited draft 1 (even one word) is left alone, and offers the button', async () => {
     db.rows = [draft1('YOUNG', edited(PREV.young), { revision: 4 })]
+    seededBefore('young')
     await ensureInterestSeeds('u1')
     expect(db.rows[0]).toMatchObject({ revision: 4, updatedById: 'seeder' })
     expect(contentHash(db.rows[0].content)).toBe(contentHash(edited(PREV.young)))
@@ -149,6 +159,7 @@ describe('ensureInterestSeeds', () => {
 describe('Start again from the new wording', () => {
   it('replaces the edited draft 1, keeps the old words in the audit row', async () => {
     db.rows = [draft1('YOUNG', edited(PREV.young), { revision: 4 })]
+    seededBefore('young')
     expect(await restartFromNewWording('young', 'y1', 4, 'u1')).toBe(true)
     expect(contentHash(db.rows[0].content)).toBe(contentHash(SEEDS.young))
     expect(db.rows[0].revision).toBe(5)
@@ -158,15 +169,17 @@ describe('Start again from the new wording', () => {
   })
   it('refuses if the draft changed since the page loaded', async () => {
     db.rows = [draft1('YOUNG', edited(PREV.young), { revision: 5 })]
+    seededBefore('young')
     expect(await restartFromNewWording('young', 'y1', 4, 'u1')).toMatch(/changed since you opened it/)
     expect(db.rows[0].revision).toBe(5)
-    expect(db.audits).toEqual([])
+    expect(db.audits.map((a) => a.action)).toEqual(['INTEREST_SEEDED'])
   })
   it('refuses a save that lands in between (rolled back, not audited)', async () => {
     db.rows = [draft1('YOUNG', edited(PREV.young), { revision: 4 })]
+    seededBefore('young')
     db.afterRead = () => { db.rows[0].revision = 5 }
     expect(await restartFromNewWording('young', 'y1', 4, 'u1')).toMatch(/changed since you opened it/)
-    expect(db.audits).toEqual([])
+    expect(db.audits.map((a) => a.action)).toEqual(['INTEREST_SEEDED'])
   })
   it('refuses once anything was published, or for another id', async () => {
     db.rows = [draft1('YOUNG', edited(PREV.young), { status: 'RETIRED', publishedAt: new Date() }), { ...draft1('YOUNG', edited(PREV.young)), id: 'y2', number: 2 }]
@@ -174,6 +187,58 @@ describe('Start again from the new wording', () => {
     db.rows = [draft1('YOUNG', edited(PREV.young))]
     expect(await restartFromNewWording('young', 'nope', 0, 'u1')).toMatch(/only works while draft 1/)
     expect(db.audits).toEqual([])
+  })
+})
+
+describe('the button only for a draft that began from EARLIER words', () => {
+  // A save in the editor, as saveDraft does it (no audit row).
+  const save = (c: unknown) => { db.rows[0].content = JSON.parse(JSON.stringify(c)); db.rows[0].revision++ }
+  const refused = async () => {
+    const before = JSON.stringify(db.rows[0]); const n = db.audits.length
+    expect(await restartFromNewWording('young', db.rows[0].id, db.rows[0].revision, 'u1')).toMatch(/already started from the new wording/)
+    expect(JSON.stringify(db.rows[0])).toBe(before)
+    expect(db.audits).toHaveLength(n)
+  }
+  it('empty site, then an edit: nothing shown, the action refuses', async () => {
+    await ensureInterestSeeds('u1')
+    db.rows = db.rows.filter((r) => r.kind === 'YOUNG')
+    save(edited(SEEDS.young))
+    expect(await canRestartFromNewWording('young')).toBe(false)
+    await refused()
+  })
+  it('untouched old draft takes the new words, then an edit: nothing shown, refuses', async () => {
+    db.rows = [draft1('YOUNG', PREV.young)]
+    seededBefore('young')
+    await ensureInterestSeeds('u1')
+    save(edited(SEEDS.young))
+    expect(await canRestartFromNewWording('young')).toBe(false)
+    await refused()
+  })
+  it('edited old draft, started again, then edited: nothing shown, refuses', async () => {
+    db.rows = [draft1('YOUNG', edited(PREV.young))]
+    seededBefore('young')
+    expect(await canRestartFromNewWording('young')).toBe(true)
+    expect(await restartFromNewWording('young', 'y1', 0, 'u1')).toBe(true)
+    save(edited(SEEDS.young))
+    expect(await canRestartFromNewWording('young')).toBe(false)
+    await refused()
+  })
+  it('edited old draft: shown (a SEEDED row from before hashes counts as the Dec 30 seed)', async () => {
+    db.rows = [draft1('YOUNG', edited(PREV.young))]
+    seededBefore('young')
+    expect(await canRestartFromNewWording('young')).toBe(true)
+  })
+  it('no audit row to tell where it began: nothing shown', async () => {
+    db.rows = [draft1('YOUNG', edited(PREV.young))]
+    expect(await canRestartFromNewWording('young')).toBe(false)
+    await refused()
+  })
+  it('a SEEDED row of an earlier, thrown-away draft 1 is outranked by the newest one', async () => {
+    seededBefore('young')
+    await ensureInterestSeeds('u1') // empty site again: seeded with the new hash
+    db.rows = db.rows.filter((r) => r.kind === 'YOUNG')
+    save(edited(SEEDS.young))
+    expect(await canRestartFromNewWording('young')).toBe(false)
   })
 })
 
