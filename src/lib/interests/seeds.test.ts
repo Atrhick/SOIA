@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import previousYoung from './seeds/previous/young-1.json'
 import previousCoach from './seeds/previous/coach-1.json'
+import previousYoung2 from './seeds/previous/young-2.json'
+import previousCoach2 from './seeds/previous/coach-2.json'
 
 // New starting words reach a site where draft 1 already exists, but only if nobody touched it.
 // An in-memory table with the versions lock: a second transaction waits until the first one ends.
@@ -59,12 +61,19 @@ vi.mock('@/lib/interests-switch', () => ({ INTERESTS_STAGE_1: true, INTERESTS_ST
 vi.mock('@/lib/coach-path/safety-page-server', () => ({ loadSafetyPage: vi.fn() }))
 vi.mock('@/lib/get-involved/server', () => ({ userDisplayName: vi.fn(async () => ({ full: 'Alex Admin' })) }))
 vi.mock('@/lib/get-involved/offer', () => ({ getInviteProfile: vi.fn() }))
-// Until the new wording is in seeds/*.json, stand in a new seed with one word changed (same shape).
+// Until the new wording is in seeds/*.json, stand in a new seed like the real change: the typed last question and
+// its two buttons gone (10 questions), one word changed.
 vi.mock('./content', async (orig) => {
   const m = await orig<typeof import('./content')>()
-  const same = JSON.stringify(m.SEEDS.young) === JSON.stringify(previousYoung)
-  if (!same) return m
-  const change = <T,>(c: T): T => { const x = JSON.parse(JSON.stringify(c)); x.ui.seePage = 'See what you got'; return x }
+  const olds = [await import('./seeds/previous/young-1.json'), await import('./seeds/previous/young-2.json')].map((x) => JSON.stringify(x.default))
+  if (!olds.includes(JSON.stringify(m.SEEDS.young))) return m
+  const change = <T,>(c: T): T => {
+    const x = JSON.parse(JSON.stringify(c))
+    x.questions = x.questions.filter((q: { type: string }) => q.type !== 'text')
+    delete x.ui.seePage; delete x.ui.skip
+    x.ui.back = 'Go back'
+    return x
+  }
   return { ...m, SEEDS: { young: change(m.SEEDS.young), coach: change(m.SEEDS.coach) } }
 })
 
@@ -242,13 +251,53 @@ describe('the button only for a draft that began from EARLIER words', () => {
   })
 })
 
-describe('undo (the code goes back, the new words stay in the database)', () => {
-  it('the new words have the old shape, so the old editor and pages read them', () => {
+describe('the words live since 44c7b8e (second seed, 11 questions)', () => {
+  const PREV2 = { young: previousYoung2, coach: previousCoach2 }
+  it('are listed as an earlier seed', () => {
+    expect(PREVIOUS_SEED_HASHES.young).toContain(contentHash(previousYoung2))
+    expect(PREVIOUS_SEED_HASHES.coach).toContain(contentHash(previousCoach2))
+  })
+  it('an untouched draft 1 with them takes the new words once', async () => {
+    db.rows = [draft1('YOUNG', PREV2.young), draft1('COACH', PREV2.coach)]
+    await ensureInterestSeeds('u1')
+    expect(db.rows.map((r) => contentHash(r.content))).toEqual([contentHash(SEEDS.young), contentHash(SEEDS.coach)])
+    await ensureInterestSeeds('u1')
+    expect(db.audits.filter((a) => a.action === 'INTEREST_SEED_UPDATED')).toHaveLength(2)
+  })
+  it('an edited draft 1 that began from them (seeded by 44c7b8e, with its hash) keeps its words and gets the button', async () => {
+    db.rows = [draft1('YOUNG', edited(PREV2.young), { revision: 2 })]
+    db.audits.push({ action: 'INTEREST_SEED_UPDATED', entityType: 'InterestVersion', entityId: 'y1', details: JSON.stringify({ kind: 'young', number: 1, seed: contentHash(previousYoung2) }), at: 0 })
+    await ensureInterestSeeds('u1')
+    expect(contentHash(db.rows[0].content)).toBe(contentHash(edited(PREV2.young)))
+    expect(await canRestartFromNewWording('young')).toBe(true)
+    expect(await restartFromNewWording('young', 'y1', 2, 'u1')).toBe(true)
+    expect(contentHash(db.rows[0].content)).toBe(contentHash(SEEDS.young))
+  })
+})
+
+describe('11 and 10 questions side by side', () => {
+  it('the new seeds have no typed question, 10 questions, and no seePage / skip', () => {
     for (const k of ['young', 'coach'] as const) {
-      expect(editRefusal(PREV[k] as never, SEEDS[k])).toBeNull()
-      expect(editRefusal(SEEDS[k], PREV[k])).toBeNull()
-      expect(contentProblems(SEEDS[k])).toEqual([])
-      expect(editProblems(SEEDS[k])).toEqual([])
+      expect(SEEDS[k].questions).toHaveLength(10)
+      expect(SEEDS[k].questions.some((q) => q.type === 'text')).toBe(false)
+      expect(SEEDS[k].ui.seePage).toBeUndefined()
+      expect(SEEDS[k].ui.skip).toBeUndefined()
     }
+  })
+  it('an edited 11-question draft stays valid and publishable; the 10-question one too', () => {
+    for (const k of ['young', 'coach'] as const) {
+      for (const c of [PREV[k], previousYoung2, edited(PREV[k]), SEEDS[k]]) {
+        if ((c as { kind: string }).kind !== k) continue
+        expect(contentProblems(c)).toEqual([])
+        expect(editProblems(c as never)).toEqual([])
+      }
+    }
+  })
+  it('the editor accepts word changes on either, and never turns one into the other', () => {
+    const intro = <T,>(c: T): T => ({ ...c, intro: (c as { intro: string }).intro + ' More.' })
+    expect(editRefusal(PREV.young as never, intro(PREV.young))).toBeNull()
+    expect(editRefusal(SEEDS.young, intro(SEEDS.young))).toBeNull()
+    expect(editRefusal(PREV.young as never, SEEDS.young)).not.toBeNull()
+    expect(editRefusal(SEEDS.young, PREV.young)).not.toBeNull()
   })
 })

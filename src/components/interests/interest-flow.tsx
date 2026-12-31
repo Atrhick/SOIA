@@ -168,17 +168,26 @@ export function InterestFlow(p: InterestFlowProps) {
     const chosen = question.answers?.find((a) => a.id === answerId)
     if (!s.started) count('STARTED')
     if (question.type === 'want' && chosen?.own) { setS((x) => ({ ...x, answers, started: true })); return }
+    advance(qi, answers)
+  }
+
+  /** After question `qi`: the next question, or (it was the last, a tap question) the results. */
+  const advance = (qi: number, answers: InterestAnswers) => {
     const ni = qi + 1
-    if (c.questions[ni]) count(`Q:${c.questions[ni].id}`)
+    if (!c.questions[ni]) { finish(answers); return }
+    count(`Q:${c.questions[ni].id}`)
     go({ answers, i: ni, at: 'quiz', started: true })
   }
 
-  const finish = (text: string) => {
-    const answers = { ...s.answers, text: text.trim() }
+  /** The results. Counted once per visit (Back and a second tap don't count again: `count` skips what's counted). */
+  const finish = (given: InterestAnswers) => {
+    // Without a typed question, a typed text left in saved answers is dropped (it's never shown either way).
+    const answers: InterestAnswers = { ...given }
+    if (!c.questions.some((x) => x.type === 'text')) delete answers.text
     if (!buildResult(c, answers)) return
     count('FINISHED')
     if (c.questions.some((x) => x.type === 'want' && x.answers?.find((a) => a.id === answers.picks[x.id])?.own)) count('OWN_WORDS')
-    go({ answers, at: 'result' })
+    go({ answers, at: 'result', started: true })
   }
 
   const back = () => {
@@ -262,7 +271,7 @@ export function InterestFlow(p: InterestFlowProps) {
             </div>
             <p className="sr-only" aria-live="polite">{announce}</p>
             {q.type === 'text' ? (
-              <TextQuestion key={q.id} q={q} c={c} initial={s.answers.text ?? ''} headingRef={heading} onDone={finish} />
+              <TextQuestion key={q.id} q={q} c={c} initial={s.answers.text ?? ''} headingRef={heading} onDone={(t) => finish({ ...s.answers, text: t.trim() })} />
             ) : (
               <>
                 <h2 ref={heading} tabIndex={-1} className="mt-5 text-[25px] font-bold leading-tight focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-[34px]">{q.text}</h2>
@@ -272,11 +281,7 @@ export function InterestFlow(p: InterestFlowProps) {
                   ))}
                 </div>
                 {ownOpen && (
-                  <OwnWords key={`own-${q.id}`} c={c} initial={s.answers.own ?? ''} onDone={(own) => {
-                    const ni = s.i + 1
-                    if (c.questions[ni]) count(`Q:${c.questions[ni].id}`)
-                    go({ answers: { ...s.answers, own }, i: ni })
-                  }} />
+                  <OwnWords key={`own-${q.id}`} c={c} initial={s.answers.own ?? ''} onDone={(own) => advance(s.i, { ...s.answers, own })} />
                 )}
               </>
             )}
@@ -355,7 +360,6 @@ export function InterestFlow(p: InterestFlowProps) {
           <div>
             <h2 className="text-[26px] font-bold sm:text-[38px]">{result.nextHeading}</h2>
             <p className="mt-3">{result.next}</p>
-            {result.doubt && (<><h3 className="mt-5 text-[20px] font-bold">{result.doubt.heading}</h3><p className="mt-3">{result.doubt.reply}</p></>)}
           </div>
           <div className="rounded-[22px] bg-[var(--mark)] p-5 text-[#101a2b] sm:p-8">
             <h3 className="text-[20px] font-bold">{result.stepHeading}</h3>
@@ -369,7 +373,7 @@ export function InterestFlow(p: InterestFlowProps) {
 
       <section className="px-4 py-8 sm:px-[5vw] sm:py-14" aria-labelledby="invite-h">
         <div className="mx-auto max-w-[1120px]">
-          <Invite c={c} kind={kind} age={age} pick={s.pick} person={p.person} replyBy={p.replyBy} slug={p.preview ? null : p.slug} via={p.preview ? null : p.via} links={links}
+          <Invite c={c} kind={kind} age={age} doubt={result.doubt} pick={s.pick} person={p.person} replyBy={p.replyBy} slug={p.preview ? null : p.slug} via={p.preview ? null : p.via} links={links}
             adult={adult} setAdult={setAdult} takesOpen={takesOpen} setTakesOpen={setTakesOpen}
             onPick={(pick) => setS((x) => ({ ...x, pick }))}
             lock={(a) => { const n = nextLock(lock, a as AgeBand | null); if (n !== lock) { setLock(n); writeAgeLock(sessionStorage, lockKey, n) } }} />
@@ -410,15 +414,15 @@ function TextQuestion({ q, c, initial, headingRef, onDone }: { q: Question; c: I
       {q.hint && <p className="mt-3 text-[15px]">{q.hint}</p>}
       <input id="f-text" type="text" value={v} maxLength={q.maxLength ?? 140} onChange={(e) => setV(e.target.value)} autoComplete="off" className="mt-2 w-full rounded-[14px] bg-white px-[18px] py-[15px] text-[17px] text-[#101a2b]" />
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button type="submit" className={goBtn}>{c.ui.seePage}</button>
-        <button type="button" onClick={() => onDone('')} className={linkBtn}>{c.ui.skip}</button>
+        <button type="submit" className={goBtn}>{c.ui.seePage ?? ''}</button>
+        <button type="button" onClick={() => onDone('')} className={linkBtn}>{c.ui.skip ?? ''}</button>
       </div>
     </form>
   )
 }
 
 function Invite(p: {
-  c: InterestContent; kind: InterestKindKey; age: string | null; pick: Pick; person: InterestPerson | null; replyBy: 'COACH' | 'TEAM'; slug: string | null; via: string | null
+  c: InterestContent; kind: InterestKindKey; age: string | null; doubt: InterestResult['doubt']; pick: Pick; person: InterestPerson | null; replyBy: 'COACH' | 'TEAM'; slug: string | null; via: string | null
   adult: boolean; setAdult: (v: boolean) => void; takesOpen: boolean; setTakesOpen: (v: boolean) => void
   links: Record<InterestKindKey, string>
   onPick: (p: Pick) => void; lock: (age: string | null) => void
@@ -430,14 +434,25 @@ function Invite(p: {
   // Rule 4: once the under-16 or the parent step has been seen, a changed age in this tab doesn't open the adult path.
   useEffect(() => { if (p.age === 'u16' || p.age === 'teen') p.lock(p.age) })
   const notThis = showNotThisPerson({ kind: p.kind, age: p.age as never, replyBy: p.replyBy })
+  // "You said, ..." and our reply. Young adults: above the invitation's heading, whatever their age. Coaches: after
+  // the opening paragraph and the fee line, before the question (the replies are written to be read there).
+  // No doubt picked ("Nothing really"): nothing, and no gap.
+  const said = p.doubt && (
+    <div data-doubt className={p.kind === 'young' ? 'mb-8' : 'mt-6'}>
+      <h3 className="text-[20px] font-bold">{p.doubt.heading}</h3>
+      <p className="mt-3">{p.doubt.reply}</p>
+    </div>
+  )
+  const before = p.kind === 'young' ? said : null
   const badge = p.person && <div className="rounded-2xl bg-[#f3f1ee] p-4 text-[#101a2b]"><PersonBadge person={p.person} notThis={notThis} clamp={false} content={c} dark={false} /></div>
 
   if (p.kind === 'young' && p.age === 'u16' && v.under16) {
-    return <div><h2 id="invite-h" className="text-[26px] font-bold sm:text-[38px]">{v.under16.heading}</h2><p className="mt-3">{v.under16.text}</p></div>
+    return <div>{before}<h2 id="invite-h" className="text-[26px] font-bold sm:text-[38px]">{v.under16.heading}</h2><p className="mt-3">{v.under16.text}</p></div>
   }
   if (p.kind === 'young' && p.age === 'older' && v.over24) {
     return (
       <div>
+        {before}
         <h2 id="invite-h" className="text-[26px] font-bold sm:text-[38px]">{v.over24.heading}</h2>
         <p className="mt-3">{v.over24.text}</p>
         <a href={`${p.links.coach}${slugPath}${qs}`} className={`mt-4 inline-flex ${softBtn} bg-[#f3f1ee] text-[#101a2b]`}>{v.over24.button}</a>
@@ -453,9 +468,11 @@ function Invite(p: {
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div>
+        {before}
         <h2 id="invite-h" className="text-[26px] font-bold sm:text-[38px]">{v.heading}</h2>
         <p className="mt-3">{v.text}</p>
         {v.price && <p className="mt-3 font-semibold">{v.price}</p>}
+        {p.kind === 'coach' && said}
         {v.takes && (
           <div className="mt-3">
             <button type="button" aria-expanded={p.takesOpen} onClick={() => p.setTakesOpen(!p.takesOpen)} className={pillBtn}>{v.takes.button}</button>

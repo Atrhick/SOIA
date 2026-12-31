@@ -184,8 +184,14 @@ export function contentHash(c: unknown): string {
  * holds one of these exactly was never touched by anyone, so it can take the new starting words.
  */
 export const PREVIOUS_SEED_HASHES: Record<InterestKindKey, readonly string[]> = {
-  young: ['c4ae3d7a92c64ec4a957b787718bae75aed19403c437effb0a08b4eed3fdf46c'], // seeds/previous/young-1.json (Dec 30, 2026)
-  coach: ['ff659e4268f1267c38605c16132d8a01d2e79726c963f8d9d8483aa036733ef6'], // seeds/previous/coach-1.json (Dec 30, 2026)
+  young: [
+    'c4ae3d7a92c64ec4a957b787718bae75aed19403c437effb0a08b4eed3fdf46c', // seeds/previous/young-1.json (Dec 30, 2026, 11 questions)
+    'c7d33f20f9e41c59b075bf73e9d4cdf47b2fed30e733995143bf6ab006ea8605', // seeds/previous/young-2.json (Dec 31, 2026, 44c7b8e, 11 questions)
+  ],
+  coach: [
+    'ff659e4268f1267c38605c16132d8a01d2e79726c963f8d9d8483aa036733ef6', // seeds/previous/coach-1.json (Dec 30, 2026, 11 questions)
+    '2d7596b9314937fe5e26339d556a9b0fa409313078107ca6ef64172d5cb22a18', // seeds/previous/coach-2.json (Dec 31, 2026, 44c7b8e, 11 questions)
+  ],
 }
 
 type Tx = Prisma.TransactionClient

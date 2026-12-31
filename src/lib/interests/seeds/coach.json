@@ -12,21 +12,21 @@
  "strengths": [
   {
    "id": "saw",
-   "name": "Listening to people",
+   "name": "Building people up",
    "headline": "Someone who believed in people",
    "close": "What they remember most is that you listened to them and believed in them.",
    "high": {
-    "next": "You already listen before you give advice. Now tell people the good things you see in them.",
-    "step": "When you see someone do something well this week, tell them exactly what you noticed."
+    "next": "You ask questions before you judge, and you remind people what they can do. Now trust someone with something bigger.",
+    "step": "Ask someone younger to take the lead on something this week, and let them do it their way."
    }
   },
   {
    "id": "truth",
    "name": "Being open with people",
    "headline": "Someone who was honest and never gave up on people",
-   "close": "What they remember most is that you never gave up on them, and you were honest about your own mistakes.",
+   "close": "What they remember most is that you told them the truth and never gave up on them.",
    "high": {
-    "next": "You’re already open about your mistakes. Now give other people more room to talk about theirs.",
+    "next": "You tell people the truth, even about your own mistakes. Now give them more room to talk about theirs.",
     "step": "When someone tells you about a mistake this week, ask, “What happened next?” before you share your own story."
    }
   },
@@ -70,16 +70,16 @@
     },
     {
      "id": "over",
-     "text": "How to start over",
+     "text": "How to start over after a setback",
      "scene": "Someone you once helped is reopening their business after a rough year. “Someone who helped me had to start over once too,” they tell a friend. “So I figured I could do it.”",
-     "label": "starting over",
+     "label": "starting over after a setback",
      "drawing": "coach-over"
     },
     {
      "id": "craft",
-     "text": "A trade or skill",
+     "text": "How to do a job or trade well",
      "scene": "Someone you once helped is training a new employee. At the hard part, they slow down and say, “The person who taught me never rushed me through this.”",
-     "label": "a trade or skill",
+     "label": "doing a job or trade well",
      "drawing": "coach-craft"
     }
    ]
@@ -87,27 +87,27 @@
   {
    "id": "now",
    "type": "about",
-   "text": "Who comes to you when something goes wrong?",
+   "text": "Who comes to you most often when they need help with a problem?",
    "answers": [
     {
      "id": "family",
-     "text": "Someone younger in my family",
-     "started": "Someone younger in your family comes to you when something goes wrong."
+     "text": "Someone in my family",
+     "started": "Your family comes to you when they need help with a problem."
     },
     {
      "id": "work",
      "text": "Someone at work",
-     "started": "People at work come to you when something goes wrong."
+     "started": "People at work come to you when they need help with a problem."
     },
     {
      "id": "friend",
      "text": "A friend or neighbor",
-     "started": "Your friends and neighbors come to you when something goes wrong."
+     "started": "Your friends and neighbors come to you when they need help with a problem."
     },
     {
      "id": "client",
      "text": "A customer or client",
-     "started": "Your customers come to you when something goes wrong."
+     "started": "Your customers come to you when they need help with a problem."
     },
     {
      "id": "none",
@@ -119,7 +119,7 @@
   {
    "id": "want",
    "type": "want",
-   "text": "It’s ten years from now, and someone you helped is telling their story. What do you hope they say about you?",
+   "text": "It’s ten years from now, and someone you helped is telling a friend about you. What do you hope they say?",
    "answers": [
     {
      "id": "saw",
@@ -147,13 +147,13 @@
    "id": "a1",
    "type": "scored",
    "strength": "saw",
-   "text": "A 19-year-old tells you about their plan, and you can already see a problem with it. What do you do first?",
+   "text": "A 19-year-old tells you their plan for starting a business, and you can already see a problem with it. What do you do first?",
    "answers": [
     {
      "id": "a1-1",
-     "text": "Tell them about a time it happened to me",
+     "text": "Tell them about a time something like that went wrong for me",
      "points": 2,
-     "proof": "If you saw a problem with a young person’s plan, you’d tell them about a time it happened to you.",
+     "proof": "If you saw a problem with a young person’s plan, you’d tell them about a time something like that went wrong for you.",
      "next": "When you see a problem with someone’s plan, it’s natural to tell your own story. It’ll help more if you hear what they’re thinking first.",
      "step": "When someone tells you about a plan this week, ask a question before you share your own story."
     },
@@ -167,7 +167,7 @@
     },
     {
      "id": "a1-3",
-     "text": "Ask how they came up with it",
+     "text": "Ask how they came up with the plan",
      "points": 3,
      "proof": "If you saw a problem with a young person’s plan, you’d ask a question before you pointed it out.",
      "next": "",
@@ -179,11 +179,11 @@
    "id": "r1",
    "type": "scored",
    "strength": "truth",
-   "text": "A young person asks you about the biggest mistake you’ve made. What do you tell them?",
+   "text": "A young person asks you about the biggest mistake you’ve made. What would you tell them?",
    "answers": [
     {
      "id": "r1-1",
-     "text": "What I did wrong and what I’d do differently",
+     "text": "I’d tell them what I did wrong and what I’d do differently",
      "points": 3,
      "proof": "If a young person asked about your biggest mistake, you’d tell them what you did wrong and what you’d do differently.",
      "next": "",
@@ -191,7 +191,7 @@
     },
     {
      "id": "r1-2",
-     "text": "Not much. I’d keep it general",
+     "text": "I’d say everyone makes mistakes and leave it at that",
      "points": 1,
      "proof": "",
      "next": "It’s not easy to talk about your mistakes. But hearing about a real mistake may help a young person more than advice would.",
@@ -199,7 +199,7 @@
     },
     {
      "id": "r1-3",
-     "text": "I’d pick one that turned out okay",
+     "text": "I’d tell them about a smaller mistake that turned out okay",
      "points": 2,
      "proof": "You’re willing to talk about your mistakes.",
      "next": "It’s easier to talk about a mistake that turned out okay. But the ones that didn’t can help people too.",
@@ -211,31 +211,31 @@
    "id": "u1",
    "type": "scored",
    "strength": "show",
-   "text": "You said you’d call someone on Thursday, but the day got away from you. What do you do?",
+   "text": "You told a friend you’d call tonight, but you’re worn out after a long day. What do you do?",
    "answers": [
     {
      "id": "u1-1",
-     "text": "Nothing. They’ll understand",
+     "text": "Wait until I have more energy",
      "points": 1,
      "proof": "",
-     "next": "Everyone has days that get away from them. But if you can’t make a call you promised, a quick message lets the person know you didn’t forget.",
-     "step": "Is there a call you’ve been meaning to make? Send that person a quick message today and set a time to talk."
+     "next": "Everyone gets worn out. But if you wait until you have more energy, the call may never happen. Even a short one lets the person know you were thinking of them.",
+     "step": "Is there a call you’ve been meaning to make? Make it this week, even if you only have five minutes."
     },
     {
      "id": "u1-2",
-     "text": "Message them that day and set a new time",
+     "text": "Call anyway, even if it’s short",
      "points": 3,
-     "proof": "If you can’t call when you promised, you send a message that day and set a new time.",
+     "proof": "When you say you’ll call, you call, even after a long day.",
      "next": "",
      "step": ""
     },
     {
      "id": "u1-3",
-     "text": "Call them when I remember",
+     "text": "Send a message and call tomorrow",
      "points": 2,
-     "proof": "If you forget to call someone, you still call when you remember.",
-     "next": "If you forget to call someone, calling late is better than not calling at all. Sending a message the same day is even better.",
-     "step": "Is there a call you’ve been meaning to make? Send that person a quick message today and set a time to talk."
+     "proof": "If you can’t call when you promised, you let the person know.",
+     "next": "Sending a message is a good start. But a five-minute call tonight can mean more than a long one tomorrow.",
+     "step": "Is there a call you’ve been meaning to make? Make it this week, even if you only have five minutes."
     }
    ]
   },
@@ -243,31 +243,31 @@
    "id": "a2",
    "type": "scored",
    "strength": "saw",
-   "text": "You’re talking with someone younger, and they suddenly get quiet. What do you do?",
+   "text": "A young person has a job interview tomorrow, and they tell you, “I don’t think I can do this.” What do you do first?",
    "answers": [
     {
      "id": "a2-1",
-     "text": "Give them a minute, then ask a question",
+     "text": "Remind them of something hard they’ve already done",
      "points": 3,
-     "proof": "When someone gets quiet, you give them a minute before you ask a question.",
+     "proof": "When a young person doubts themselves, you remind them of what they’ve already done.",
      "next": "",
      "step": ""
     },
     {
      "id": "a2-2",
-     "text": "Change the subject to something easier",
+     "text": "Tell them I know they can do it",
      "points": 2,
-     "proof": "You notice when a conversation gets hard for someone, and you try to help.",
-     "next": "It’s kind to change the subject when a conversation gets hard. But sometimes it helps more to wait a little first.",
-     "step": "When someone gets quiet in a conversation this week, count to seven in your head before you say anything."
+     "proof": "When a young person doubts themselves, you tell them you believe in them.",
+     "next": "It means a lot to hear, “I know you can do it.” It means even more when you say why you think so.",
+     "step": "Think of someone who’s facing something hard. Tell them you know they can do it, and tell them why you think so."
     },
     {
      "id": "a2-3",
-     "text": "Give them some advice",
+     "text": "Give them tips for the interview",
      "points": 1,
      "proof": "",
-     "next": "When someone gets quiet, it’s natural to want to fill the silence. But if you wait a little longer, they may tell you what’s really on their mind.",
-     "step": "When someone gets quiet in a conversation this week, count to seven in your head before you say anything."
+     "next": "Tips can help. But when someone doubts themselves, they may need to hear what they’re already good at first.",
+     "step": "When someone doubts themselves this week, tell them one thing you’ve seen them do well."
     }
    ]
   },
@@ -275,29 +275,29 @@
    "id": "r2",
    "type": "scored",
    "strength": "truth",
-   "text": "You’re talking with a young person who knows more about the subject than you do. What do you do?",
+   "text": "A young person shows you a speech they wrote, and it still needs a lot of work. They ask what you think. What do you do?",
    "answers": [
     {
      "id": "r2-1",
-     "text": "Talk about something I know instead",
+     "text": "Tell them it’s great, so they don’t get discouraged",
      "points": 1,
      "proof": "",
-     "next": "It’s natural to stick with what you know. But letting a young person teach you something shows that you respect them.",
-     "step": "Ask someone younger to teach you something they’re good at. Say, “Can you show me how to do that?”"
+     "next": "It’s kind to protect someone’s feelings. But they can’t fix a problem if nobody tells them about it.",
+     "step": "When someone asks what you think this week, tell them one thing that works and one thing you’d change."
     },
     {
      "id": "r2-2",
-     "text": "Tell them they know more about it than I do",
+     "text": "Mention a small thing to fix, but not the bigger problems",
      "points": 2,
-     "proof": "You can admit when someone younger knows more about something than you do.",
-     "next": "It takes confidence to tell a young person, “You know more about this than I do.” Now let them teach you something.",
-     "step": "Ask someone younger to teach you something they’re good at. Say, “Can you show me how to do that?”"
+     "proof": "When a young person asks what you think, you give them something to work on.",
+     "next": "Pointing out small things helps. If there’s a bigger problem, it’s better to hear it from someone who wants to help.",
+     "step": "Is there something you’ve been meaning to tell someone? Tell them this week, and offer to help."
     },
     {
      "id": "r2-3",
-     "text": "Ask them to show me",
+     "text": "Tell them what isn’t working yet and offer to help",
      "points": 3,
-     "proof": "When someone younger knows more about something than you do, you ask them to show you.",
+     "proof": "When something isn’t working, you tell the person and offer to help.",
      "next": "",
      "step": ""
     }
@@ -307,11 +307,11 @@
    "id": "u2",
    "type": "scored",
    "strength": "show",
-   "text": "Someone you’re helping misses two meetings in a row. What do you do?",
+   "text": "You meet with a young person every week to help them reach a goal. They’ve missed the last two weeks. What do you do first?",
    "answers": [
     {
      "id": "u2-1",
-     "text": "Send them a reminder",
+     "text": "Send them a reminder about our next meeting",
      "points": 2,
      "proof": "When someone misses a meeting, you follow up.",
      "next": "When someone misses a meeting, a reminder is a good start. Asking how they’re doing shows them you care.",
@@ -319,15 +319,15 @@
     },
     {
      "id": "u2-2",
-     "text": "Ask if everything’s okay, without lecturing them",
+     "text": "Ask them if everything’s okay",
      "points": 3,
-     "proof": "When someone stops showing up, you check on them without giving them a lecture.",
+     "proof": "When someone stops showing up, you ask if they’re okay.",
      "next": "",
      "step": ""
     },
     {
      "id": "u2-3",
-     "text": "Leave it up to them",
+     "text": "Wait to hear from them",
      "points": 1,
      "proof": "",
      "next": "It’s respectful not to push when someone stops showing up. But a friendly message lets them know you missed them.",
@@ -338,15 +338,15 @@
   {
    "id": "block",
    "type": "block",
-   "text": "What might hold you back from helping a young person?",
+   "text": "Last one! What’s most likely to hold you back from helping a young person?",
    "answers": [
     {
      "id": "expert",
-     "text": "I’m not an expert",
-     "line": "You weren’t an expert, and that didn’t matter to them.",
+     "text": "I don’t feel qualified to help",
+     "line": "You didn’t think you were qualified, but that didn’t matter to them.",
      "doubt": {
-      "quote": "“I’m not an expert.”",
-      "reply": "You don’t have to be. You’ve learned something the hard way, and that could help a young person. If you coach with us, we’ll give you the lessons, and you’ll practice before you meet your group."
+      "quote": "“I don’t feel qualified to help.”",
+      "reply": "A lot of people feel that way. But you’ve learned something the hard way, and that could help a young person. You’ll also practice before you meet your group."
      }
     },
     {
@@ -355,7 +355,7 @@
      "line": "You said the wrong thing a few times, but you kept showing up.",
      "doubt": {
       "quote": "“I might say the wrong thing.”",
-      "reply": "You probably will at some point. We all do. If you coach with us, you’ll take a short course and practice first, and there’s a second adult at every meeting."
+      "reply": "You probably will at some point. We all do. That’s why you’ll take a short course and practice before you meet your group."
      }
     },
     {
@@ -364,7 +364,7 @@
      "line": "You didn’t have it all figured out, and that was okay with them.",
      "doubt": {
       "quote": "“I don’t have my own life figured out.”",
-      "reply": "Most of us don’t. If you coach with us, you’ll have lessons to follow and a second adult there every week."
+      "reply": "Most of us don’t. You can still show up every week and share what you’ve learned so far."
      }
     },
     {
@@ -373,7 +373,7 @@
      "line": "You were busy, but you made time for them.",
      "doubt": {
       "quote": "“I don’t have the time.”",
-      "reply": "If you coach with us, you’ll meet with a small group for about an hour a week for 12 weeks. You’ll also need a little time to read each lesson. After the 12 weeks, you can take a break and decide if you want to do it again."
+      "reply": "Besides that hour, you’ll just need a little time each week to read the lesson. After the 12 weeks, you can take a break and decide if you want to do it again."
      }
     },
     {
@@ -382,15 +382,6 @@
      "line": ""
     }
    ]
-  },
-  {
-   "id": "text",
-   "type": "text",
-   "text": "Last one! If a 17-year-old asked you for one piece of advice, what would you say?",
-   "hint": "One sentence is plenty.",
-   "label": "Your advice to a 17-year-old",
-   "maxLength": 140,
-   "optional": true
   }
  ],
  "own": {
@@ -417,7 +408,7 @@
  "invite": {
   "heading": "There’s a young person who could use your help",
   "text": "Each of our coaches leads a small group of young people who are learning to lead and to start something of their own. You’d meet with your group for about an hour a week for 12 weeks. We give you the lessons, and there’s always a second adult with you.",
-  "price": "There’s a one-time $99 fee, and you only pay it after you’re approved. We can’t promise you’ll get paid or find customers.",
+  "price": "There’s a one-time $99 fee, and you only pay it after you’re approved. We can’t promise you’ll make money from coaching.",
   "takes": {
    "button": "What you’ll need to do",
    "items": [
@@ -483,8 +474,6 @@
  "ui": {
   "back": "Back",
   "progress": "{n} of {total}",
-  "seePage": "See my results",
-  "skip": "Skip this question",
   "ownContinue": "Continue",
   "copy": "Copy this",
   "copied": "Copied",

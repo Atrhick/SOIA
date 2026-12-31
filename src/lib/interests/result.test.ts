@@ -58,7 +58,10 @@ function expected(c: InterestContent, pts: number[], wantId: string) {
   const strength = c.strengths.find((s) => s.id === picked)!
   const next = pts[lowI] === 3 ? strength.high : { next: ans[lowI].next!, step: ans[lowI].step! }
   // proofs
-  const withProof = scoredQs.map((q, i) => i).filter((i) => (ans[i].proof ?? '').trim())
+  const allProof = scoredQs.map((q, i) => i).filter((i) => (ans[i].proof ?? '').trim())
+  // the low answer the advice comes from isn't praised, unless that would leave fewer than two
+  const withoutLow = allProof.filter((i) => i !== lowI)
+  const withProof = pts[lowI] < 3 && withoutLow.length >= 2 ? withoutLow : allProof
   const byPoints = [...withProof].sort((a, b) => pts[b] - pts[a] || a - b)
   const first = byPoints.find((i) => scoredQs[i].strength === picked)
   const order = first === undefined ? byPoints : [first, ...byPoints.filter((i) => i !== first)]
@@ -96,6 +99,10 @@ describe('every combination of scored answers and every picked strength, both se
           const opening = (about?.started ?? '').trim()
           expect(r.proofs).toEqual(opening ? [opening, ...e.order.slice(0, 2)] : e.order.slice(0, 3))
           expect(r.nothingYet).toBe(r.proofs.length ? null : c.results.nothingYet)
+          expect(r.quote).toBeNull()
+          // no line shown twice on the page
+          const shown = [r.headline, r.scene, r.closing, ...r.proofs, r.next, r.step, ...(r.doubt ? [r.doubt.heading, r.doubt.reply] : [])].map((t) => t.trim()).filter(Boolean)
+          expect(new Set(shown).size).toBe(shown.length)
           if (w === 'own') {
             expect(r.headline).toBe('“My own sentence 😀 <b>here</b>”')
             expect(r.eyebrow).toBe(c.own.eyebrow)
@@ -118,39 +125,70 @@ describe('every combination of scored answers and every picked strength, both se
 })
 
 describe('own words, worked out by hand (the part the sample page can’t show)', () => {
+  // The rules are worked out here by hand; the words are read from the seed by place, so a wording change needs no edit.
+  const ans = (c: InterestContent, qid: string, aid: string) => c.questions.find((q) => q.id === qid)!.answers!.find((a) => a.id === aid)!
   it('young: a tie for the lowest strength goes to the first in the list', () => {
     const c = SEEDS.young
     // start 1+3=4, speak 1+3=4, count 2+2=4: all tied, so the first strength (start) is suggested.
     const r = buildResult(c, { picks: { theme: 'make', age: 'adult', want: 'own', s1: 's1-3', s2: 's2-3', p1: 'p1-1', p2: 'p2-1', c1: 'c1-3', c2: 'c2-1', block: 'think' }, own: 'Someone who finishes what they start' })!
+    expect(r.levels.map((l) => l.level)).toEqual([1, 1, 1])
     expect(r.picked).toBe('start')
     expect(r.headline).toBe('“Someone who finishes what they start”')
-    expect(r.eyebrow).toBe('What you want people to say about you')
-    expect(r.closing).toBe('A year ago, you wrote down what you wanted people to say about you. Now they’re saying it. You still care what people think sometimes. You just don’t let it stop you anymore.')
-    expect(r.nextHeading).toBe('What to work on next')
-    // the lower start answer is s1-3 ("It’s still in my head", 1 point)
-    expect(r.next).toBe('You have an idea you like, but you haven’t done anything with it yet. You don’t have to do it all at once. Just start small.')
-    expect(r.step).toBe('Ask yourself, “What could I get done on my idea in an hour?” Then do that this week.')
-    expect(r.levels.map((l) => [l.label, l.note])).toEqual([['Getting there', 'This would be a good place to start.'], ['Getting there', null], ['Getting there', null]])
-    // proofs: start's best (s2-3, 3 pts), then by points: s2-3 already used, p2-1 (3)... in question order
-    expect(r.proofs).toEqual([
-      'You keep going, even when people can see you’re still learning.',
-      'When people ask what’s next for you, you give them a real answer.',
-      'Someone counted on you for something important in the past few months.',
-    ])
+    expect(r.eyebrow).toBe(c.own.eyebrow)
+    expect(r.closing).toBe([c.own.close, ans(c, 'block', 'think').line].filter((x) => (x ?? '').trim()).join(' '))
+    expect(r.nextHeading).toBe(c.results.ownNextHeading)
+    // the lower start answer is s1-3 (1 point): its next line and step
+    expect(ans(c, 's1', 's1-3').points).toBe(1)
+    expect(r.next).toBe(ans(c, 's1', 's1-3').next)
+    expect(r.step).toBe(ans(c, 's1', 's1-3').step)
+    expect(r.levels.map((l) => [l.label, l.note])).toEqual([[c.levels[1], c.results.suggestedNote], [c.levels[1], null], [c.levels[1], null]])
+    // proofs: s1-3 gives the advice, so it's left out (enough others remain). Points: s2-3 3, p2-1 3, c1-3 2,
+    // c2-1 2, p1-1 1. Start's best (s2-3) first, then by points, ties in question order: p2-1, then c1-3.
+    expect([ans(c, 's2', 's2-3'), ans(c, 'p2', 'p2-1'), ans(c, 'c1', 'c1-3'), ans(c, 'c2', 'c2-1'), ans(c, 'p1', 'p1-1')].map((a) => a.points)).toEqual([3, 3, 2, 2, 1])
+    expect(r.proofs).toEqual([ans(c, 's2', 's2-3').proof, ans(c, 'p2', 'p2-1').proof, ans(c, 'c1', 'c1-3').proof])
+    expect(r.proofs).not.toContain(ans(c, 's1', 's1-3').proof || '—')
   })
   it('coach: the lowest strength is suggested, and the "comes to you" line leads', () => {
     const c = SEEDS.coach
-    // saw 3+3=6, truth 1+2=3, show 2+3=5: truth is suggested.
+    // saw a1-3 3 + a2-1 3 = 6, truth r1-2 1 + r2-2 2 = 3, show u1-3 2 + u2-2 3 = 5: truth is suggested.
     const r = buildResult(c, { picks: { theme: 'people', now: 'work', want: 'own', a1: 'a1-3', a2: 'a2-1', r1: 'r1-2', r2: 'r2-2', u1: 'u1-3', u2: 'u2-2', block: 'none' }, own: 'They believed me' })!
+    expect([ans(c, 'a1', 'a1-3'), ans(c, 'a2', 'a2-1'), ans(c, 'r1', 'r1-2'), ans(c, 'r2', 'r2-2'), ans(c, 'u1', 'u1-3'), ans(c, 'u2', 'u2-2')].map((a) => a.points)).toEqual([3, 3, 1, 2, 2, 3])
     expect(r.picked).toBe('truth')
-    expect(r.closing).toBe('What they say about you is a lot like what you wrote today.')
-    expect(r.next).toBe('It’s not easy to talk about your mistakes. But hearing about a real mistake may help a young person more than advice would.')
-    expect(r.proofs).toEqual([
-      'People at work come to you when something goes wrong.',
-      'You can admit when someone younger knows more about something than you do.',
-      'If you saw a problem with a young person’s plan, you’d ask a question before you pointed it out.',
-    ])
+    expect(r.closing).toBe([c.own.close, ans(c, 'block', 'none').line].filter((x) => (x ?? '').trim()).join(' '))
+    // the lower truth answer is r1-2 (1 point)
+    expect(r.next).toBe(ans(c, 'r1', 'r1-2').next)
+    // the "comes to you" line, then truth's best (r2-2), then the highest by question order (a1-3). r1-2 gives the
+    // advice and is left out (it has no proof line here anyway).
+    expect(r.proofs).toEqual([ans(c, 'now', 'work').started, ans(c, 'r2', 'r2-2').proof, ans(c, 'a1', 'a1-3').proof])
     expect(r.doubt).toBeNull()
+  })
+})
+
+describe('the answer the advice builds on is not praised too', () => {
+  const c = SEEDS.young
+  const q = (id: string) => c.questions.find((x) => x.id === id)!
+  const at = (id: string, pts: number) => q(id).answers!.find((a) => a.points === pts)!
+  const base = { theme: 'make', age: 'adult', want: 'start', block: 'think' }
+  const pick = (pts: Record<string, number>) => ({ picks: { ...base, ...Object.fromEntries(Object.entries(pts).map(([id, n]) => [id, at(id, n).id])) } })
+  it('a low or medium answer with a proof that gives next/step is left out while two others remain', () => {
+    // start: s1 2 pts, s2 3 pts -> the advice comes from s1 (2 pts)
+    const r = buildResult(c, pick({ s1: 2, s2: 3, p1: 3, p2: 3, c1: 3, c2: 3 }))!
+    expect(r.next).toBe(at('s1', 2).next)
+    expect(at('s1', 2).proof?.trim()).toBeTruthy()
+    expect(r.proofs).not.toContain(at('s1', 2).proof)
+    expect(r.proofs).toEqual([at('s2', 3).proof, at('p1', 3).proof, at('c1', 3).proof])
+  })
+  it('kept when leaving it out would leave fewer than two proofs', () => {
+    // only s1 (2 pts) and one other answer have a proof
+    const thin = structuredClone(c)
+    for (const x of thin.questions) for (const a of x.answers ?? []) if (x.type === 'scored' && !(x.id === 's1' && a.points === 2) && !(x.id === 'p1' && a.points === 3)) a.proof = ''
+    const r = buildResult(thin, pick({ s1: 2, s2: 3, p1: 3, p2: 3, c1: 3, c2: 3 }))!
+    expect(r.proofs).toEqual([at('s1', 2).proof, at('p1', 3).proof])
+  })
+  it('a high answer behind the advice (both 3) changes nothing', () => {
+    const r = buildResult(c, pick({ s1: 3, s2: 3, p1: 3, p2: 3, c1: 3, c2: 3 }))!
+    expect(r.next).toBe(c.strengths.find((x) => x.id === 'start')!.high.next)
+    expect(r.proofs).toEqual([at('s1', 3).proof, at('p1', 3).proof, at('c1', 3).proof])
   })
 })
 

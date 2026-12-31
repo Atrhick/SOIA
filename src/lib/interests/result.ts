@@ -7,6 +7,7 @@
  *   answer, the strength's own `high` lines.
  * - "You've already started": up to three proof lines. First the picked strength's highest line (tie: the earlier
  *   question), then the others by points, then question order. Coach set: the "comes to you" line first, then two.
+ *   The answer the advice comes from (when it scored under 3) is left out, as long as two other lines remain.
  *   No lines: `nothingYet`.
  * - Own words: the strength with the lowest result is suggested (tie: the first in the list) and stands in for
  *   "picked" everywhere; the page leads with their sentence and heads the advice with `ownNextHeading`.
@@ -90,7 +91,12 @@ export function buildResult(c: InterestContent, a: InterestAnswers): InterestRes
   const nx = !low || (low.points ?? 0) >= 3 ? strength.high : { next: low.next ?? '', step: low.step ?? '' }
 
   // Proofs: by points (high first), ties in question order; the picked strength's best goes first.
-  const lines = scored.filter((s) => (s.ans.proof ?? '').trim()).sort((x, y) => (y.ans.points ?? 0) - (x.ans.points ?? 0) || x.order - y.order)
+  // The answer the advice builds on (the low one, under 3 points) isn't praised too: left out while at least two
+  // other proofs remain.
+  const all = scored.filter((s) => (s.ans.proof ?? '').trim()).sort((x, y) => (y.ans.points ?? 0) - (x.ans.points ?? 0) || x.order - y.order)
+  const lowEntry = low && (low.points ?? 0) < 3 ? mine[0] : undefined
+  const others = lowEntry ? all.filter((s) => s !== lowEntry) : all
+  const lines = others.length >= 2 ? others : all
   const top = lines.find((s) => s.strength === picked)
   const ordered = top ? [top, ...lines.filter((s) => s !== top)] : lines
   const opening = (about?.started ?? '').trim()

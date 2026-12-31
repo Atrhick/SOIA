@@ -77,7 +77,8 @@ export interface InterestContent {
     teen?: { button: string; intro: string; [k: string]: string }
   }
   messages: Record<string, string>
-  ui: Record<'back' | 'progress' | 'seePage' | 'skip' | 'ownContinue' | 'copy' | 'copied' | 'copyFailed' | 'startOver' | 'doubtHeading' | 'coachLabel' | 'ambassadorLabel' | 'notConnected' | 'heroAlt' | 'sceneAlt' | 'photoAlt', string>
+  /** seePage and skip are the typed last question's buttons: only there when the content has one. */
+  ui: Record<'back' | 'progress' | 'ownContinue' | 'copy' | 'copied' | 'copyFailed' | 'startOver' | 'doubtHeading' | 'coachLabel' | 'ambassadorLabel' | 'notConnected' | 'heroAlt' | 'sceneAlt' | 'photoAlt', string> & { seePage?: string; skip?: string }
 }
 
 export const SEEDS: Record<InterestKindKey, InterestContent> = {
@@ -120,7 +121,11 @@ export function contentProblems(c: unknown): string[] {
     if (!s.name?.trim() || !s.headline?.trim() || !s.close?.trim() || !s.high?.next?.trim() || !s.high?.step?.trim()) out.push(`The strength "${s.id}" has an empty text.`)
   }
   const types = x.questions!.map((q) => q.type)
-  for (const t of ['theme', 'want', 'block', 'text'] as const) if (types.filter((y) => y === t).length !== 1) out.push(`There must be exactly one ${t} question.`)
+  for (const t of ['theme', 'want', 'block'] as const) if (types.filter((y) => y === t).length !== 1) out.push(`There must be exactly one ${t} question.`)
+  // The typed question is optional (versions before Jan 2027 have one); if it's there, it is the last one.
+  const typedCount = types.filter((y) => y === 'text').length
+  if (typedCount > 1) out.push('There can be at most one typed question.')
+  else if (typedCount === 1 && types[types.length - 1] !== 'text') out.push('The typed question must be the last one.')
   if (x.kind === 'young' && types.filter((y) => y === 'age').length !== 1) out.push('There must be one age question.')
   for (const q of x.questions!) {
     if (!q.text?.trim()) out.push(`Question "${q.id}" has no text.`)
@@ -135,6 +140,8 @@ export function contentProblems(c: unknown): string[] {
     }
     if (q.type === 'want') for (const a of q.answers) if (!a.own && (!a.strength || !strengthIds.has(a.strength))) out.push(`The answer "${a.text}" has an unknown strength.`)
     if (q.type === 'theme') for (const a of q.answers) if (!a.scene?.trim() || !a.label?.trim()) out.push(`The answer "${a.text}" needs a scene and a label.`)
+    // A doubt is shown as its quote with our reply: never one without the other.
+    for (const a of q.answers) if (a.doubt !== undefined && !(typeof a.doubt?.quote === 'string' && a.doubt.quote.trim() && typeof a.doubt?.reply === 'string' && a.doubt.reply.trim())) out.push(`The answer "${a.text}" needs both the doubt and our reply.`)
   }
   for (const s of x.strengths!) if (x.questions!.filter((q) => q.type === 'scored' && q.strength === s.id).length !== 2) out.push(`The strength "${s.id}" needs exactly two scored questions.`)
   return out

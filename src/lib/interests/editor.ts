@@ -43,6 +43,8 @@ export function placeKind(c: InterestContent, path: Path): PlaceKind {
     if (q?.type === 'age' && path[2] === 'answers' && key === 'text') return 'fixed'
     if (q?.type === 'theme' && path.length === 3 && key === 'text') return 'follows'
   }
+  // The typed last question's two buttons: hidden when the content has no typed question.
+  if (path[0] === 'ui' && (key === 'seePage' || key === 'skip') && !c.questions.some((q) => q.type === 'text')) return 'code'
   return 'field'
 }
 const themeIndex = (c: InterestContent) => c.questions.findIndex((q) => q.type === 'theme')
@@ -196,9 +198,9 @@ const LABELS: Record<string, [section: string, label: string]> = {
   'messages.bookingLink': ['Messages people send' + NOT_YET, 'Message with the link to book a call'],
   'messages.checkIn': ['Messages people send' + NOT_YET, 'Check-in message about their step'],
   'ui.back': ['Buttons and small words', 'Back button'],
-  'ui.progress': ['Buttons and small words', 'Progress line above each question (“3 of 11”)'],
-  'ui.seePage': ['Buttons and small words', 'Button on the last question that opens their results page'],
-  'ui.skip': ['Buttons and small words', 'Button to skip the last question'],
+  'ui.progress': ['Buttons and small words', 'Progress line above each question (“3 of 10”: the question they’re on, and how many there are)'],
+  'ui.seePage': ['Buttons and small words', 'Button on the typed last question that opens their results page'],
+  'ui.skip': ['Buttons and small words', 'Button to skip the typed last question'],
   'ui.ownContinue': ['Buttons and small words', 'Button after they write their own words'],
   'ui.copy': ['Buttons and small words', 'Button to copy this week’s step'],
   'ui.copied': ['Buttons and small words', 'Shown after copying'],
@@ -226,8 +228,8 @@ function answerLabel(type: string, key: string, sub: string | null, who: string)
   } as Record<string, string>)[key] ?? null
   if (type === 'block') {
     if (key === 'line') return `${who}: added to the closing line on the results page when they pick it (can be empty)`
-    if (key === 'doubt' && sub === 'quote') return `${who}: the doubt in their own words (shown as “You said: …”)`
-    if (key === 'doubt' && sub === 'reply') return `${who}: our answer to that doubt`
+    if (key === 'doubt' && sub === 'quote') return `${who}: the doubt in their own words (fills {quote} in the heading over our reply on the results page)`
+    if (key === 'doubt' && sub === 'reply') return `${who}: our reply to that doubt, on the results page under it (needed whenever there is a doubt)`
   }
   if (type === 'about' && key === 'started') return `${who}: first line in the list of what they already have going for them, when they pick it (can be empty)`
   return null
@@ -342,7 +344,7 @@ export function editProblems(c: InterestContent): EditProblem[] {
   const shape = contentProblems(c)
   // Empty texts and the next/step rule are said at the field itself (below), with a link to it.
   const out: EditProblem[] = shape
-    .filter((t) => !/is empty|has no text|has an empty text|needs a scene and a label|needs a next line and a step/.test(t))
+    .filter((t) => !/is empty|has no text|has an empty text|needs a scene and a label|needs a next line and a step|needs both the doubt and our reply/.test(t))
     .map((text) => ({ id: null, section: 'Structure', text }))
   if (out.length) return out
   for (const f of textFields(c)) {

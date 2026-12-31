@@ -17,13 +17,13 @@
    "close": "A year ago, you weren’t sure you could do any of this, but you started anyway.",
    "high": {
     "next": "You don’t wait around to get started. Now find out who else is interested in what you’re doing.",
-    "step": "Show what you’re doing to someone who might want it. Ask them, “Would you use this? Would you pay for it?”"
+    "step": "Show what you’re working on to someone it could help. Ask them, “Would you use this? What would make it better?”"
    }
   },
   {
    "id": "speak",
    "name": "Speaking up",
-   "headline": "Someone who can talk to anyone",
+   "headline": "Someone who isn’t afraid to speak up",
    "close": "Earlier today, you asked a complete stranger for advice, and it didn’t even feel like a big deal.",
    "high": {
     "next": "You’re already comfortable speaking up. Now ask for something bigger, like a chance to try something new or an introduction to someone who can help.",
@@ -36,8 +36,8 @@
    "headline": "Someone people can count on",
    "close": "Your phone buzzes. It’s a friend who needs help by Friday. They came to you first because they know you’ll come through.",
    "high": {
-    "next": "People already know they can count on you. Just be careful not to say yes to everything, so you don’t wear yourself out.",
-    "step": "Before you say yes to anything new this week, say, “Let me check and get back to you tomorrow.”"
+    "next": "People already know they can count on you. Now take the lead on something.",
+    "step": "Offer to be in charge of one thing this week, like planning a get-together or running a group project."
    }
   }
  ],
@@ -57,27 +57,27 @@
     },
     {
      "id": "fix",
-     "text": "Fixing a problem I keep seeing",
+     "text": "Fixing a problem at my school or in my neighborhood",
      "scene": "Four people showed up tonight to help you fix something everyone else just complains about. You made the plan, and a local store paid for the supplies.",
-     "label": "fixing a problem you keep seeing",
+     "label": "fixing a problem at your school or in your neighborhood",
      "drawing": "young-fix",
-     "ask": "You said there’s a problem you keep seeing and want to fix. What is it?"
+     "ask": "You said you want to fix a problem at your school or in your neighborhood. What is it?"
     },
     {
      "id": "skill",
-     "text": "Getting really good at something",
+     "text": "Getting really good at a skill",
      "scene": "Someone sees your work and asks how much you charge. You tell them your price without even having to think about it.",
-     "label": "getting really good at something",
+     "label": "getting really good at a skill",
      "drawing": "young-skill",
-     "ask": "You said you want to get really good at something. What is it?"
+     "ask": "You said you want to get really good at a skill. Which one?"
     },
     {
      "id": "people",
-     "text": "Bringing people together",
+     "text": "Planning events or bringing people together",
      "scene": "The event you planned is tonight. It’s sold out, and the room is full. Two people who just met are already trading numbers.",
-     "label": "bringing people together",
+     "label": "planning events or bringing people together",
      "drawing": "young-people",
-     "ask": "You said you keep thinking about bringing people together. What do you have in mind?"
+     "ask": "You said you keep thinking about planning events or bringing people together. What do you have in mind?"
     },
     {
      "id": "unsure",
@@ -124,7 +124,7 @@
     },
     {
      "id": "speak",
-     "text": "“They can talk to anyone.”",
+     "text": "“They can talk to anyone, and they say what they really think.”",
      "strength": "speak"
     },
     {
@@ -143,11 +143,11 @@
    "id": "s1",
    "type": "scored",
    "strength": "start",
-   "text": "Think about the last idea you got excited about. How far did you get with it?",
+   "text": "Think about the last time you had an idea for something to make or do. How far did you get with it?",
    "answers": [
     {
      "id": "s1-1",
-     "text": "I told someone about it",
+     "text": "I told someone about it, but I haven’t tried it yet",
      "points": 2,
      "proof": "You told someone about your idea instead of keeping it to yourself.",
      "next": "You’re already talking about your idea. Now make something people can see, even if it’s rough.",
@@ -155,7 +155,7 @@
     },
     {
      "id": "s1-2",
-     "text": "I tried a small version of it",
+     "text": "I tried it, even if it was in a small way",
      "points": 3,
      "proof": "You had an idea, and you tried it out. A lot of ideas never get that far.",
      "next": "",
@@ -163,7 +163,7 @@
     },
     {
      "id": "s1-3",
-     "text": "It’s still in my head",
+     "text": "I’ve only thought about it so far",
      "points": 1,
      "proof": "",
      "next": "You have an idea you like, but you haven’t done anything with it yet. You don’t have to do it all at once. Just start small.",
@@ -175,31 +175,31 @@
    "id": "p1",
    "type": "scored",
    "strength": "speak",
-   "text": "You need help, and the best person to ask is someone you don’t know very well. What do you do?",
+   "text": "You’re stuck on something for school or work. The best person to ask is someone you barely know. What do you do?",
    "answers": [
     {
      "id": "p1-1",
-     "text": "Try to figure it out on my own",
+     "text": "Figure it out on my own or ask someone I know better",
      "points": 1,
      "proof": "",
-     "next": "You like to figure things out on your own, and that’s a good thing. But asking for help sooner can save you a lot of time.",
-     "step": "Think of something you’re stuck on right now. Ask one person for help with it this week."
+     "next": "It’s easier to work things out yourself or ask someone you already know. But going to the person who knows the most can save you a lot of time.",
+     "step": "Think of something you’re stuck on. This week, ask someone you don’t usually talk to, like a teacher or a coworker."
     },
     {
      "id": "p1-2",
-     "text": "Just ask them",
+     "text": "Ask them right away",
      "points": 3,
-     "proof": "You ask for help when you need it.",
+     "proof": "You ask for help when you need it, even from someone you barely know.",
      "next": "",
      "step": ""
     },
     {
      "id": "p1-3",
-     "text": "Rewrite my message a few times, then send it",
+     "text": "Ask them, but spend a while figuring out what to say first",
      "points": 2,
-     "proof": "You might rewrite a message a few times, but you still send it.",
-     "next": "You already reach out to people. Now try not to overthink it. Your message doesn’t have to be perfect.",
-     "step": "Send one message you’ve been putting off. Read it over once, then hit send."
+     "proof": "You might take a while to figure out what to say, but you still ask.",
+     "next": "You already reach out to people. Now try not to overthink it. It doesn’t have to come out perfect.",
+     "step": "Think of one thing you need to ask someone. Take a minute to decide what to say, then ask."
     }
    ]
   },
@@ -207,31 +207,31 @@
    "id": "c1",
    "type": "scored",
    "strength": "count",
-   "text": "When was the last time someone counted on you for something important?",
+   "text": "You sign up for something that lasts a few months, like a team or a club. After a couple of weeks, it stops being fun. What do you usually do?",
    "answers": [
     {
      "id": "c1-1",
-     "text": "This week",
+     "text": "Stick with it until it’s over",
      "points": 3,
-     "proof": "Someone counted on you for something important this week.",
+     "proof": "When you sign up for something, you stick with it, even after it stops being fun.",
      "next": "",
      "step": ""
     },
     {
      "id": "c1-2",
-     "text": "It’s been a while",
+     "text": "Slowly stop showing up",
      "points": 1,
      "proof": "",
-     "next": "People start to count on you when you do the small things you said you’d do. Start with one promise you know you can keep.",
-     "step": "Tell someone you’ll do one small thing for them this week, and tell them which day. Then do it that day."
+     "next": "It’s easy to say yes when something sounds fun. It’s harder a few weeks in. People start to count on you when you keep showing up anyway.",
+     "step": "Pick one thing you’ve stopped showing up for. Go back this week, or let them know you’re done."
     },
     {
      "id": "c1-3",
-     "text": "In the past few months",
+     "text": "Keep showing up, but put in less effort",
      "points": 2,
-     "proof": "Someone counted on you for something important in the past few months.",
-     "next": "People already come to you when it matters. Now try offering to help before they have to ask.",
-     "step": "Ask a friend who’s really busy this week, “What’s one thing I can help with?”"
+     "proof": "You keep showing up, even after something stops being fun.",
+     "next": "People notice when you keep showing up. They’ll count on you even more when you give it your best.",
+     "step": "Pick one thing you’ve been doing halfway. Give it your best one time this week."
     }
    ]
   },
@@ -239,29 +239,29 @@
    "id": "s2",
    "type": "scored",
    "strength": "start",
-   "text": "You’re new at something, and you’re not very good at it yet. What do you usually do?",
+   "text": "You want to try something new, like a sport or making videos, but you know you won’t be good at it right away. What do you usually do?",
    "answers": [
     {
      "id": "s2-1",
-     "text": "Wait until I feel ready",
+     "text": "Keep putting it off",
      "points": 1,
      "proof": "",
-     "next": "It’s easy to wait until you feel ready. But a lot of the time, you don’t feel ready until after you’ve started.",
+     "next": "It’s easy to put something off until you feel ready. But a lot of the time, you don’t feel ready until after you’ve started.",
      "step": "Pick one thing you’ve been putting off and spend 15 minutes on it, even if you don’t feel ready."
     },
     {
      "id": "s2-2",
-     "text": "Keep working on it, but don’t tell anyone",
+     "text": "Try it, but don’t tell anyone",
      "points": 2,
-     "proof": "You keep working at things, even when nobody’s watching.",
-     "next": "You’re already putting in the work. Now let someone you trust see what you’ve been doing.",
+     "proof": "You try new things, even if you keep it to yourself.",
+     "next": "You’re already trying new things. Now let someone you trust see what you’ve been doing.",
      "step": "Show something you’re working on to one person you trust. Ask them, “What would you change?”"
     },
     {
      "id": "s2-3",
-     "text": "Keep going, even if people see me mess up",
+     "text": "Try it, even if people see me mess up",
      "points": 3,
-     "proof": "You keep going, even when people can see you’re still learning.",
+     "proof": "You try new things, even if people might see you mess up.",
      "next": "",
      "step": ""
     }
@@ -271,31 +271,31 @@
    "id": "p2",
    "type": "scored",
    "strength": "speak",
-   "text": "Someone asks, “So, what’s next for you?” What do you do?",
+   "text": "You’re doing a group project for school or work, and everyone’s about to agree on a plan you think is a bad idea. What do you usually do?",
    "answers": [
     {
      "id": "p2-1",
-     "text": "Give them a real answer",
+     "text": "Say so, and tell them why",
      "points": 3,
-     "proof": "When people ask what’s next for you, you give them a real answer.",
+     "proof": "You speak up when you don’t agree, even in a group.",
      "next": "",
      "step": ""
     },
     {
      "id": "p2-2",
-     "text": "Give a quick answer and move on",
+     "text": "Stay quiet, but tell someone I trust later",
      "points": 2,
-     "proof": "",
-     "next": "You keep your answer short when people ask what’s next. Try opening up a little more to someone you trust. They may be able to help.",
-     "step": "Pick one person you trust and tell them what you’ve been thinking about doing next."
+     "proof": "You’re honest with the people you trust.",
+     "next": "When you don’t agree with a group, telling someone you trust is a good start. But if you speak up before the decision is made, the group can still change its mind.",
+     "step": "When a group you’re in is about to decide something this week, speak up first. You can start with, “Can I say something before we decide?”"
     },
     {
      "id": "p2-3",
-     "text": "Change the subject",
+     "text": "Go along with it and keep it to myself",
      "points": 1,
      "proof": "",
-     "next": "“What’s next for you?” can be hard to answer, especially when you’re not sure yet. It helps to have something simple and honest ready to say.",
-     "step": "Come up with one honest answer for when people ask what’s next for you. “I’m still figuring it out” counts."
+     "next": "It’s easier to go along with the group, but then nobody knows what you really think. You don’t have to argue. One sentence is enough.",
+     "step": "When a group you’re in makes plans this week, say what you’d like to do. You can start with, “I’d rather…”"
     }
    ]
   },
@@ -303,29 +303,29 @@
    "id": "c2",
    "type": "scored",
    "strength": "count",
-   "text": "You told someone you’d do something, and now you can’t. What do you usually do?",
+   "text": "You told a friend you’d help them move on Sunday. Then you get invited to something a lot more fun that same day. What do you do?",
    "answers": [
     {
      "id": "c2-1",
-     "text": "Tell them afterward",
+     "text": "Help for a little while, then go",
      "points": 2,
-     "proof": "If you can’t do something you promised, you own up to it.",
-     "next": "It’s good that you’re honest when you can’t do something. Telling people ahead of time also gives them a chance to change their plans.",
-     "step": "Think about what you’ve told people you’d do this week. If you can’t do one of those things, tell that person now."
+     "proof": "When you promise to help someone, you show up.",
+     "next": "Showing up matters. People will count on you even more when you stay until the job is done.",
+     "step": "Offer to help someone with one thing this week, and stay until it’s done."
     },
     {
      "id": "c2-2",
-     "text": "Say nothing and feel bad about it",
+     "text": "Ask my friend if we can do it another day",
      "points": 1,
      "proof": "",
-     "next": "When you can’t do something you promised, keeping quiet usually feels worse than just saying so. Once you’ve told the person, you can stop worrying about it.",
-     "step": "Is there something you told someone you’d do and still haven’t done? Send them a quick message this week and let them know where things stand."
+     "next": "It’s hard to turn down something fun. But people learn they can count on you when you show up even though you had a better offer.",
+     "step": "Think of one thing you’ve promised to do for someone. Do it this week, even if something more fun comes up."
     },
     {
      "id": "c2-3",
-     "text": "Let them know ahead of time",
+     "text": "Help my friend, like I said I would",
      "points": 3,
-     "proof": "You let people know ahead of time if you can’t do something you promised.",
+     "proof": "When you promise to help someone, you do it, even if something more fun comes up.",
      "next": "",
      "step": ""
     }
@@ -334,38 +334,45 @@
   {
    "id": "block",
    "type": "block",
-   "text": "When you want to do something new, what usually gets in your way?",
+   "text": "Last one! What usually stops you from doing something you really want to do?",
    "answers": [
     {
      "id": "where",
      "text": "I don’t know where to start",
-     "line": "You still don’t always know what comes next, but now you take one small step and figure it out from there."
+     "line": "You still don’t always know what comes next, but now you take one small step and figure it out from there.",
+     "doubt": {
+      "quote": "“I don’t know where to start.”",
+      "reply": "A lot of people don’t. You don’t need a whole plan. Start with the one thing for this week, and figure out the next step from there."
+     }
     },
     {
      "id": "think",
-     "text": "I worry about what people will think",
-     "line": "You still care what people think sometimes. You just don’t let it stop you anymore."
+     "text": "I worry about messing up or what people will think",
+     "line": "You still worry about messing up sometimes. You just don’t let it stop you anymore.",
+     "doubt": {
+      "quote": "“I worry about messing up or what people will think.”",
+      "reply": "Most of us do. It gets easier when you’re around other people who are trying something new too."
+     }
     },
     {
      "id": "alone",
      "text": "I don’t have anyone to do it with",
-     "line": "And you’re not doing everything by yourself anymore. You’ve found people who have your back."
+     "line": "And you’re not doing everything by yourself anymore. You’ve found people who have your back.",
+     "doubt": {
+      "quote": "“I don’t have anyone to do it with.”",
+      "reply": "That does make it harder. It helps to be around people who are trying to do something too."
+     }
     },
     {
      "id": "time",
      "text": "I don’t have the time or money",
-     "line": "You still don’t have a lot of extra time or money, but you’ve found a way to make it work."
+     "line": "You still don’t have a lot of extra time or money, but you’ve found a way to make it work.",
+     "doubt": {
+      "quote": "“I don’t have the time or money.”",
+      "reply": "Start with what you have. A lot of first steps take less than an hour and don’t cost anything."
+     }
     }
    ]
-  },
-  {
-   "id": "text",
-   "type": "text",
-   "text": "Last one! What’s something you’ve done, or can do, that most people don’t know about?",
-   "hint": "One sentence is plenty. Please leave out anything private.",
-   "label": "Something most people don’t know about you",
-   "maxLength": 140,
-   "optional": true
   }
  ],
  "own": {
@@ -391,7 +398,7 @@
  },
  "invite": {
   "heading": "You don’t have to do this alone",
-  "text": "NowTRANSFORMED is a 12-week program for ages 16 to 24. You’ll meet once a week with a coach and a small group. Your coach will help you grow as a leader and start something of your own, like a small business. It takes about two hours a week, and it’s free. You don’t need to have an idea yet.",
+  "text": "Trying one thing this week is a good start. A coach and a small group can help you keep going. NowTRANSFORMED is a 12-week program for ages 16 to 24. You’ll meet once a week with a coach and a small group. Your coach will help you grow as a leader and start something of your own, like a small business. It takes about two hours a week, and it’s free. You don’t need to have an idea yet.",
   "question": "What would you like to do next?",
   "options": {
    "book": "Pick a time to talk",
@@ -464,8 +471,6 @@
  "ui": {
   "back": "Back",
   "progress": "{n} of {total}",
-  "seePage": "See my results",
-  "skip": "Skip this question",
   "ownContinue": "Continue",
   "copy": "Copy this",
   "copied": "Copied",

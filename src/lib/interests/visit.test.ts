@@ -119,8 +119,8 @@ describe('QA 3: the browser Back button walks the screens', () => {
 
 describe('QA round 2: Start over goes back to the first entry (one more Back leaves)', () => {
   it('reads this page\'s position, nothing else', () => {
-    expect(flowPos({ ntFlow: 'k', ntStep: 11, ntPos: 11 }, 'k')).toBe(11)
-    expect(flowPos({ ntFlow: 'k', ntStep: 11, ntPos: 1 }, 'k')).toBe(1) // preview "Fill in": one entry, not eleven
+    expect(flowPos({ ntFlow: 'k', ntStep: 10, ntPos: 10 }, 'k')).toBe(10)
+    expect(flowPos({ ntFlow: 'k', ntStep: 10, ntPos: 1 }, 'k')).toBe(1) // preview "Fill in": one entry, not one per question
     expect(flowPos({ ntFlow: 'other', ntPos: 4 }, 'k')).toBe(0)
     expect(flowPos({ ntFlow: 'k', ntStep: 3 }, 'k')).toBe(0) // an entry from before this change
     expect(flowPos(null, 'k')).toBe(0)
