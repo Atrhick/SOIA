@@ -321,6 +321,9 @@ export const PAUSE_POLICY: Record<string, Partial<Record<PauseClass, string[]>>>
   'src/lib/actions/site-pages.ts': {
     allowed: ['getSitePage', 'getSitePages', 'updateSitePage'],
   },
+  'src/lib/actions/interests.ts': {
+    staff: ['makeInterestDraft', 'publishInterestDraft', 'saveInterestTeamEmail', 'setInterestOpen'],
+  },
   'src/lib/actions/safety-page.ts': {
     staff: ['publishSafetyPage', 'saveSafetyPage', 'unpublishSafetyPage'],
   },

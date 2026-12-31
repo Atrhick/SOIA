@@ -1,0 +1,501 @@
+{
+ "schema": 1,
+ "kind": "coach",
+ "title": "What did you learn the hard way that someone young could use?",
+ "intro": "Pick one, answer a few everyday questions, and see what someone might say about you ten years from now. You may already be doing more of it than you think.",
+ "fine": "About three minutes. At the end we’ll tell you about coaching with us, and you can skip that part. Your answers stay with you unless you ask to hear from us.",
+ "levels": [
+  "Newer for you",
+  "Getting going",
+  "Already showing"
+ ],
+ "strengths": [
+  {
+   "id": "saw",
+   "name": "Seeing people",
+   "headline": "Someone who spots the good in people early",
+   "close": "What they remember most is that you asked questions first.",
+   "high": {
+    "next": "You already ask first and listen. What’s next is telling people what you see in them.",
+    "step": "When I notice someone doing something well, I’ll tell them exactly what I saw."
+   }
+  },
+  {
+   "id": "truth",
+   "name": "Being real",
+   "headline": "Someone who tells the truth and stays",
+   "close": "What they remember most is that you told them where you’d gone wrong, and you didn’t leave when it got awkward.",
+   "high": {
+    "next": "You’re already open about what you got wrong. What’s next is hearing more of theirs.",
+    "step": "When someone tells me about a mistake, I’ll ask “What happened next?” before I share mine."
+   }
+  },
+  {
+   "id": "show",
+   "name": "Showing up",
+   "headline": "Someone who shows up every time",
+   "close": "What they remember most is that you were there every week.",
+   "high": {
+    "next": "You already keep your word. What’s next is doing it for one young person, week after week.",
+    "step": "I’ll pick one person who’d be glad to hear from me, and I’ll tell them which day I’ll call."
+   }
+  }
+ ],
+ "questions": [
+  {
+   "id": "theme",
+   "type": "theme",
+   "text": "What did you learn the hard way that someone young could use?",
+   "answers": [
+    {
+     "id": "business",
+     "text": "Running a business, or selling",
+     "scene": "Someone in their late twenties is showing a new hire how to price a job. “I learned this the hard way,” they say. “Actually, no. Somebody else did, and told me.”",
+     "label": "running a business, or selling",
+     "drawing": "coach-business"
+    },
+    {
+     "id": "money",
+     "text": "Handling money",
+     "scene": "Someone in their late twenties is signing the lease on their first shop. They tell the friend beside them about the night your group went through the numbers.",
+     "label": "handling money",
+     "drawing": "coach-money"
+    },
+    {
+     "id": "people",
+     "text": "Dealing with people",
+     "scene": "Someone in their late twenties has just calmed down an angry customer. A coworker asks where they learned to do that. They say your name.",
+     "label": "dealing with people",
+     "drawing": "coach-people"
+    },
+    {
+     "id": "over",
+     "text": "Starting over",
+     "scene": "Someone in their late twenties is reopening after a bad year. “I knew one person who’d started over,” they tell a friend. “So I knew it could be done.”",
+     "label": "starting over",
+     "drawing": "coach-over"
+    },
+    {
+     "id": "craft",
+     "text": "A trade, craft or skill",
+     "scene": "Someone in their late twenties is teaching a new hire, and slows down at the tricky part. “The person who taught me always stopped here,” they say.",
+     "label": "a trade, craft or skill",
+     "drawing": "coach-craft"
+    }
+   ]
+  },
+  {
+   "id": "now",
+   "type": "about",
+   "text": "Who comes to you when something goes wrong?",
+   "answers": [
+    {
+     "id": "family",
+     "text": "Someone younger in my family",
+     "started": "Someone younger in your family already comes to you when things go wrong."
+    },
+    {
+     "id": "work",
+     "text": "Someone at work",
+     "started": "People at work already come to you when things go wrong."
+    },
+    {
+     "id": "friend",
+     "text": "A friend or neighbor",
+     "started": "Friends and neighbors already come to you when things go wrong."
+    },
+    {
+     "id": "client",
+     "text": "A customer or client",
+     "started": "Your customers already come to you when things go wrong."
+    },
+    {
+     "id": "none",
+     "text": "Nobody, lately",
+     "started": ""
+    }
+   ]
+  },
+  {
+   "id": "want",
+   "type": "want",
+   "text": "Ten years from now, someone you helped is telling their story. What do you hope they say about you?",
+   "answers": [
+    {
+     "id": "saw",
+     "text": "“They saw something in me before I did.”",
+     "strength": "saw"
+    },
+    {
+     "id": "truth",
+     "text": "“They told me the truth, and they stayed.”",
+     "strength": "truth"
+    },
+    {
+     "id": "show",
+     "text": "“They showed up every time.”",
+     "strength": "show"
+    },
+    {
+     "id": "own",
+     "text": "Something else, in my own words",
+     "own": true
+    }
+   ]
+  },
+  {
+   "id": "a1",
+   "type": "scored",
+   "strength": "saw",
+   "text": "A 19-year-old tells you their plan, and you can see the flaw. What do you do first?",
+   "answers": [
+    {
+     "id": "a1-1",
+     "text": "Tell them what happened to me",
+     "points": 2,
+     "proof": "You’d share what happened to you instead of just saying no.",
+     "next": "You share your own story. What’s next is hearing their thinking before you tell it.",
+     "step": "When I’m about to say “That happened to me,” I’ll ask one question first."
+    },
+    {
+     "id": "a1-2",
+     "text": "Point out the flaw",
+     "points": 1,
+     "proof": "",
+     "next": "You see the problem fast, and you want to save them the trouble. What’s next is asking one question first.",
+     "step": "When someone younger tells me a plan, I’ll ask “What made you choose that?” before I say anything else."
+    },
+    {
+     "id": "a1-3",
+     "text": "Ask what made them choose it",
+     "points": 3,
+     "proof": "You’d ask what made them choose the plan before you pointed at the flaw.",
+     "next": "",
+     "step": ""
+    }
+   ]
+  },
+  {
+   "id": "r1",
+   "type": "scored",
+   "strength": "truth",
+   "text": "A young person asks about your biggest mistake. What do you tell them?",
+   "answers": [
+    {
+     "id": "r1-1",
+     "text": "What I got wrong, and what I’d do now",
+     "points": 3,
+     "proof": "You’d tell a young person what you got wrong, not just the version that ends well.",
+     "next": "",
+     "step": ""
+    },
+    {
+     "id": "r1-2",
+     "text": "I keep it general",
+     "points": 1,
+     "proof": "",
+     "next": "You keep that answer general. One real mistake could be the most useful thing you tell them.",
+     "step": "When someone tells me about a mistake, I’ll tell them one of mine before I give any advice."
+    },
+    {
+     "id": "r1-3",
+     "text": "The version that ends well",
+     "points": 2,
+     "proof": "You’re willing to talk about a mistake once you’ve worked it out.",
+     "next": "You’ll tell the story once it has a good ending. What’s next is telling one that doesn’t.",
+     "step": "When someone tells me about a mistake, I’ll tell them one of mine before I give any advice."
+    }
+   ]
+  },
+  {
+   "id": "u1",
+   "type": "scored",
+   "strength": "show",
+   "text": "You said you’d call Thursday, and the day got away from you. What happens?",
+   "answers": [
+    {
+     "id": "u1-1",
+     "text": "They’ll understand",
+     "points": 1,
+     "proof": "",
+     "next": "Some days get away from you. A quick message that day goes a long way.",
+     "step": "When I can’t make a call I promised, I’ll send one line that day with a new time."
+    },
+    {
+     "id": "u1-2",
+     "text": "I message that day and set a new time",
+     "points": 3,
+     "proof": "When a day gets away from you, you say so and set a new time.",
+     "next": "",
+     "step": ""
+    },
+    {
+     "id": "u1-3",
+     "text": "I call when I remember",
+     "points": 2,
+     "proof": "You call back, even when it’s late.",
+     "next": "You come back to people. What’s next is telling them the same day.",
+     "step": "When I can’t make a call I promised, I’ll send one line that day with a new time."
+    }
+   ]
+  },
+  {
+   "id": "a2",
+   "type": "scored",
+   "strength": "saw",
+   "text": "Someone younger goes quiet in the middle of a conversation. What do you do?",
+   "answers": [
+    {
+     "id": "a2-1",
+     "text": "Wait, then ask one question",
+     "points": 3,
+     "proof": "You can leave a silence alone, then ask one question.",
+     "next": "",
+     "step": ""
+    },
+    {
+     "id": "a2-2",
+     "text": "Switch to something easier",
+     "points": 2,
+     "proof": "You notice when someone goes quiet, and you make it easier for them.",
+     "next": "You notice when it gets hard, and you help them out of it. What’s next is staying with it a moment longer.",
+     "step": "When someone goes quiet, I’ll count to seven in my head before I say anything."
+    },
+    {
+     "id": "a2-3",
+     "text": "Fill the gap with advice",
+     "points": 1,
+     "proof": "",
+     "next": "Silence is uncomfortable, so you help by filling it. What’s next is waiting a little longer.",
+     "step": "When someone goes quiet, I’ll count to seven in my head before I say anything."
+    }
+   ]
+  },
+  {
+   "id": "r2",
+   "type": "scored",
+   "strength": "truth",
+   "text": "They know more about something than you do. What do you do?",
+   "answers": [
+    {
+     "id": "r2-1",
+     "text": "Steer back to what I know",
+     "points": 1,
+     "proof": "",
+     "next": "It’s natural to go back to what you know. What’s next is letting them be the expert for five minutes.",
+     "step": "When someone younger knows more than I do, I’ll say, “Show me how you do that.”"
+    },
+    {
+     "id": "r2-2",
+     "text": "Say so",
+     "points": 2,
+     "proof": "You can say, “You know more about this than I do.”",
+     "next": "You can admit it when they know more. What’s next is letting them teach you.",
+     "step": "When someone younger knows more than I do, I’ll say, “Show me how you do that.”"
+    },
+    {
+     "id": "r2-3",
+     "text": "Ask them to show me",
+     "points": 3,
+     "proof": "When they know more than you, you ask them to show you.",
+     "next": "",
+     "step": ""
+    }
+   ]
+  },
+  {
+   "id": "u2",
+   "type": "scored",
+   "strength": "show",
+   "text": "Someone you’re helping misses two meetings. What do you do?",
+   "answers": [
+    {
+     "id": "u2-1",
+     "text": "Send a reminder",
+     "points": 2,
+     "proof": "When someone drops off, you reach out.",
+     "next": "You send the reminder. What’s next is asking how they are.",
+     "step": "When someone misses, I’ll write, “Missed you today. Everything okay?”"
+    },
+    {
+     "id": "u2-2",
+     "text": "Check in, without a lecture",
+     "points": 3,
+     "proof": "When someone drops off, you check in without a lecture.",
+     "next": "",
+     "step": ""
+    },
+    {
+     "id": "u2-3",
+     "text": "Leave it with them",
+     "points": 1,
+     "proof": "",
+     "next": "You give people their space. What’s next is one friendly message, so they know they were missed.",
+     "step": "When someone misses, I’ll write, “Missed you today. Everything okay?”"
+    }
+   ]
+  },
+  {
+   "id": "block",
+   "type": "block",
+   "text": "What makes you hesitate?",
+   "answers": [
+    {
+     "id": "expert",
+     "text": "I’m not an expert",
+     "line": "You still don’t call yourself an expert. They never needed you to be one.",
+     "doubt": {
+      "quote": "“I’m not an expert.”",
+      "reply": "You named something you learned the hard way. That’s what you’d bring. The lessons are already written, and you’d practice before you meet a group."
+     }
+    },
+    {
+     "id": "wrong",
+     "text": "I might say the wrong thing",
+     "line": "You said the wrong thing a few times. You came back the next week.",
+     "doubt": {
+      "quote": "“I might say the wrong thing.”",
+      "reply": "You will sometimes, and so will every other coach. You’d take a short course and join a practice night first, and there’s a second adult in every meeting."
+     }
+    },
+    {
+     "id": "life",
+     "text": "My own life isn’t sorted out",
+     "line": "Your own life was never perfect. They knew that, and they listened anyway.",
+     "doubt": {
+      "quote": "“My own life isn’t sorted out.”",
+      "reply": "You’d have lessons to follow, a second adult beside you and a break between groups."
+     }
+    },
+    {
+     "id": "time",
+     "text": "Time",
+     "line": "You were busy that year, too. You kept one hour a week for them.",
+     "doubt": {
+      "quote": "“Time.”",
+      "reply": "It’s one group meeting a week, about an hour, for 12 weeks. You read the lesson first. Then there’s a break, and you decide whether to do it again."
+     }
+    },
+    {
+     "id": "none",
+     "text": "Nothing much",
+     "line": ""
+    }
+   ]
+  },
+  {
+   "id": "text",
+   "type": "text",
+   "text": "Last one. A 17-year-old asks you for one piece of advice. What do you tell them?",
+   "hint": "One sentence is plenty.",
+   "label": "What you’d tell a 17-year-old",
+   "maxLength": 140,
+   "optional": true
+  }
+ ],
+ "own": {
+  "label": "What do you hope they say?",
+  "hint": "One short sentence. Please leave out anything private.",
+  "eyebrow": "What you hope they say about you",
+  "close": "It’s close to what you once hoped they’d say.",
+  "maxLength": 90
+ },
+ "results": {
+  "eyebrow": "Who you said you want to be",
+  "when": "An ordinary Tuesday, ten years from now",
+  "startedHeading": "You’ve already started",
+  "nothingYet": "You know how you’d like to be remembered. That’s a good place to start.",
+  "levelsHeading": "Where you are today",
+  "pickedNote": "This is the one you picked.",
+  "suggestedNote": "This is a good one to start with.",
+  "ownNextHeading": "One place to start",
+  "help": "Having a hard time? Call or text 988, day or night. It’s free.",
+  "nextHeading": "How you get there",
+  "stepHeading": "One thing to try this week",
+  "footer": "This is a reflection, not a test. It’s built only from your answers."
+ },
+ "invite": {
+  "heading": "Somebody is 19 right now and could use you.",
+  "text": "Coaches guide one small group of young people who are learning to lead and start something of their own. You’d meet for about an hour a week over 12 weeks. The lessons are ready to use, and a second adult is always there.",
+  "price": "There’s a one-time $99 fee. You pay it only after you’re approved. We can’t promise pay or customers.",
+  "takes": {
+   "button": "What it takes",
+   "items": [
+    "About three hours to get ready: a call, a short course and a practice night",
+    "Two references we call",
+    "A background check, which comes last",
+    "Reading the lesson before each weekly meeting",
+    "A 20-minute coach call once a month"
+   ]
+  },
+  "ownProgram": "Once you’re approved, you can also offer a paid program of your own. Our team reviews it first.",
+  "question": "What would help you decide?",
+  "options": {
+   "book": "Pick a time now",
+   "write": "Have {name} write to me",
+   "writeTeam": "Have someone write to me",
+   "week": "See what a week looks like",
+   "no": "Not right now"
+  },
+  "week": [
+   "Read the week’s lesson",
+   "Meet your group for about an hour, with a second adult",
+   "Once a month, join a 20-minute coach call"
+  ],
+  "notNow": "Then not now is the right answer. Take a screenshot of this week’s step if you’d like to keep it. This week’s step works without us."
+ },
+ "contact": {
+  "teamReplier": "Someone on our team",
+  "teamReplierInside": "someone on our team",
+  "notThisPerson": "Someone on our team will reply, not {name}.",
+  "nameLabel": "Your first name",
+  "howLabel": "How should we reach you?",
+  "phoneLabel": "Phone number",
+  "emailLabel": "Email address",
+  "channels": {
+   "TEXT": "Text",
+   "CALL": "Call",
+   "EMAIL": "Email"
+  },
+  "consent": "{replier} will see your answers and what you wrote, and will use them only to get back to you about the program. If they’re away, someone else on our team will.",
+  "consentText": "You’re asking {aReplier} to text you. You’re not joining a texting list.",
+  "button": "Send",
+  "sentHeadingWrite": "{replier} will write back",
+  "sentHeadingCall": "{replier} will call you",
+  "sent": "They’ll have your answers, so you won’t have to start from the beginning.",
+  "noReply": "If you haven’t heard from us in two days, write to {teamEmail}.",
+  "keep": "We delete your details after 90 days unless you sign up. To have them deleted sooner, just tell us.",
+  "deleteButton": "Delete my details",
+  "deleted": "Done. We’ve deleted your details from our system.",
+  "bookHost": "Your call will be with someone on our team.",
+  "bookHostNamed": "Your call will be with someone on our team. {name} will know you booked.",
+  "bookEmails": "We’ll email you to confirm your call and remind you about it.",
+  "failed": "That didn’t go through. What you typed is still here, so please try again.",
+  "adultTick": "I’m 18 or older",
+  "underAge": "Under 18? See the one for ages 16 to 24."
+ },
+ "messages": {
+  "firstFromCoach": "Hi {first}, it’s {sender}, a coach at NowTRANSFORMED. I read what you’d hope someone says about you one day. Who were you thinking of when you chose that?",
+  "firstFromTeam": "Hi {first}, it’s {sender} from NowTRANSFORMED. I read what you’d hope someone says about you one day. Who were you thinking of when you chose that?",
+  "bookingLink": "Want to talk for 15 minutes? Pick any time that works for you: {link}",
+  "checkIn": "Hi {first}, it’s {sender}. Did you get a chance to try the thing from your page? No worries if not."
+ },
+ "ui": {
+  "back": "Back",
+  "progress": "{n} of {total}",
+  "seePage": "See my page",
+  "skip": "Skip this one",
+  "ownContinue": "Continue",
+  "copy": "Copy this",
+  "copied": "Copied",
+  "copyFailed": "Select the text to copy it",
+  "startOver": "Start over",
+  "doubtHeading": "You said: {quote}",
+  "coachLabel": "NowTRANSFORMED coach",
+  "ambassadorLabel": "NowTRANSFORMED ambassador",
+  "notConnected": "This part isn’t switched on yet.",
+  "heroAlt": "Someone telling a friend about the person who helped them",
+  "sceneAlt": "Two people talking at a table, years from now",
+  "photoAlt": "Photo of {name}"
+ }
+}

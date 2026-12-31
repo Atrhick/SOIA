@@ -26,6 +26,8 @@ const DEFAULT_FEATURES: {
   { feature: 'RUNNING_COSTS', isEnabled: true, enabledForCoaches: false, enabledForAmbassadors: false },
   // Event plans: created OFF everywhere (the upsert never changes an existing row).
   { feature: 'EVENT_PLANNING', isEnabled: false, enabledForCoaches: false, enabledForAmbassadors: false },
+  // Interest assessments: created OFF. Opening them needs much more than this toggle (openingProblems).
+  { feature: 'INTERESTS', isEnabled: false, enabledForCoaches: false, enabledForAmbassadors: false },
 ]
 
 export async function getAllFeatureConfigs() {

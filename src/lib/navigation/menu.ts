@@ -115,6 +115,7 @@ const ADMIN_MENU: RoleMenu = {
         { href: '/admin/prospects', label: 'Prospects', icon: UserPlus },
         { href: '/admin/discovery-calls', label: 'Discovery calls', icon: PhoneCall },
         { href: '/admin/one-a-day', label: 'One-A-Day leaderboard', icon: Trophy },
+        { href: '/admin/assessments', label: 'Assessments', icon: ClipboardList },
       ],
     },
     {

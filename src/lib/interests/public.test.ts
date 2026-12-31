@@ -1,0 +1,66 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+/** Closed means closed at every address, and a refused or failed count never reaches the visitor. */
+const st = vi.hoisted(() => ({ problems: ['Not every part is built and switched on yet (stages 1 to 4).'] as string[], tallies: [] as string[], limited: false, version: { content: null as unknown } }))
+vi.mock('@/lib/interests/server', async () => {
+  const real = await vi.importActual<typeof import('./server')>('./server')
+  return {
+    ...real,
+    openingProblems: vi.fn(async () => st.problems),
+    interestOpen: vi.fn(async () => st.problems.length === 0),
+    liveVersion: vi.fn(async () => { throw new Error('a closed page must not load the content') }),
+    interestReplier: vi.fn(async () => ({ person: null, replyBy: 'TEAM', inviterId: null })),
+    inviterIdBySlug: vi.fn(async () => null),
+    addTally: vi.fn(async (_k: string, _n: number, _i: string, e: string) => { st.tallies.push(e) }),
+  }
+})
+vi.mock('@/lib/prisma', () => { const p = { interestVersion: { findFirst: vi.fn(async () => st.version) } }; return { default: p, prisma: p } })
+vi.mock('@/lib/get-involved/server', () => ({ rateLimited: vi.fn(() => st.limited) }))
+vi.mock('@/lib/auth', () => ({ auth: vi.fn() }))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('@/app/(landing)/join/[slug]/load', () => ({ viaParam: () => null }))
+
+import { InterestClosed, InterestStartPage } from '@/components/interests/start-page'
+import { recordInterestEvent } from './event'
+const interestEvent = (x: unknown) => recordInterestEvent(x, '1.2.3.4')
+import { SEEDS } from './content'
+
+beforeEach(() => { st.problems = ['Not every part is built and switched on yet (stages 1 to 4).']; st.tallies = []; st.limited = false; st.version = { content: SEEDS.young } })
+
+describe('closed pages', () => {
+  it('every address gives the closed page and never loads the content', async () => {
+    for (const kind of ['young', 'coach'] as const) {
+      for (const parts of [undefined, ['someone'], ['unknown-slug'], ['a', 'b']]) {
+        const el = await InterestStartPage({ kind, slugParts: parts })
+        expect(el.type).toBe(InterestClosed)
+      }
+    }
+  })
+})
+
+describe('counts', () => {
+  const ev = { kind: 'young', versionNumber: 1, slug: null, event: 'STARTED' }
+  it('refused while closed', async () => {
+    await interestEvent(ev)
+    expect(st.tallies).toEqual([])
+  })
+  it('counted when open; a question id must be one of that version’s; answers can’t be sent', async () => {
+    st.problems = []
+    await interestEvent(ev)
+    await interestEvent({ ...ev, event: 'Q:p1' })
+    await interestEvent({ ...ev, event: 'Q:a1' })
+    await interestEvent({ ...ev, event: 'make' })
+    await interestEvent({ ...ev, answers: { theme: 'make' }, event: 'FINISHED' })
+    expect(st.tallies).toEqual(['STARTED', 'Q:p1', 'FINISHED'])
+  })
+  it('limited per IP, and never throws', async () => {
+    st.problems = []
+    st.limited = true
+    await interestEvent(ev)
+    expect(st.tallies).toEqual([])
+    st.limited = false
+    st.version = null as never
+    await expect(interestEvent(ev)).resolves.toBeUndefined()
+    await expect(interestEvent('nonsense')).resolves.toBeUndefined()
+  })
+})

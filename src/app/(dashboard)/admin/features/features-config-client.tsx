@@ -87,6 +87,12 @@ const FEATURE_META: Record<string, {
     icon: CalendarRange,
     color: 'bg-sky-600',
   },
+  INTERESTS: {
+    label: 'Interest assessments',
+    description: 'The two short assessments at /start. This switch alone never opens them: see Admin > Assessments for what is still missing',
+    icon: CalendarRange,
+    color: 'bg-pink-700',
+  },
 }
 
 export function FeaturesConfigClient({ configs }: { configs: FeatureConfig[] }) {

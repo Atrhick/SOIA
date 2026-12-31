@@ -65,6 +65,9 @@ export const SCHEMA_PROBES: Probe[] = [
   // Release C: the three new checklist task types and the Ambassador checklist columns.
   () => prisma.ambassadorOnboardingTask.findFirst({ where: { type: { in: ['COACH_TALK', 'FIRST_MEETING', 'FIRST_LESSON'] } }, select: { id: true } }),
   () => prisma.ambassador.findFirst({ select: { id: true, coachSince: true, coachToldAt: true, noContactAlertAt: true, checklistBlockedAt: true, checklistCheckedAt: true } }),
+  // Interest assessments stage 1: interest_versions (+ enums InterestKind, InterestVersionStatus), interest_tallies.
+  () => prisma.interestVersion.findFirst({ where: { kind: 'COACH', status: 'RETIRED' }, select: { id: true, revision: true } }),
+  () => prisma.interestTally.findFirst({ where: { kind: 'YOUNG' }, select: { id: true, inviterKey: true } }),
 ]
 
 export const CACHE_MS = 60_000

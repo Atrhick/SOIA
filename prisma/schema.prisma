@@ -4723,3 +4723,53 @@ model PracticeNightInvite {
   @@index([coachUserId])
   @@map("practice_night_invites")
 }
+
+// ---------- Interest assessments (2026-12-30, stage 1): "What do you keep thinking about doing?" (young adults)
+// and "What did you learn the hard way...?" (coaches). Names avoid "Assessment", which already means two other
+// things here. Plan: leadership-course/assessments/build/BUILD-PLAN.md. Additive only; never deploy an older
+// schema.prisma (the startup db push would drop these tables).
+
+enum InterestKind {
+  YOUNG
+  COACH
+}
+
+enum InterestVersionStatus {
+  DRAFT
+  LIVE
+  RETIRED
+}
+
+/// Every word of one assessment, as edited by admins. One LIVE and at most one DRAFT per kind.
+model InterestVersion {
+  id            String                @id @default(cuid())
+  kind          InterestKind
+  number        Int
+  status        InterestVersionStatus @default(DRAFT)
+  content       Json
+  revision      Int                   @default(1)
+  createdById   String?
+  updatedById   String?
+  publishedAt   DateTime?
+  publishedById String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@unique([kind, number])
+  @@index([kind, status])
+  @@map("interest_versions")
+}
+
+/// Counts only: an event per day, assessment, version and inviter. Never an answer or anything about the person.
+model InterestTally {
+  id            String       @id @default(cuid())
+  day           DateTime     @db.Date
+  kind          InterestKind
+  versionNumber Int
+  inviterKey    String       @default("") // the inviter's user id, '' for none
+  event         String
+  count         Int          @default(0)
+
+  @@unique([day, kind, versionNumber, inviterKey, event])
+  @@map("interest_tallies")
+}

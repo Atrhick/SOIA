@@ -1,0 +1,482 @@
+{
+ "schema": 1,
+ "kind": "young",
+ "title": "What do you keep thinking about doing?",
+ "intro": "Pick one, answer a few everyday questions, and see who you could be a year from now. You’ll also get one small thing to try this week.",
+ "fine": "About three minutes. At the end we’ll tell you about our free program, and you can skip that part. Your answers stay with you unless you ask to hear from us.",
+ "levels": [
+  "Newer for you",
+  "Getting going",
+  "Already showing"
+ ],
+ "strengths": [
+  {
+   "id": "start",
+   "name": "Starting things",
+   "headline": "Someone who actually starts things",
+   "close": "You weren’t sure it would work. You started anyway.",
+   "high": {
+    "next": "You start things, and you don’t wait to be good at them. What’s next is finding the first person who’d use it, or pay for it.",
+    "step": "When someone says they like what I’m doing, I’ll ask, “Would you use it? Would you pay for it?”"
+   }
+  },
+  {
+   "id": "speak",
+   "name": "Speaking up",
+   "headline": "Someone who can talk to anyone",
+   "close": "Earlier today you asked someone you’d never met for help. It took one message.",
+   "high": {
+    "next": "You already speak up. What’s next is asking for something bigger: a chance, a price, an introduction.",
+    "step": "When I meet someone who does what I’d like to do, I’ll ask how they got started."
+   }
+  },
+  {
+   "id": "count",
+   "name": "Being counted on",
+   "headline": "Someone people count on",
+   "close": "A friend needs something by Friday and asks you first, because you do what you say.",
+   "high": {
+    "next": "People already lean on you. What’s next is choosing what you say yes to, so you can keep it up.",
+    "step": "When someone asks me for something new, I’ll say “Let me check and tell you tomorrow” before I say yes."
+   }
+  }
+ ],
+ "questions": [
+  {
+   "id": "theme",
+   "type": "theme",
+   "text": "What do you keep thinking about doing?",
+   "answers": [
+    {
+     "id": "make",
+     "text": "Making or selling something of my own",
+     "scene": "It’s a little after six. You’re packing an order at the kitchen table. It’s for someone you’ve never met, who heard about you from somebody else.",
+     "label": "making or selling something of your own",
+     "drawing": "young-make",
+     "ask": "You said you keep thinking about making or selling something of your own. What would the smallest first version look like?"
+    },
+    {
+     "id": "fix",
+     "text": "Fixing a problem I keep seeing",
+     "scene": "It’s a little after six. Four people have turned up to work on the thing everyone only used to complain about. You brought the list, and the shop on the corner paid for the supplies.",
+     "label": "fixing a problem you keep seeing",
+     "drawing": "young-fix",
+     "ask": "You said there’s a problem you keep seeing. What is it?"
+    },
+    {
+     "id": "skill",
+     "text": "Getting really good at one thing",
+     "scene": "It’s a little after six. Someone watches you work and asks what you charge. You have an answer.",
+     "label": "getting really good at one thing",
+     "drawing": "young-skill",
+     "ask": "You said you want to get really good at one thing. Which one?"
+    },
+    {
+     "id": "people",
+     "text": "Bringing people together",
+     "scene": "It’s a little after six, and the room is louder than you planned for. You sold every ticket. Two people who’d never met an hour ago are swapping numbers.",
+     "label": "bringing people together",
+     "drawing": "young-people",
+     "ask": "You said you keep thinking about bringing people together. Who would you invite first?"
+    },
+    {
+     "id": "unsure",
+     "text": "I don’t know yet",
+     "scene": "It’s a little after six. Someone asks what you’ve been up to, and you have an answer. It’s the third thing you tried, and somebody just paid you for it.",
+     "label": "not sure yet",
+     "drawing": "young-unsure",
+     "ask": "You said you don’t know yet what you want to do. What’s one thing you’ve been curious about lately?"
+    }
+   ]
+  },
+  {
+   "id": "age",
+   "type": "age",
+   "text": "How old are you?",
+   "answers": [
+    {
+     "id": "u16",
+     "text": "Under 16"
+    },
+    {
+     "id": "teen",
+     "text": "16 or 17"
+    },
+    {
+     "id": "adult",
+     "text": "18 to 24"
+    },
+    {
+     "id": "older",
+     "text": "25 or older"
+    }
+   ]
+  },
+  {
+   "id": "want",
+   "type": "want",
+   "text": "A year from now, someone who knows you is talking about you. What would you most love to hear?",
+   "answers": [
+    {
+     "id": "start",
+     "text": "“They actually started it.”",
+     "strength": "start"
+    },
+    {
+     "id": "speak",
+     "text": "“They can talk to anyone.”",
+     "strength": "speak"
+    },
+    {
+     "id": "count",
+     "text": "“If they said they’ll do it, it’s done.”",
+     "strength": "count"
+    },
+    {
+     "id": "own",
+     "text": "Something else, in my own words",
+     "own": true
+    }
+   ]
+  },
+  {
+   "id": "s1",
+   "type": "scored",
+   "strength": "start",
+   "text": "Think of the last idea you really liked. How far did it get?",
+   "answers": [
+    {
+     "id": "s1-1",
+     "text": "I told someone about it",
+     "points": 2,
+     "proof": "You told someone about your idea, so it isn’t only in your head now.",
+     "next": "You’ve said it out loud. What’s next is making something they can look at.",
+     "step": "When I catch myself talking about my idea again, I’ll spend one hour making a rough version."
+    },
+    {
+     "id": "s1-2",
+     "text": "I tried a small version",
+     "points": 3,
+     "proof": "You had an idea and tried a small version. A lot of ideas never get that far.",
+     "next": "",
+     "step": ""
+    },
+    {
+     "id": "s1-3",
+     "text": "It’s still in my head",
+     "points": 1,
+     "proof": "",
+     "next": "Your last good idea is still in your head. What’s next is letting it out while it’s small.",
+     "step": "When I get an idea I like, I’ll write down a version I could finish in one hour. Then I’ll do it."
+    }
+   ]
+  },
+  {
+   "id": "p1",
+   "type": "scored",
+   "strength": "speak",
+   "text": "You need help from someone you don’t know well. What do you do?",
+   "answers": [
+    {
+     "id": "p1-1",
+     "text": "Work it out on my own",
+     "points": 1,
+     "proof": "",
+     "next": "You work things out by yourself. What’s next is asking a little sooner.",
+     "step": "When I’ve been stuck for an hour, I’ll ask one person that same day."
+    },
+    {
+     "id": "p1-2",
+     "text": "Just ask",
+     "points": 3,
+     "proof": "When you need help, you ask for it.",
+     "next": "",
+     "step": ""
+    },
+    {
+     "id": "p1-3",
+     "text": "Rewrite the message a few times, then send it",
+     "points": 2,
+     "proof": "You rewrite the message a few times, and then you still send it.",
+     "next": "You do reach out. What’s next is sending the second draft instead of the sixth.",
+     "step": "When I’ve rewritten a message twice, I’ll send it."
+    }
+   ]
+  },
+  {
+   "id": "c1",
+   "type": "scored",
+   "strength": "count",
+   "text": "When did someone last count on you for something that mattered?",
+   "answers": [
+    {
+     "id": "c1-1",
+     "text": "This week",
+     "points": 3,
+     "proof": "Someone counted on you this week.",
+     "next": "",
+     "step": ""
+    },
+    {
+     "id": "c1-2",
+     "text": "Not lately",
+     "points": 1,
+     "proof": "",
+     "next": "This one can start small, with one promise you know you can keep.",
+     "step": "When I say I’ll do something this week, I’ll say which day. Then I’ll do it by that day."
+    },
+    {
+     "id": "c1-3",
+     "text": "In the past few months",
+     "points": 2,
+     "proof": "People have trusted you with something that mattered.",
+     "next": "People have leaned on you before. What’s next is offering before they ask.",
+     "step": "When I hear someone say they’re behind, I’ll offer to take one small piece of it."
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "type": "scored",
+   "strength": "start",
+   "text": "You’re new at something, and people can see. What do you usually do?",
+   "answers": [
+    {
+     "id": "s2-1",
+     "text": "Wait until I’m better",
+     "points": 1,
+     "proof": "",
+     "next": "You’d rather get good in private first. What’s next is letting one person see it early.",
+     "step": "When I’m about to hide something I’m working on, I’ll show one person I trust and ask, “What would you change?”"
+    },
+    {
+     "id": "s2-2",
+     "text": "Keep going, but keep it quiet",
+     "points": 2,
+     "proof": "You keep going at things, even when nobody’s watching.",
+     "next": "You keep going, but not many people know about it. What’s next is letting one person in.",
+     "step": "When I’m about to hide something I’m working on, I’ll show one person I trust and ask, “What would you change?”"
+    },
+    {
+     "id": "s2-3",
+     "text": "Keep going anyway",
+     "points": 3,
+     "proof": "You keep going while people can see you’re still learning.",
+     "next": "",
+     "step": ""
+    }
+   ]
+  },
+  {
+   "id": "p2",
+   "type": "scored",
+   "strength": "speak",
+   "text": "Someone asks, “So what’s next for you?” What do you say?",
+   "answers": [
+    {
+     "id": "p2-1",
+     "text": "What I’m really thinking about",
+     "points": 3,
+     "proof": "When someone asks what’s next, you tell them what you’re really thinking.",
+     "next": "",
+     "step": ""
+    },
+    {
+     "id": "p2-2",
+     "text": "Something quick, so we can move on",
+     "points": 2,
+     "proof": "",
+     "next": "You keep that answer short. What’s next is giving one person the longer version.",
+     "step": "When someone I trust asks what’s next, I’ll tell them what I’m really thinking about."
+    },
+    {
+     "id": "p2-3",
+     "text": "I change the subject",
+     "points": 1,
+     "proof": "",
+     "next": "“What’s next for you?” isn’t an easy question. What helps is having one true sentence ready.",
+     "step": "When someone asks what’s next, I’ll say one true thing, even if it’s “I’m still working it out.”"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "type": "scored",
+   "strength": "count",
+   "text": "You said you’d do something, and now you can’t. What usually happens?",
+   "answers": [
+    {
+     "id": "c2-1",
+     "text": "I tell them afterwards",
+     "points": 2,
+     "proof": "When something slips, you own up to it.",
+     "next": "You own up when something slips. What’s next is saying it before it’s due.",
+     "step": "When I can tell I won’t make it, I’ll say so before the day comes."
+    },
+    {
+     "id": "c2-2",
+     "text": "I go quiet and feel bad about it",
+     "points": 1,
+     "proof": "",
+     "next": "Going quiet means you carry it around. One short message lets you put it down.",
+     "step": "When I know I’m going to miss something, I’ll say so that same day."
+    },
+    {
+     "id": "c2-3",
+     "text": "I tell them before it’s due",
+     "points": 3,
+     "proof": "When you can’t do what you said, you tell people before it’s due.",
+     "next": "",
+     "step": ""
+    }
+   ]
+  },
+  {
+   "id": "block",
+   "type": "block",
+   "text": "What’s most likely to stop you?",
+   "answers": [
+    {
+     "id": "where",
+     "text": "Not knowing where to start",
+     "line": "You still don’t always know the next step. You’ve gotten used to trying a small one."
+    },
+    {
+     "id": "think",
+     "text": "What people would think",
+     "line": "You still wonder what people think. It doesn’t stop you now."
+    },
+    {
+     "id": "alone",
+     "text": "Doing it alone",
+     "line": "And you’re not doing it by yourself."
+    },
+    {
+     "id": "time",
+     "text": "No time or no money",
+     "line": "There still isn’t much time or money. You found a version that fits."
+    }
+   ]
+  },
+  {
+   "id": "text",
+   "type": "text",
+   "text": "Last one. What’s something you can do, or have done, that most people don’t know about?",
+   "hint": "One sentence is plenty. Please leave out anything private.",
+   "label": "What most people don’t know",
+   "maxLength": 140,
+   "optional": true
+  }
+ ],
+ "own": {
+  "label": "What would you love to hear?",
+  "hint": "One short sentence. Please leave out anything private.",
+  "eyebrow": "What you said you’d love to hear",
+  "close": "You think back to the sentence you wrote a year ago. It sounds more like you now.",
+  "maxLength": 90
+ },
+ "results": {
+  "eyebrow": "Who you said you want to be",
+  "when": "An ordinary Tuesday, a year from now",
+  "startedHeading": "You’ve already started",
+  "nothingYet": "You know what gets in your way. That’s enough to pick a first step.",
+  "levelsHeading": "Where you are today",
+  "pickedNote": "This is the one you picked.",
+  "suggestedNote": "This is a good one to start with.",
+  "ownNextHeading": "One place to start",
+  "help": "Having a hard time? Call or text 988, day or night. It’s free.",
+  "nextHeading": "How you get there",
+  "stepHeading": "One thing to try this week",
+  "footer": "This is a reflection, not a test. It’s built only from your answers."
+ },
+ "invite": {
+  "heading": "Want people to do this with?",
+  "text": "NowTRANSFORMED is a small group that meets every week for 12 weeks. A coach helps you grow as a leader and start something of your own, like a small business. It’s free, it takes about two hours a week, and you don’t need an idea yet.",
+  "question": "What would help you decide?",
+  "options": {
+   "book": "Pick a time now",
+   "write": "Have {name} write to me",
+   "writeTeam": "Have someone write to me",
+   "week": "See what a week looks like",
+   "no": "Not right now"
+  },
+  "week": [
+   "One hour with your group and your coach",
+   "A few short lessons on your phone",
+   "One small thing to try in real life"
+  ],
+  "notNow": "That’s a real answer. Take a screenshot of this week’s step if you’d like to keep it. This week’s step works without us.",
+  "under16": {
+   "heading": "Come back when you’re 16",
+   "text": "That’s when the program starts. This week’s step works at any age."
+  },
+  "over24": {
+   "heading": "You’re past our age range, but we could still use you",
+   "text": "The program is for ages 16 to 24. Adults can help run it as coaches.",
+   "button": "See the one for coaches"
+  }
+ },
+ "contact": {
+  "teamReplier": "Someone on our team",
+  "teamReplierInside": "someone on our team",
+  "notThisPerson": "Someone on our team will reply, not {name}.",
+  "nameLabel": "Your first name",
+  "howLabel": "How should we reach you?",
+  "phoneLabel": "Phone number",
+  "emailLabel": "Email address",
+  "channels": {
+   "TEXT": "Text",
+   "CALL": "Call",
+   "EMAIL": "Email"
+  },
+  "consent": "{replier} will see your answers and what you wrote, and will use them only to get back to you about the program. If they’re away, someone else on our team will.",
+  "consentText": "You’re asking {aReplier} to text you. You’re not joining a texting list.",
+  "button": "Send",
+  "sentHeadingWrite": "{replier} will write back",
+  "sentHeadingCall": "{replier} will call you",
+  "sent": "They’ll have your answers, so you won’t have to start from the beginning.",
+  "noReply": "If you haven’t heard from us in two days, write to {teamEmail}.",
+  "keep": "We delete your details after 90 days unless you sign up. To have them deleted sooner, just tell us.",
+  "deleteButton": "Delete my details",
+  "deleted": "Done. We’ve deleted your details from our system.",
+  "bookHost": "Your call will be with someone on our team.",
+  "bookHostNamed": "Your call will be with someone on our team. {name} will know you booked.",
+  "bookEmails": "We’ll email you to confirm your call and remind you about it.",
+  "failed": "That didn’t go through. What you typed is still here, so please try again.",
+  "teen": {
+   "button": "Talk with us, with a parent",
+   "intro": "Because you’re 16 or 17, we talk with your parent or guardian first. Your answers stay with you. We don’t send them.",
+   "parentNameLabel": "Parent or guardian’s name",
+   "howLabel": "How should we reach them?",
+   "consent": "Our team will use this only to talk with them about the program.",
+   "sentHeading": "We’ll talk with {parent} first",
+   "sent": "Please tell them first, so our message isn’t a surprise.",
+   "keep": "We delete these details after 14 days unless a call is booked."
+  }
+ },
+ "messages": {
+  "firstFromCoach": "Hi {first}, it’s {sender}, a coach at NowTRANSFORMED. {ask}",
+  "firstFromTeam": "Hi {first}, it’s {sender} from NowTRANSFORMED. {ask}",
+  "toParent": "Hi {parent}, I’m {sender} from NowTRANSFORMED, a free leadership program for ages 16 to 24. {first} asked about joining and gave us your {contactKind}. We talk with a parent first. Could the three of us talk for 15 minutes? If you’d rather not, just say so and we’ll delete your details.",
+  "bookingLink": "Want to talk for 15 minutes? Pick any time that works for you: {link}",
+  "checkIn": "Hi {first}, it’s {sender}. Did you get a chance to try the thing from your page? No worries if not."
+ },
+ "ui": {
+  "back": "Back",
+  "progress": "{n} of {total}",
+  "seePage": "See my page",
+  "skip": "Skip this one",
+  "ownContinue": "Continue",
+  "copy": "Copy this",
+  "copied": "Copied",
+  "copyFailed": "Select the text to copy it",
+  "startOver": "Start over",
+  "doubtHeading": "You said: {quote}",
+  "coachLabel": "NowTRANSFORMED coach",
+  "ambassadorLabel": "NowTRANSFORMED ambassador",
+  "notConnected": "This part isn’t switched on yet.",
+  "heroAlt": "A young person with huge bright wings behind them that they haven’t noticed",
+  "sceneAlt": "A Tuesday evening at a kitchen table a year from now",
+  "photoAlt": "Photo of {name}"
+ }
+}

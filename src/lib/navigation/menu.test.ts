@@ -20,7 +20,7 @@ const ROLES = ['ADMIN', 'COACH', 'AMBASSADOR'] as const
 const HOME = { ADMIN: '/admin', COACH: '/coach', AMBASSADOR: '/ambassador' } as const
 // Links added after round 8 (2026-12-09). Everything else must be in the old menus.
 const ADDED_AFTER_R8 = {
-  ADMIN: ['/admin/coach-path', '/admin/plans', '/admin/discount-codes'],
+  ADMIN: ['/admin/coach-path', '/admin/assessments', '/admin/plans', '/admin/discount-codes'],
   COACH: ['/coach/plans', '/safety'],
   AMBASSADOR: ['/ambassador/plans', '/safety'],
 } as const
@@ -50,8 +50,8 @@ describe('round 8 menus keep every old link', () => {
     })
   }
 
-  it('link counts: the old 38 / 29 / 22 plus Event plans, Who to tell (and admin Coach path, Discount codes)', () => {
-    expect(allLinks(menuFor('ADMIN'))).toHaveLength(41)
+  it('link counts: the old 38 / 29 / 22 plus Event plans, Who to tell (and admin Coach path, Discount codes, Assessments)', () => {
+    expect(allLinks(menuFor('ADMIN'))).toHaveLength(42)
     expect(allLinks(menuFor('COACH'))).toHaveLength(31)
     expect(allLinks(menuFor('AMBASSADOR'))).toHaveLength(24)
     expect(OLD_MENUS.ADMIN).toHaveLength(38)
@@ -75,7 +75,7 @@ describe('labels and groups as approved', () => {
       top: ['Home', 'My tasks'],
       groups: [
         ['People', ['Users', 'Coaches', 'Coach path', 'Ambassadors', 'Associates', 'Ambassador onboarding']],
-        ['Invites', ['Prospects', 'Discovery calls', 'One-A-Day leaderboard']],
+        ['Invites', ['Prospects', 'Discovery calls', 'One-A-Day leaderboard', 'Assessments']],
         ['Messages', ['Support inbox', 'Direct messages', 'Channels', 'Files', 'Send a notification']],
         ['Programs', ['Programs', 'Program page reviews']],
         ['Learning', ['Courses', 'Knowledge base', 'Surveys & quizzes']],
