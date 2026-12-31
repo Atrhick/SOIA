@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Closed means closed at every address, and a refused or failed count never reaches the visitor. */
 const st = vi.hoisted(() => ({ problems: ['Not every part is built and switched on yet (stages 1 to 4).'] as string[], tallies: [] as string[], limited: false, version: { content: null as unknown } }))
+const sw = vi.hoisted(() => ({ s1: true }))
+vi.mock('@/lib/interests-switch', () => ({ get INTERESTS_STAGE_1() { return sw.s1 }, INTERESTS_STAGE_2: false, INTERESTS_STAGE_3: false, INTERESTS_STAGE_4: false }))
 vi.mock('@/lib/interests/server', async () => {
   const real = await vi.importActual<typeof import('./server')>('./server')
   return {
@@ -25,7 +27,7 @@ import { recordInterestEvent } from './event'
 const interestEvent = (x: unknown) => recordInterestEvent(x, '1.2.3.4')
 import { SEEDS } from './content'
 
-beforeEach(() => { st.problems = ['Not every part is built and switched on yet (stages 1 to 4).']; st.tallies = []; st.limited = false; st.version = { content: SEEDS.young } })
+beforeEach(() => { sw.s1 = true; st.problems = ['Not every part is built and switched on yet (stages 1 to 4).']; st.tallies = []; st.limited = false; st.version = { content: SEEDS.young } })
 
 describe('closed pages', () => {
   it('every address gives the closed page and never loads the content', async () => {
@@ -52,6 +54,13 @@ describe('counts', () => {
     await interestEvent({ ...ev, event: 'make' })
     await interestEvent({ ...ev, answers: { theme: 'make' }, event: 'FINISHED' })
     expect(st.tallies).toEqual(['STARTED', 'Q:p1', 'FINISHED'])
+  })
+  it('the undo (stage 1 off) counts nothing and shows the closed page', async () => {
+    st.problems = []
+    sw.s1 = false
+    await interestEvent(ev)
+    expect(st.tallies).toEqual([])
+    expect((await InterestStartPage({ kind: 'young' })).type).toBe(InterestClosed)
   })
   it('limited per IP, and never throws', async () => {
     st.problems = []
