@@ -11,7 +11,7 @@ import { buildResult, type AgeBand, type InterestResult } from '@/lib/interests/
 import type { InterestPerson } from '@/lib/interests/server'
 import { sampleAnswers, type SamplePerson } from '@/lib/interests/samples'
 import { HeroDrawing, SceneDrawing } from './drawings'
-import { ageLockKey, applyAnswer, inviteAge, nextLock, readAgeLock, screenForStep, showNotThisPerson, stepOf, writeAgeLock, type AgeLock, type Screen } from '@/lib/interests/visit'
+import { ageLockKey, applyAnswer, flowPos, inviteAge, nextLock, readAgeLock, screenForStep, showNotThisPerson, stepOf, writeAgeLock, type AgeLock, type Screen } from '@/lib/interests/visit'
 
 export interface InterestFlowProps {
   kind: InterestKindKey
@@ -94,7 +94,8 @@ export function InterestFlow(p: InterestFlowProps) {
       if (!ok && raw) sessionStorage.removeItem(key)
       setS(start)
       // This screen becomes the current history entry; nothing goes in the address.
-      history.replaceState({ ...(history.state ?? {}), ntFlow: key, ntStep: stepOf(start, c.questions.length) }, '')
+      // (A reload keeps its place in the history: ntPos is read back from the entry.)
+      history.replaceState({ ...(history.state ?? {}), ntFlow: key, ntStep: stepOf(start, c.questions.length), ntPos: flowPos(history.state, key) }, '')
     } catch {
       /* storage off or broken: start fresh */
     }
@@ -153,8 +154,9 @@ export function InterestFlow(p: InterestFlowProps) {
     const step = stepOf(screen, total)
     if (how === 'replace' || step !== stepOf(s, total)) {
       try {
-        const st = { ntFlow: key, ntStep: step }
-        if (how === 'replace') history.replaceState(st, ''); else history.pushState(st, '')
+        const pos = flowPos(history.state, key)
+        if (how === 'replace') history.replaceState({ ntFlow: key, ntStep: step, ntPos: pos }, '')
+        else history.pushState({ ntFlow: key, ntStep: step, ntPos: pos + 1 }, '')
       } catch { /* history off */ }
     }
     setS((x) => ({ ...x, ...next }))
@@ -180,12 +182,24 @@ export function InterestFlow(p: InterestFlowProps) {
   }
 
   const back = () => {
-    const st = history.state as { ntFlow?: string; ntStep?: number } | null
-    if (st?.ntFlow === key && (st.ntStep ?? 0) > 0) { history.back(); return }
+    // An entry of ours behind this one: let the browser go there (popstate shows it). Else move in place.
+    if (flowPos(history.state, key) > 0) { history.back(); return }
     if (s.i > 1) go({ i: s.i - 1 }, 'replace'); else go({ i: 0, at: 'start' }, 'replace')
   }
   // Start over clears the answers, never the under-18 lock (it has its own key).
-  const startOver = () => { try { sessionStorage.removeItem(key) } catch { /* off */ } ; setTakesOpen(false); setAdult(false); setCopied(''); go(fresh(p.versionId), 'replace') }
+  // The answers go first (storage and screen), then the history goes back to this page's first entry, so one more
+  // Back leaves the page and Forward only finds empty screens (nothing old comes back).
+  const startOver = () => {
+    try { sessionStorage.removeItem(key) } catch { /* off */ }
+    setTakesOpen(false); setAdult(false); setCopied('')
+    moved.current = true
+    setS(fresh(p.versionId))
+    const pos = flowPos(history.state, key)
+    try {
+      if (pos > 0) history.go(-pos)
+      else history.replaceState({ ntFlow: key, ntStep: 0, ntPos: 0 }, '')
+    } catch { /* history off */ }
+  }
 
   const fillSample = (sp: SamplePerson) => go({ ...fresh(p.versionId), answers: sampleAnswers(c, sp), at: 'result', started: true })
 

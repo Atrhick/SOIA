@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SEEDS, type InterestAnswers } from './content'
-import { ageLockKey, applyAnswer, inviteAge, nextLock, readAgeLock, screenForStep, showNotThisPerson, stepOf, visitorContent, writeAgeLock } from './visit'
+import { ageLockKey, applyAnswer, flowPos, inviteAge, nextLock, readAgeLock, screenForStep, showNotThisPerson, stepOf, visitorContent, writeAgeLock } from './visit'
 
 const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m } }
 
@@ -114,5 +114,17 @@ describe('QA 3: the browser Back button walks the screens', () => {
     const a = { picks: { ...all.picks, [c.questions[want].id]: own.id } }
     expect(screenForStep(c, a, total)).toEqual({ at: 'quiz', i: want })
     expect(screenForStep(c, { ...a, own: 'Kind' }, total).at).toBe('result')
+  })
+})
+
+describe('QA round 2: Start over goes back to the first entry (one more Back leaves)', () => {
+  it('reads this page\'s position, nothing else', () => {
+    expect(flowPos({ ntFlow: 'k', ntStep: 11, ntPos: 11 }, 'k')).toBe(11)
+    expect(flowPos({ ntFlow: 'k', ntStep: 11, ntPos: 1 }, 'k')).toBe(1) // preview "Fill in": one entry, not eleven
+    expect(flowPos({ ntFlow: 'other', ntPos: 4 }, 'k')).toBe(0)
+    expect(flowPos({ ntFlow: 'k', ntStep: 3 }, 'k')).toBe(0) // an entry from before this change
+    expect(flowPos(null, 'k')).toBe(0)
+    expect(flowPos({ ntFlow: 'k', ntPos: -2 }, 'k')).toBe(0)
+    expect(flowPos({ ntFlow: 'k', ntPos: 1.5 }, 'k')).toBe(0)
   })
 })

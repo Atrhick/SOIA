@@ -71,6 +71,17 @@ export function showNotThisPerson(o: { kind: InterestKindKey; age: AgeBand | nul
 
 // ---------- the browser Back button ----------
 
+/**
+ * What each history entry of the page holds: which visit it belongs to, the screen, and how many entries this page
+ * has pushed since its first one (`ntPos`). Start over goes back exactly `ntPos` entries, so one more Back leaves.
+ * Not the step: "Fill in" in the preview jumps from the first screen to the results with a single entry.
+ */
+export interface FlowState { ntFlow: string; ntStep: number; ntPos: number }
+export function flowPos(state: unknown, key: string): number {
+  const st = state as Partial<FlowState> | null
+  return st && st.ntFlow === key && typeof st.ntPos === 'number' && Number.isInteger(st.ntPos) && st.ntPos > 0 ? st.ntPos : 0
+}
+
 export type Screen = { at: 'start' | 'quiz' | 'result'; i: number }
 /** Screen -> history step: 0 the first screen, 1.. each later question, questions.length the results. */
 export function stepOf(s: Screen, total: number): number {
