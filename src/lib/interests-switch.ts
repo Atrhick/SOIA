@@ -6,6 +6,6 @@
  * Features page or the admin settings say.
  */
 export const INTERESTS_STAGE_1 = true
-export const INTERESTS_STAGE_2 = false
+export const INTERESTS_STAGE_2 = true
 export const INTERESTS_STAGE_3 = false
 export const INTERESTS_STAGE_4 = false

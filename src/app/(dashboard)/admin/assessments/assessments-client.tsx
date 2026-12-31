@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { makeInterestDraft, publishInterestDraft, saveInterestTeamEmail, setInterestOpen } from '@/lib/actions/interests'
+import { discardInterestDraft, makeInterestDraft, publishInterestDraft, saveInterestTeamEmail, setInterestOpen, reuseInterestVersion } from '@/lib/actions/interests'
 
 const btn = 'inline-flex min-h-[44px] items-center rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-60'
 const primary = `${btn} bg-primary-700 text-white hover:bg-primary-800`
@@ -23,7 +23,7 @@ function useAct() {
   return { pending, run, note }
 }
 
-export function AssessmentActions({ kind, canAct, live, draft, people }: { kind: 'young' | 'coach'; canAct: boolean; people: { slug: string; label: string }[]; live: { id: string; number: number } | null; draft: { id: string; number: number; revision: number } | null }) {
+export function AssessmentActions({ kind, canAct, live, draft, people, editor }: { kind: 'young' | 'coach'; canAct: boolean; people: { slug: string; label: string }[]; editor: boolean; live: { id: string; number: number } | null; draft: { id: string; number: number; revision: number } | null }) {
   const { pending, run, note } = useAct()
   const [slug, setSlug] = useState('')
   const target = draft ?? live
@@ -43,12 +43,25 @@ export function AssessmentActions({ kind, canAct, live, draft, people }: { kind:
         {!target && <span className="text-sm text-gray-700">Nothing to preview yet.</span>}
       </div>
       <div className="mt-3 flex flex-wrap gap-3">
-        {draft && <button type="button" disabled={!canAct || pending} className={primary} onClick={() => { if (confirm(`Publish version ${draft.number}? It replaces what visitors see.`)) run(() => publishInterestDraft({ kind, id: draft.id, revision: draft.revision })) }}>Publish draft {draft.number}</button>}
+        {draft && editor && canAct && <Link className={primary} href={`/admin/assessments/edit/${draft.id}`}>Edit draft {draft.number}</Link>}
+        {draft && <button type="button" disabled={!canAct || pending} className={editor ? plain : primary} onClick={() => { if (confirm(`Publish version ${draft.number}? It replaces what visitors see.`)) run(() => publishInterestDraft({ kind, id: draft.id, revision: draft.revision })) }}>Publish draft {draft.number}</button>}
+        {draft && editor && <button type="button" disabled={!canAct || pending} className={plain} onClick={() => { if (confirm(`Throw away draft ${draft.number}? Its changes are lost. Visitors never saw it.`)) run(() => discardInterestDraft({ kind, id: draft.id, revision: draft.revision })) }}>Throw away draft</button>}
         {!draft && <button type="button" disabled={!canAct || pending} className={plain} onClick={() => run(() => makeInterestDraft(kind))}>Make a new draft</button>}
       </div>
       {!canAct && <p className="mt-2 text-sm text-gray-700">Switch back to your own login to publish.</p>}
       {note}
     </div>
+  )
+}
+
+/** "Use this again": an earlier version goes live again (stage 2). */
+export function UseAgainButton({ kind, id, number, canAct }: { kind: 'young' | 'coach'; id: string; number: number; canAct: boolean }) {
+  const { pending, run, note } = useAct()
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <button type="button" disabled={!canAct || pending} className="min-h-[44px] font-medium text-primary-700 underline disabled:opacity-60" onClick={() => { if (confirm(`Use version ${number} again? It replaces what visitors see now.`)) run(() => reuseInterestVersion({ kind, id })) }}>Use this again</button>
+      {note}
+    </span>
   )
 }
 

@@ -1,7 +1,7 @@
 'use server'
 
 /**
- * Interest assessments, stage 1 actions.
+ * Interest assessments actions (stage 1: drafts, publish, open/close; stage 2: the word editor).
  * Admins only, never while viewing as someone, audited. (Counting is POST /api/interests/event, see
  * src/lib/interests/event.ts: a route, so a count never queues behind anything the visitor does.)
  */
@@ -10,7 +10,8 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import type { InterestKindKey } from '@/lib/interests/content'
-import { CLOSED_REASON, makeDraft, openingProblems, publishDraft, updateInterestSettings } from '@/lib/interests/server'
+import { CLOSED_REASON, discardDraft, makeDraft, openingProblems, publishDraft, reuseVersion, saveDraft, updateInterestSettings } from '@/lib/interests/server'
+import { INTERESTS_STAGE_2 } from '@/lib/interests-switch'
 
 type Result = { ok: true; message: string } | { ok: false; error: string }
 const kindSchema = z.enum(['young', 'coach'])
@@ -73,4 +74,48 @@ export async function saveInterestTeamEmail(email: unknown): Promise<Result> {
   await prisma.auditLog.create({ data: { userId: a.id, action: 'INTEREST_SETTINGS', entityType: 'FeatureConfig', entityId: 'INTERESTS', details: JSON.stringify({ teamEmail: p.data ? 'set' : 'empty' }) } })
   revalidatePath('/admin/assessments')
   return { ok: true, message: 'Saved.' }
+}
+
+// ---------- stage 2: the word editor (switch INTERESTS_STAGE_2) ----------
+
+const STAGE_2_OFF = 'The word editor isn’t switched on.'
+
+/** Save the draft's words. Refused if someone saved since you opened it ("Changed by {name} at {time}"). */
+export async function saveInterestDraft(input: unknown): Promise<{ ok: true; message: string; revision: number } | { ok: false; error: string }> {
+  if (!INTERESTS_STAGE_2) return { ok: false, error: STAGE_2_OFF }
+  const a = await admin()
+  if ('error' in a) return { ok: false, error: a.error }
+  const p = z.object({ kind: kindSchema, id: z.string().min(1).max(60), revision: z.number().int(), content: z.unknown() }).safeParse(input)
+  if (!p.success) return { ok: false, error: 'Please reload and try again.' }
+  if (JSON.stringify(p.data.content ?? null).length > 400_000) return { ok: false, error: 'That’s far too much text.' }
+  const r = await saveDraft(p.data.kind, p.data.id, p.data.revision, p.data.content, a.id)
+  if (typeof r === 'string') return { ok: false, error: r }
+  revalidatePath('/admin/assessments')
+  return { ok: true, message: 'Saved.', revision: r.revision }
+}
+
+/** "Use this again": an earlier version goes live again. */
+export async function reuseInterestVersion(input: unknown): Promise<Result> {
+  if (!INTERESTS_STAGE_2) return { ok: false, error: STAGE_2_OFF }
+  const a = await admin()
+  if ('error' in a) return { ok: false, error: a.error }
+  const p = z.object({ kind: kindSchema, id: z.string().min(1).max(60) }).safeParse(input)
+  if (!p.success) return { ok: false, error: 'Please reload and try again.' }
+  const r = await reuseVersion(p.data.kind, p.data.id, a.id)
+  if (typeof r === 'string') return { ok: false, error: r }
+  revalidatePath('/admin/assessments')
+  return { ok: true, message: `Version ${r.number} is live again.` }
+}
+
+/** Throw away the draft. */
+export async function discardInterestDraft(input: unknown): Promise<Result> {
+  if (!INTERESTS_STAGE_2) return { ok: false, error: STAGE_2_OFF }
+  const a = await admin()
+  if ('error' in a) return { ok: false, error: a.error }
+  const p = z.object({ kind: kindSchema, id: z.string().min(1).max(60), revision: z.number().int() }).safeParse(input)
+  if (!p.success) return { ok: false, error: 'Please reload and try again.' }
+  const r = await discardDraft(p.data.kind, p.data.id, p.data.revision, a.id)
+  if (typeof r === 'string') return { ok: false, error: r }
+  revalidatePath('/admin/assessments')
+  return { ok: true, message: 'Draft thrown away.' }
 }

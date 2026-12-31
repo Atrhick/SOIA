@@ -15,6 +15,7 @@ import { phoneLooksReal } from '@/lib/coach-path/safety-page'
 import { userDisplayName } from '@/lib/get-involved/server'
 import { getInviteProfile } from '@/lib/get-involved/offer'
 import { KIND_DB, SEEDS, contentProblems, type InterestContent, type InterestKindKey } from './content'
+import { editProblems, editRefusal } from './editor'
 
 export const INTERESTS_FEATURE = 'INTERESTS'
 
@@ -239,13 +240,73 @@ export async function publishDraft(kind: InterestKindKey, draftId: string, revis
     const d = await tx.interestVersion.findFirst({ where: { id: draftId, kind: KIND_DB[kind], status: 'DRAFT' } })
     if (!d) return 'That draft is no longer there. Please reload.'
     if (d.revision !== revision) return 'The draft has changed since you opened it. Please reload.'
-    const problems = contentProblems(d.content)
-    if (problems.length) return `It can't be published yet: ${problems.slice(0, 3).join(' ')}`
+    const problems = editProblems(d.content as unknown as InterestContent)
+    if (problems.length) return `It can't be published yet (${problems.length} to fix): ${problems.slice(0, 3).map((p) => p.text).join(' ')}`
     const old = await tx.interestVersion.findMany({ where: { kind: KIND_DB[kind], status: 'LIVE' }, select: { number: true } })
     await tx.interestVersion.updateMany({ where: { kind: KIND_DB[kind], status: 'LIVE' }, data: { status: 'RETIRED' } })
     await tx.interestVersion.update({ where: { id: d.id }, data: { status: 'LIVE', publishedAt: new Date(), publishedById: userId, updatedById: userId } })
     await tx.auditLog.create({ data: { userId, action: 'INTEREST_PUBLISHED', entityType: 'InterestVersion', entityId: d.id, details: JSON.stringify({ kind, number: d.number, replaced: old.map((o) => o.number) }) } })
     return { number: d.number }
+  })
+}
+
+// ---------- stage 2: the word editor ----------
+
+const whenCentral = (d: Date) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }).format(d) + ' CT'
+async function whoChanged(userId: string | null, at: Date): Promise<string> {
+  const n = userId ? await userDisplayName(userId).catch(() => null) : null
+  return `Changed by ${n?.full || n?.email || 'another admin'} at ${whenCentral(at)}. Please reload to see their changes; yours weren't saved.`
+}
+
+/**
+ * Save the draft's words. Only text changes and low/medium/high swaps are accepted (editRefusal). Saved only if
+ * nobody saved since `revision`; otherwise "Changed by {name} at {time}". A draft may be saved with problems left;
+ * publishing is what's blocked.
+ */
+export async function saveDraft(kind: InterestKindKey, id: string, revision: number, content: unknown, userId: string): Promise<{ revision: number } | string> {
+  const d = await prisma.interestVersion.findFirst({ where: { id, kind: KIND_DB[kind] } })
+  if (!d || d.status !== 'DRAFT') return 'That draft was published or thrown away. Please reload.'
+  if (d.revision !== revision) return whoChanged(d.updatedById, d.updatedAt)
+  const refusal = editRefusal(d.content as unknown as InterestContent, content)
+  if (refusal) return refusal
+  const r = await prisma.interestVersion.updateMany({
+    where: { id, status: 'DRAFT', revision },
+    data: { content: content as Prisma.InputJsonValue, revision: { increment: 1 }, updatedById: userId },
+  })
+  if (r.count === 0) {
+    const now = await prisma.interestVersion.findUnique({ where: { id }, select: { status: true, updatedById: true, updatedAt: true } })
+    if (!now || now.status !== 'DRAFT') return 'That draft was published or thrown away. Please reload.'
+    return whoChanged(now.updatedById, now.updatedAt)
+  }
+  return { revision: revision + 1 }
+}
+
+/** "Use this again": an earlier (RETIRED) version goes live again, the live one retires. Same number, audited. */
+export async function reuseVersion(kind: InterestKindKey, id: string, userId: string): Promise<{ number: number } | string> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'interest-versions-' + kind}))`
+    const v = await tx.interestVersion.findFirst({ where: { id, kind: KIND_DB[kind] } })
+    if (!v || v.status !== 'RETIRED') return 'Only an earlier version can be used again. Please reload.'
+    const problems = editProblems(v.content as unknown as InterestContent)
+    if (problems.length) return `It can't be used again: ${problems.slice(0, 3).map((p) => p.text).join(' ')}`
+    const old = await tx.interestVersion.findMany({ where: { kind: KIND_DB[kind], status: 'LIVE' }, select: { number: true } })
+    await tx.interestVersion.updateMany({ where: { kind: KIND_DB[kind], status: 'LIVE' }, data: { status: 'RETIRED' } })
+    await tx.interestVersion.update({ where: { id }, data: { status: 'LIVE', publishedAt: new Date(), publishedById: userId } })
+    await tx.auditLog.create({ data: { userId, action: 'INTEREST_USED_AGAIN', entityType: 'InterestVersion', entityId: id, details: JSON.stringify({ kind, number: v.number, replaced: old.map((o) => o.number) }) } })
+    return { number: v.number }
+  })
+}
+
+/** Throw away the draft (never counted, never seen by visitors). Refused if someone saved it since. Audited. */
+export async function discardDraft(kind: InterestKindKey, id: string, revision: number, userId: string): Promise<true | string> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'interest-versions-' + kind}))`
+    const d = await tx.interestVersion.findFirst({ where: { id, kind: KIND_DB[kind] } })
+    if (!d || d.status !== 'DRAFT') return 'That draft was published or thrown away. Please reload.'
+    if (d.revision !== revision) return whoChanged(d.updatedById, d.updatedAt)
+    await tx.interestVersion.delete({ where: { id } })
+    await tx.auditLog.create({ data: { userId, action: 'INTEREST_DRAFT_DISCARDED', entityType: 'InterestVersion', entityId: id, details: JSON.stringify({ kind, number: d.number }) } })
+    return true
   })
 }
 
