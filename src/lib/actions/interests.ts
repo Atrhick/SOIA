@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import type { InterestKindKey } from '@/lib/interests/content'
-import { makeDraft, openingProblems, publishDraft, updateInterestSettings } from '@/lib/interests/server'
+import { CLOSED_REASON, makeDraft, openingProblems, publishDraft, updateInterestSettings } from '@/lib/interests/server'
 
 type Result = { ok: true; message: string } | { ok: false; error: string }
 const kindSchema = z.enum(['young', 'coach'])
@@ -53,7 +53,7 @@ export async function setInterestOpen(input: unknown): Promise<Result> {
   const { kind, open } = p.data as { kind: InterestKindKey; open: boolean }
   if (open) {
     // Everything but the open setting itself must already be in place.
-    const blocking = (await openingProblems(kind)).filter((x) => x !== 'This assessment is closed.')
+    const blocking = (await openingProblems(kind)).filter((x) => x !== CLOSED_REASON)
     if (blocking.length) return { ok: false, error: `It can't be opened yet: ${blocking.join(' ')}` }
   }
   const r = await updateInterestSettings((s) => (kind === 'young' ? { ...s, youngOpen: open } : { ...s, coachOpen: open }))

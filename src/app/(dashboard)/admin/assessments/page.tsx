@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
-import { ensureInterestSeeds, openingProblems, readInterestSettings, versionList, INTERESTS_FEATURE } from '@/lib/interests/server'
+import { CLOSED_REASON, ensureInterestSeeds, invitePeople, openingProblems, readInterestSettings, versionList, INTERESTS_FEATURE } from '@/lib/interests/server'
 import type { InterestKindKey } from '@/lib/interests/content'
 import { AssessmentActions, OpenToggle, TeamEmailForm } from './assessments-client'
 
@@ -25,6 +25,7 @@ export default async function AssessmentsAdmin() {
     versionList('young'), versionList('coach'), openingProblems('young'), openingProblems('coach'),
   ])
   const [youngVersions, coachVersions, youngProblems, coachProblems] = rest as [Awaited<ReturnType<typeof versionList>>, Awaited<ReturnType<typeof versionList>>, string[], string[]]
+  const people = await invitePeople()
   const settings = readInterestSettings(row?.settings)
   const data = { young: { versions: youngVersions, problems: youngProblems, open: settings.youngOpen }, coach: { versions: coachVersions, problems: coachProblems, open: settings.coachOpen } }
 
@@ -48,21 +49,23 @@ export default async function AssessmentsAdmin() {
                 <h2 id={`h-${kind}`} className="text-lg font-semibold text-gray-900">{TITLES[kind].name}</h2>
                 <p className="text-sm text-gray-700 break-all">{TITLES[kind].path}/&lt;their invite link name&gt;</p>
               </div>
-              <OpenToggle kind={kind} open={d.open} canAct={canAct} />
             </div>
-            <div className="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-800">
-              {d.problems.length ? (
-                <>
-                  <p className="font-semibold">Closed to the public. Still needed:</p>
-                  <ul className="mt-1 list-disc ps-5">{d.problems.map((x) => <li key={x}>{x}</li>)}</ul>
-                </>
-              ) : <p className="font-semibold text-green-800">Open to the public.</p>}
+            <div className="mt-3 flex flex-wrap items-start justify-between gap-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-800">
+              <div className="min-w-0">
+                {d.problems.length ? (
+                  <>
+                    <p className="font-semibold">Closed to the public. Still needed:</p>
+                    <ul className="mt-1 list-disc ps-5">{d.problems.map((x) => <li key={x}>{x !== CLOSED_REASON ? x : d.problems.length === 1 ? 'Press Open it (everything else is in place).' : 'The Open switch is off.'}</li>)}</ul>
+                  </>
+                ) : <p className="font-semibold text-green-800">Open to the public.</p>}
+              </div>
+              <OpenToggle kind={kind} open={d.open} canAct={canAct} blocked={d.problems.filter((x) => x !== CLOSED_REASON).length > 0} />
             </div>
             <dl className="mt-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
               <div><dt className="font-semibold text-gray-900">Live</dt><dd className="text-gray-700">{live ? `Version ${live.number}, published ${fmt(live.publishedAt)}` : 'Nothing published yet'}</dd></div>
               <div><dt className="font-semibold text-gray-900">Draft</dt><dd className="text-gray-700">{draft ? `Version ${draft.number}, last changed ${fmt(draft.updatedAt)}` : 'No draft'}</dd></div>
             </dl>
-            <AssessmentActions kind={kind} canAct={canAct} live={live ? { id: live.id, number: live.number } : null} draft={draft ? { id: draft.id, number: draft.number, revision: draft.revision } : null} />
+            <AssessmentActions kind={kind} canAct={canAct} people={people} live={live ? { id: live.id, number: live.number } : null} draft={draft ? { id: draft.id, number: draft.number, revision: draft.revision } : null} />
             {d.versions.length > 0 && (
               <details className="mt-4 text-sm">
                 <summary className="min-h-[44px] cursor-pointer py-2 font-semibold text-gray-900">All versions ({d.versions.length})</summary>

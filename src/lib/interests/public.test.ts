@@ -17,12 +17,13 @@ vi.mock('@/lib/interests/server', async () => {
   }
 })
 vi.mock('@/lib/prisma', () => { const p = { interestVersion: { findFirst: vi.fn(async () => st.version) } }; return { default: p, prisma: p } })
-vi.mock('@/lib/get-involved/server', () => ({ rateLimited: vi.fn(() => st.limited) }))
+const limits = vi.hoisted(() => [] as [string, number, number][])
+vi.mock('@/lib/get-involved/server', () => ({ rateLimited: vi.fn((k: string, n: number, ms: number) => { limits.push([k, n, ms]); return st.limited }) }))
 vi.mock('@/lib/auth', () => ({ auth: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/app/(landing)/join/[slug]/load', () => ({ viaParam: () => null }))
 
-import { InterestClosed, InterestStartPage } from '@/components/interests/start-page'
+import { InterestClosed, InterestStartPage, interestMetadata } from '@/components/interests/start-page'
 import { recordInterestEvent } from './event'
 const interestEvent = (x: unknown) => recordInterestEvent(x, '1.2.3.4')
 import { SEEDS } from './content'
@@ -40,7 +41,25 @@ describe('closed pages', () => {
   })
 })
 
+describe('page title', () => {
+  it('closed: only NowTransformed, never indexed', async () => {
+    for (const kind of ['young', 'coach'] as const) {
+      const m = await interestMetadata(kind, ['someone'])
+      expect(m.title).toBe('NowTransformed')
+      expect(m.robots).toEqual({ index: false, follow: false })
+    }
+  })
+})
+
 describe('counts', () => {
+  it('QA 4: about 1,000 counts per IP per 10 minutes (a classroom on one wifi)', async () => {
+    st.problems = []
+    limits.length = 0
+    for (let i = 0; i < 130; i++) await interestEvent({ kind: 'young', versionNumber: 1, slug: null, event: i % 2 ? 'STARTED' : 'Q:p1' })
+    expect(limits[0][1]).toBeGreaterThanOrEqual(1000)
+    expect(limits[0][2]).toBe(10 * 60_000)
+    expect(st.tallies).toHaveLength(130) // ten visits of 13 events
+  })
   const ev = { kind: 'young', versionNumber: 1, slug: null, event: 'STARTED' }
   it('refused while closed', async () => {
     await interestEvent(ev)

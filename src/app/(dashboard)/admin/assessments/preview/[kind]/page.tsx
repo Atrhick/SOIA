@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
-import { interestReplier, inviterIdBySlug, liveVersion, versionById } from '@/lib/interests/server'
+import { interestReplier, inviterIdBySlug, previewDefault, versionById } from '@/lib/interests/server'
 import { SAMPLE_PEOPLE } from '@/lib/interests/samples'
 import { InterestFlow } from '@/components/interests/interest-flow'
 
@@ -13,10 +13,13 @@ export default async function InterestPreview({ params, searchParams }: { params
   if (!session || session.user.role !== 'ADMIN' || session.user.isImpersonating) redirect('/login')
   const kind = params.kind === 'young' || params.kind === 'coach' ? params.kind : null
   if (!kind) notFound()
-  const v = typeof searchParams.v === 'string' && searchParams.v ? await versionById(kind, searchParams.v) : await liveVersion(kind)
+  const v = typeof searchParams.v === 'string' && searchParams.v ? await versionById(kind, searchParams.v) : await previewDefault(kind)
   if (!v) notFound()
   const slug = typeof searchParams.slug === 'string' && searchParams.slug.trim() ? searchParams.slug.trim().slice(0, 120) : null
   const who = await interestReplier(kind, await inviterIdBySlug(slug))
+  // "See the one for coaches" and "Under 18?" open the other preview (same link), never the public page.
+  const q = slug ? `?slug=${encodeURIComponent(slug)}` : ''
+  const links = { young: `/admin/assessments/preview/young${q}`, coach: `/admin/assessments/preview/coach${q}` }
   return (
     <div className="-mx-4 space-y-3 sm:-mx-6">
       <div className="flex flex-wrap items-center gap-3 px-4 sm:px-6">
@@ -26,7 +29,7 @@ export default async function InterestPreview({ params, searchParams }: { params
         </span>
       </div>
       <div className="bg-white text-[#101a2b]">
-        <InterestFlow kind={kind} content={v.content} versionId={v.id} versionNumber={v.number} slug={who.person ? slug : null} via={null} person={who.person} replyBy={who.replyBy} preview={{ samples: SAMPLE_PEOPLE[kind] }} />
+        <InterestFlow kind={kind} content={v.content} versionId={v.id} versionNumber={v.number} slug={who.person ? slug : null} via={null} person={who.person} replyBy={who.replyBy} preview={{ samples: SAMPLE_PEOPLE[kind], links }} />
       </div>
     </div>
   )

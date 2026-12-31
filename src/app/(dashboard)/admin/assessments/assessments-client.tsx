@@ -23,7 +23,7 @@ function useAct() {
   return { pending, run, note }
 }
 
-export function AssessmentActions({ kind, canAct, live, draft }: { kind: 'young' | 'coach'; canAct: boolean; live: { id: string; number: number } | null; draft: { id: string; number: number; revision: number } | null }) {
+export function AssessmentActions({ kind, canAct, live, draft, people }: { kind: 'young' | 'coach'; canAct: boolean; people: { slug: string; label: string }[]; live: { id: string; number: number } | null; draft: { id: string; number: number; revision: number } | null }) {
   const { pending, run, note } = useAct()
   const [slug, setSlug] = useState('')
   const target = draft ?? live
@@ -31,9 +31,12 @@ export function AssessmentActions({ kind, canAct, live, draft }: { kind: 'young'
   return (
     <div className="mt-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="text-sm font-semibold text-gray-900">
-          Preview as someone&apos;s link (optional)
-          <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="their invite link name" className="mt-1 block w-60 max-w-full rounded-lg border border-gray-300 px-3 py-2 font-normal" />
+        <label className="min-w-0 text-sm font-semibold text-gray-900">
+          Preview as someone&apos;s link
+          <select value={slug} onChange={(e) => setSlug(e.target.value)} className="mt-1 block w-72 max-w-full rounded-lg border border-gray-300 px-3 py-2 font-normal">
+            <option value="">Nobody (the team version)</option>
+            {people.map((x) => <option key={x.slug} value={x.slug}>{x.label}</option>)}
+          </select>
         </label>
         {draft && <Link className={plain} href={q(draft.id)}>Preview draft {draft.number}</Link>}
         {live && <Link className={plain} href={q(live.id)}>Preview live {live.number}</Link>}
@@ -49,8 +52,17 @@ export function AssessmentActions({ kind, canAct, live, draft }: { kind: 'young'
   )
 }
 
-export function OpenToggle({ kind, open, canAct }: { kind: 'young' | 'coach'; open: boolean; canAct: boolean }) {
+export function OpenToggle({ kind, open, canAct, blocked }: { kind: 'young' | 'coach'; open: boolean; canAct: boolean; blocked: boolean }) {
   const { pending, run, note } = useAct()
+  // While anything else is missing, Open is a quiet disabled button; the reasons are listed beside it.
+  if (!open && blocked) {
+    return (
+      <div className="text-right">
+        <button type="button" disabled aria-describedby={`why-${kind}`} className={`${plain} cursor-not-allowed text-gray-700`}>Open it</button>
+        <p id={`why-${kind}`} className="mt-1 max-w-[16rem] text-sm text-gray-700">Can&apos;t open until everything listed is in place.</p>
+      </div>
+    )
+  }
   return (
     <div className="text-right">
       <button type="button" disabled={!canAct || pending} className={open ? plain : primary} onClick={() => run(() => setInterestOpen({ kind, open: !open }))}>{open ? 'Close it' : 'Open it'}</button>

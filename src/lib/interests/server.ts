@@ -75,7 +75,7 @@ export async function openingProblems(kind: InterestKindKey): Promise<string[]> 
     ])
     const s = readInterestSettings(row?.settings)
     if (!row?.isEnabled) out.push('The Interests feature is switched off.')
-    if (!(kind === 'young' ? s.youngOpen : s.coachOpen)) out.push('This assessment is closed.')
+    if (!(kind === 'young' ? s.youngOpen : s.coachOpen)) out.push(CLOSED_REASON)
     if (!privacy) out.push('The Privacy Policy needs real content.')
     if (!terms) out.push('The Terms need real content.')
     if (!safety.contactName.trim() || !phoneLooksReal(safety.contactPhone) || !safety.backupName.trim() || !phoneLooksReal(safety.backupPhone)) out.push('The safety contact and backup (name and phone) need filling in.')
@@ -178,6 +178,30 @@ export async function ensureInterestSeeds(userId: string): Promise<void> {
 export async function liveVersion(kind: InterestKindKey): Promise<VersionRow | null> {
   const v = await prisma.interestVersion.findFirst({ where: { kind: KIND_DB[kind], status: 'LIVE' }, orderBy: { number: 'desc' } })
   return v ? asRow(v) : null
+}
+
+/** The open toggle's own reason; everything else must be in place before an admin can open it. */
+export const CLOSED_REASON = 'This assessment is closed.'
+
+/** For the admin preview: the LIVE version, else the newest draft. */
+export async function previewDefault(kind: InterestKindKey): Promise<VersionRow | null> {
+  return (await liveVersion(kind)) ?? (await prisma.interestVersion.findFirst({ where: { kind: KIND_DB[kind], status: 'DRAFT' }, orderBy: { number: 'desc' } }).then((v) => (v ? asRow(v) : null)))
+}
+
+/** Admin preview picker: everyone with an invite link, by name (admins only see this). */
+export async function invitePeople(): Promise<{ slug: string; label: string }[]> {
+  const users = await prisma.user.findMany({
+    where: { inviteSlug: { not: null }, status: 'ACTIVE', OR: [{ coachProfile: { isNot: null } }, { ambassadorProfile: { isNot: null } }] },
+    select: { inviteSlug: true, email: true, coachProfile: { select: { firstName: true, lastName: true } }, ambassadorProfile: { select: { firstName: true, lastName: true } } },
+    take: 3000,
+  })
+  return users
+    .map((u) => {
+      const n = u.coachProfile ?? u.ambassadorProfile
+      const name = [n?.firstName, n?.lastName].filter(Boolean).join(' ').trim() || u.email
+      return { slug: u.inviteSlug!, label: `${name} · ${u.coachProfile ? 'coach' : 'ambassador'}` }
+    })
+    .sort((a, b) => a.label.localeCompare(b.label))
 }
 
 /** For the admin preview: any version of that kind. */

@@ -7,10 +7,11 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fill, type InterestAnswers, type InterestContent, type InterestKindKey, type Question } from '@/lib/interests/content'
-import { buildResult, type InterestResult } from '@/lib/interests/result'
+import { buildResult, type AgeBand, type InterestResult } from '@/lib/interests/result'
 import type { InterestPerson } from '@/lib/interests/server'
 import { sampleAnswers, type SamplePerson } from '@/lib/interests/samples'
 import { HeroDrawing, SceneDrawing } from './drawings'
+import { ageLockKey, applyAnswer, inviteAge, nextLock, readAgeLock, screenForStep, showNotThisPerson, stepOf, writeAgeLock, type AgeLock, type Screen } from '@/lib/interests/visit'
 
 export interface InterestFlowProps {
   kind: InterestKindKey
@@ -21,8 +22,8 @@ export interface InterestFlowProps {
   via: string | null
   person: InterestPerson | null
   replyBy: 'COACH' | 'TEAM'
-  /** Admin preview: no counting, its own saved state, "Fill in" buttons with the sample people. */
-  preview?: { samples: SamplePerson[] } | null
+  /** Admin preview: no counting, its own saved state, "Fill in" buttons with the sample people, links to the other preview. */
+  preview?: { samples: SamplePerson[]; links: Record<InterestKindKey, string> } | null
 }
 
 type Pick = '' | 'book' | 'write' | 'teen' | 'week' | 'no'
@@ -32,13 +33,12 @@ interface Saved {
   i: number
   answers: InterestAnswers
   pick: Pick
-  ageLock: '' | 'u16' | 'teen'
   started: boolean
   /** Events already counted in this visit: each question is counted once, however often Back is used. */
   counted: string[]
 }
 
-const fresh = (versionId: string): Saved => ({ versionId, at: 'start', i: 0, answers: { picks: {} }, pick: '', ageLock: '', started: false, counted: [] })
+const fresh = (versionId: string): Saved => ({ versionId, at: 'start', i: 0, answers: { picks: {} }, pick: '', started: false, counted: [] })
 
 const COLORS = {
   young: { '--main': '#cc0a55', '--deep': '#8a0439', '--mark': '#ffa515', '--say': '#b8084b' },
@@ -51,7 +51,7 @@ const linkBtn = 'min-h-[44px] px-1 font-bold underline underline-offset-4 focus:
 const pillBtn = 'min-h-[44px] rounded-full border-[1.5px] border-current px-4 py-2 text-[15px] font-bold focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--mark)]'
 const softBtn = 'min-h-[52px] rounded-[14px] px-[18px] py-[14px] text-start font-semibold focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--mark)] focus-visible:ring-offset-2'
 
-function PersonBadge({ person, replyBy, content, dark }: { person: InterestPerson; replyBy: 'COACH' | 'TEAM'; content: InterestContent; dark: boolean }) {
+function PersonBadge({ person, notThis, clamp, content, dark }: { person: InterestPerson; notThis: boolean; clamp: boolean; content: InterestContent; dark: boolean }) {
   const role = person.role === 'COACH' ? content.ui.coachLabel : content.ui.ambassadorLabel
   return (
     <div className="flex items-start gap-3" data-person>
@@ -63,8 +63,8 @@ function PersonBadge({ person, replyBy, content, dark }: { person: InterestPerso
       )}
       <div className="min-w-0 text-[15px] leading-snug">
         <p className="font-bold break-words">{person.first} <span className="font-normal">· {role}</span></p>
-        {person.why && <p className={`mt-0.5 line-clamp-2 break-words sm:line-clamp-none ${dark ? 'text-white' : ''}`}>“{person.why}”</p>}
-        {replyBy === 'TEAM' && <p className="mt-0.5 font-semibold break-words">{fill(content.contact.notThisPerson, { name: person.first })}</p>}
+        {person.why && <p className={`mt-0.5 break-words ${clamp ? 'line-clamp-2 sm:line-clamp-none' : ''} ${dark ? 'text-white' : ''}`}>“{person.why}”</p>}
+        {notThis && <p className="mt-0.5 font-semibold break-words">{fill(content.contact.notThisPerson, { name: person.first })}</p>}
       </div>
     </div>
   )
@@ -74,6 +74,8 @@ export function InterestFlow(p: InterestFlowProps) {
   const { content: c, kind } = p
   const key = p.preview ? `nt-interest-preview-${p.versionId}` : `nt-interest-${kind}`
   const [s, setS] = useState<Saved>(() => fresh(p.versionId))
+  const lockKey = ageLockKey(kind, !!p.preview)
+  const [lock, setLock] = useState<AgeLock>('')
   const [loaded, setLoaded] = useState(false)
   const [takesOpen, setTakesOpen] = useState(false)
   const [adult, setAdult] = useState(false)
@@ -87,13 +89,32 @@ export function InterestFlow(p: InterestFlowProps) {
     try {
       const raw = sessionStorage.getItem(key)
       const v = raw ? (JSON.parse(raw) as Saved) : null
-      if (v && v.versionId === p.versionId && v.answers && typeof v.answers.picks === 'object') setS({ ...fresh(p.versionId), ...v })
-      else if (raw) sessionStorage.removeItem(key)
+      const ok = v && v.versionId === p.versionId && v.answers && typeof v.answers.picks === 'object'
+      const start = ok ? { ...fresh(p.versionId), ...v } : fresh(p.versionId)
+      if (!ok && raw) sessionStorage.removeItem(key)
+      setS(start)
+      // This screen becomes the current history entry; nothing goes in the address.
+      history.replaceState({ ...(history.state ?? {}), ntFlow: key, ntStep: stepOf(start, c.questions.length) }, '')
     } catch {
       /* storage off or broken: start fresh */
     }
+    setLock(readAgeLock(typeof sessionStorage === 'undefined' ? null : sessionStorage, lockKey))
     setLoaded(true)
-  }, [key, p.versionId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, lockKey, p.versionId])
+
+  // The browser (or phone) Back button: the previous question, then the first screen, then out of the page.
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const st = e.state as { ntFlow?: string; ntStep?: number } | null
+      if (st?.ntFlow !== key || typeof st.ntStep !== 'number') return
+      moved.current = true
+      const step = st.ntStep
+      setS((x) => ({ ...x, ...screenForStep(c, x.answers, step) }))
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [c, key])
 
   useEffect(() => {
     if (!loaded) return
@@ -125,18 +146,29 @@ export function InterestFlow(p: InterestFlowProps) {
     setAnnounce(s.at === 'quiz' ? fill(c.ui.progress, { n: String(s.i + 1), total: String(total) }) : '')
   }, [s.at, s.i, c.ui.progress, total])
 
-  const go = (next: Partial<Saved>) => { moved.current = true; setS((x) => ({ ...x, ...next })) }
+  /** Move to another screen; a new screen gets its own history entry (`replace` for Start over). */
+  const go = (next: Partial<Saved>, how: 'push' | 'replace' = 'push') => {
+    moved.current = true
+    const screen: Screen = { at: next.at ?? s.at, i: next.i ?? s.i }
+    const step = stepOf(screen, total)
+    if (how === 'replace' || step !== stepOf(s, total)) {
+      try {
+        const st = { ntFlow: key, ntStep: step }
+        if (how === 'replace') history.replaceState(st, ''); else history.pushState(st, '')
+      } catch { /* history off */ }
+    }
+    setS((x) => ({ ...x, ...next }))
+  }
 
   const answer = (qi: number, answerId: string) => {
     const question = c.questions[qi]
-    const picks = { ...s.answers.picks, [question.id]: answerId }
+    const answers = applyAnswer(c, s.answers, question.id, answerId)
     const chosen = question.answers?.find((a) => a.id === answerId)
-    const started = s.started
-    if (!started) count('STARTED')
-    if (question.type === 'want' && chosen?.own) { go({ answers: { ...s.answers, picks }, started: true }); return }
+    if (!s.started) count('STARTED')
+    if (question.type === 'want' && chosen?.own) { setS((x) => ({ ...x, answers, started: true })); return }
     const ni = qi + 1
     if (c.questions[ni]) count(`Q:${c.questions[ni].id}`)
-    go({ answers: { ...s.answers, picks }, i: ni, at: 'quiz', started: true })
+    go({ answers, i: ni, at: 'quiz', started: true })
   }
 
   const finish = (text: string) => {
@@ -147,8 +179,13 @@ export function InterestFlow(p: InterestFlowProps) {
     go({ answers, at: 'result' })
   }
 
-  const back = () => { if (s.i > 1) go({ i: s.i - 1 }); else go({ i: 0, at: 'start' }) }
-  const startOver = () => { try { sessionStorage.removeItem(key) } catch { /* off */ } ; setTakesOpen(false); setAdult(false); setCopied(''); go(fresh(p.versionId)) }
+  const back = () => {
+    const st = history.state as { ntFlow?: string; ntStep?: number } | null
+    if (st?.ntFlow === key && (st.ntStep ?? 0) > 0) { history.back(); return }
+    if (s.i > 1) go({ i: s.i - 1 }, 'replace'); else go({ i: 0, at: 'start' }, 'replace')
+  }
+  // Start over clears the answers, never the under-18 lock (it has its own key).
+  const startOver = () => { try { sessionStorage.removeItem(key) } catch { /* off */ } ; setTakesOpen(false); setAdult(false); setCopied(''); go(fresh(p.versionId), 'replace') }
 
   const fillSample = (sp: SamplePerson) => go({ ...fresh(p.versionId), answers: sampleAnswers(c, sp), at: 'result', started: true })
 
@@ -177,8 +214,8 @@ export function InterestFlow(p: InterestFlowProps) {
         <main className="bg-[var(--main)] px-4 py-6 text-white sm:px-[5vw] sm:py-12">
           <div className="mx-auto grid max-w-[1120px] grid-cols-1 items-center gap-8 md:grid-cols-2 md:gap-14">
             <div className="flex flex-col gap-4">
-              {p.person && <PersonBadge person={p.person} replyBy={p.replyBy} content={c} dark />}
-              <h1 ref={heading} tabIndex={-1} className="text-[28px] font-bold leading-tight focus:outline-none sm:text-[40px] lg:text-[54px] lg:leading-[1.1]">{c.title}</h1>
+              {p.person && <PersonBadge person={p.person} notThis={false} clamp content={c} dark />}
+              <h1 ref={heading} tabIndex={-1} className="text-[28px] font-bold leading-tight focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-[40px] lg:text-[54px] lg:leading-[1.1]">{c.title}</h1>
               <p className="order-3 text-[17px] sm:text-[19px] md:order-2">{c.intro}</p>
               <div className="order-2 grid gap-2.5 md:order-3">
                 {first.answers!.map((a) => (
@@ -214,7 +251,7 @@ export function InterestFlow(p: InterestFlowProps) {
               <TextQuestion key={q.id} q={q} c={c} initial={s.answers.text ?? ''} headingRef={heading} onDone={finish} />
             ) : (
               <>
-                <h2 ref={heading} tabIndex={-1} className="mt-5 text-[25px] font-bold leading-tight focus:outline-none sm:text-[34px]">{q.text}</h2>
+                <h2 ref={heading} tabIndex={-1} className="mt-5 text-[25px] font-bold leading-tight focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-[34px]">{q.text}</h2>
                 <div className="mt-5 grid gap-2.5">
                   {q.answers!.map((a) => (
                     <button key={a.id} type="button" aria-pressed={picked?.id === a.id} onClick={() => answer(s.i, a.id)} className={`${ansBtn} ${picked?.id === a.id ? 'shadow-[inset_0_0_0_4px_var(--mark)]' : ''}`}>{a.text}</button>
@@ -248,7 +285,8 @@ export function InterestFlow(p: InterestFlowProps) {
     )
   }
 
-  const age = kind === 'young' ? (s.ageLock || result.ageBand) : null
+  const age = kind === 'young' ? inviteAge(lock, result.ageBand) : null
+  const links = p.preview?.links ?? { young: '/start/young-adults', coach: '/start/coach' }
   return (
     <div style={style} data-flow>
       {previewBar}
@@ -256,7 +294,7 @@ export function InterestFlow(p: InterestFlowProps) {
         <div className="mx-auto grid max-w-[1120px] grid-cols-1 items-center gap-6 md:grid-cols-[6fr_5fr] md:gap-12">
           <div>
             <p className="mb-2 text-[15px]">{result.eyebrow}</p>
-            <h1 ref={heading} tabIndex={-1} className="text-[34px] font-bold leading-tight [overflow-wrap:anywhere] focus:outline-none sm:text-[46px] lg:text-[54px] lg:leading-[1.1]">{result.headline}</h1>
+            <h1 ref={heading} tabIndex={-1} className="text-[34px] font-bold leading-tight [overflow-wrap:anywhere] focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-[46px] lg:text-[54px] lg:leading-[1.1]">{result.headline}</h1>
             <p className="mt-3.5 text-[20px] font-bold sm:text-[25px]">{result.when}</p>
             <p className="mt-3.5 text-[19px]">{result.scene}</p>
             <p className="mt-3.5 text-[19px]">{result.closing}</p>
@@ -317,10 +355,10 @@ export function InterestFlow(p: InterestFlowProps) {
 
       <section className="px-4 py-8 sm:px-[5vw] sm:py-14" aria-labelledby="invite-h">
         <div className="mx-auto max-w-[1120px]">
-          <Invite c={c} kind={kind} age={age} pick={s.pick} person={p.person} replyBy={p.replyBy} slug={p.slug} via={p.via}
+          <Invite c={c} kind={kind} age={age} pick={s.pick} person={p.person} replyBy={p.replyBy} slug={p.preview ? null : p.slug} via={p.preview ? null : p.via} links={links}
             adult={adult} setAdult={setAdult} takesOpen={takesOpen} setTakesOpen={setTakesOpen}
-            onPick={(pick) => setS((x) => ({ ...x, pick, ageLock: age === 'u16' || age === 'teen' ? age : x.ageLock }))}
-            lock={(band) => { if (!s.ageLock) setS((x) => ({ ...x, ageLock: band })) }} />
+            onPick={(pick) => setS((x) => ({ ...x, pick }))}
+            lock={(a) => { const n = nextLock(lock, a as AgeBand | null); if (n !== lock) { setLock(n); writeAgeLock(sessionStorage, lockKey, n) } }} />
         </div>
       </section>
 
@@ -354,7 +392,7 @@ function TextQuestion({ q, c, initial, headingRef, onDone }: { q: Question; c: I
   const [v, setV] = useState(initial)
   return (
     <form onSubmit={(e) => { e.preventDefault(); onDone(v) }}>
-      <h2 ref={headingRef} tabIndex={-1} className="mt-5 text-[25px] font-bold leading-tight focus:outline-none sm:text-[34px]"><label htmlFor="f-text">{q.text}</label></h2>
+      <h2 ref={headingRef} tabIndex={-1} className="mt-5 text-[25px] font-bold leading-tight focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-[34px]"><label htmlFor="f-text">{q.text}</label></h2>
       {q.hint && <p className="mt-3 text-[15px]">{q.hint}</p>}
       <input id="f-text" type="text" value={v} maxLength={q.maxLength ?? 140} onChange={(e) => setV(e.target.value)} autoComplete="off" className="mt-2 w-full rounded-[14px] bg-white px-[18px] py-[15px] text-[17px] text-[#101a2b]" />
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -368,7 +406,8 @@ function TextQuestion({ q, c, initial, headingRef, onDone }: { q: Question; c: I
 function Invite(p: {
   c: InterestContent; kind: InterestKindKey; age: string | null; pick: Pick; person: InterestPerson | null; replyBy: 'COACH' | 'TEAM'; slug: string | null; via: string | null
   adult: boolean; setAdult: (v: boolean) => void; takesOpen: boolean; setTakesOpen: (v: boolean) => void
-  onPick: (p: Pick) => void; lock: (band: 'u16' | 'teen') => void
+  links: Record<InterestKindKey, string>
+  onPick: (p: Pick) => void; lock: (age: string | null) => void
 }) {
   const { c } = p
   const v = c.invite
@@ -376,6 +415,8 @@ function Invite(p: {
   const slugPath = p.slug ? `/${encodeURIComponent(p.slug)}` : ''
   // Rule 4: once the under-16 or the parent step has been seen, a changed age in this tab doesn't open the adult path.
   useEffect(() => { if (p.age === 'u16' || p.age === 'teen') p.lock(p.age) })
+  const notThis = showNotThisPerson({ kind: p.kind, age: p.age as never, replyBy: p.replyBy })
+  const badge = p.person && <div className="rounded-2xl bg-[#f3f1ee] p-4 text-[#101a2b]"><PersonBadge person={p.person} notThis={notThis} clamp={false} content={c} dark={false} /></div>
 
   if (p.kind === 'young' && p.age === 'u16' && v.under16) {
     return <div><h2 id="invite-h" className="text-[26px] font-bold sm:text-[38px]">{v.under16.heading}</h2><p className="mt-3">{v.under16.text}</p></div>
@@ -385,7 +426,7 @@ function Invite(p: {
       <div>
         <h2 id="invite-h" className="text-[26px] font-bold sm:text-[38px]">{v.over24.heading}</h2>
         <p className="mt-3">{v.over24.text}</p>
-        <a href={`/start/coach${slugPath}${qs}`} className={`mt-4 inline-flex ${softBtn} bg-[#f3f1ee] text-[#101a2b]`}>{v.over24.button}</a>
+        <a href={`${p.links.coach}${slugPath}${qs}`} className={`mt-4 inline-flex ${softBtn} bg-[#f3f1ee] text-[#101a2b]`}>{v.over24.button}</a>
       </div>
     )
   }
@@ -396,7 +437,7 @@ function Invite(p: {
     : [{ key: 'book', label: v.options.book }, { key: 'write', label: name ? fill(v.options.write, { name }) : v.options.writeTeam }, { key: 'week', label: v.options.week }, { key: 'no', label: v.options.no }]
   const needsTick = p.kind === 'coach'
   return (
-    <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div>
         <h2 id="invite-h" className="text-[26px] font-bold sm:text-[38px]">{v.heading}</h2>
         <p className="mt-3">{v.text}</p>
@@ -409,6 +450,8 @@ function Invite(p: {
         )}
         {v.ownProgram && <p className="mt-3">{v.ownProgram}</p>}
         {teen && c.contact.teen?.intro && <p className="mt-3">{c.contact.teen.intro}</p>}
+        {/* Phones and tablets: the person sits above the choices; wide screens: beside them. */}
+        {badge && <div className="mt-6 lg:hidden">{badge}</div>}
         <h3 className="mt-6 text-[20px] font-bold">{v.question}</h3>
         {needsTick && c.contact.adultTick && (
           // Kept above the choices: "Pick a time now" and "Have X write to me" both need it (stages 3 and 4).
@@ -417,7 +460,7 @@ function Invite(p: {
               <input type="checkbox" checked={p.adult} onChange={(e) => p.setAdult(e.target.checked)} className="h-5 w-5" />
               {c.contact.adultTick}
             </label>
-            {c.contact.underAge && <p className="mt-1 text-[15px]"><a href={`/start/young-adults${slugPath}${qs}`} className="underline underline-offset-4">{c.contact.underAge}</a></p>}
+            {c.contact.underAge && <p className="mt-1 text-[15px]"><a href={`${p.links.young}${slugPath}${qs}`} className="underline underline-offset-4">{c.contact.underAge}</a></p>}
           </div>
         )}
         <div className="mt-3 flex flex-wrap gap-2.5">
@@ -431,7 +474,7 @@ function Invite(p: {
           {(p.pick === 'book' || p.pick === 'write' || p.pick === 'teen') && <p className="mt-4 font-semibold">{c.ui.notConnected}</p>}
         </div>
       </div>
-      {p.person && <div className="self-start rounded-2xl bg-[#f3f1ee] p-4 text-[#101a2b]"><PersonBadge person={p.person} replyBy={p.replyBy} content={c} dark={false} /></div>}
+      {badge && <div className="hidden self-start lg:block">{badge}</div>}
     </div>
   )
 }

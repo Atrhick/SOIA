@@ -10,6 +10,9 @@ import { rateLimited } from '@/lib/get-involved/server'
 import { KIND_DB, type InterestContent } from './content'
 import { addTally, inviterIdBySlug, interestReplier, openingProblems, tallyEventOk } from './server'
 
+/** Per IP per 10 minutes. A visit is about 13 events and whole classrooms or event rooms share one wifi. */
+export const INTEREST_EVENTS_PER_IP = 1000
+
 const kindSchema = z.enum(['young', 'coach'])
 
 export async function recordInterestEvent(input: unknown, ip: string): Promise<void> {
@@ -17,7 +20,7 @@ export async function recordInterestEvent(input: unknown, ip: string): Promise<v
     if (!INTERESTS_STAGE_1) return
     const p = z.object({ kind: kindSchema, versionNumber: z.number().int().min(1).max(100000), slug: z.string().max(120).nullable(), event: z.string().max(50) }).safeParse(input)
     if (!p.success) return
-    if (rateLimited(`interest-event:${ip}`, 80, 10 * 60_000)) return
+    if (rateLimited(`interest-event:${ip}`, INTEREST_EVENTS_PER_IP, 10 * 60_000)) return
     const { kind, versionNumber, slug, event } = p.data
     if ((await openingProblems(kind)).length) return
     const v = await prisma.interestVersion.findFirst({ where: { kind: KIND_DB[kind], number: versionNumber, status: { in: ['LIVE', 'RETIRED'] } }, select: { content: true } })

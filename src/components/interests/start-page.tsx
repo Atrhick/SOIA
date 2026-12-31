@@ -7,11 +7,30 @@ import Image from 'next/image'
 import { INTERESTS_STAGE_1 } from '@/lib/interests-switch'
 import { interestOpen, interestReplier, inviterIdBySlug, liveVersion } from '@/lib/interests/server'
 import { viaParam } from '@/app/(landing)/join/[slug]/load'
+import type { Metadata } from 'next'
 import type { InterestKindKey } from '@/lib/interests/content'
+import { visitorContent } from '@/lib/interests/visit'
 import { InterestFlow } from './interest-flow'
 
 /** The help line is on every screen, closed ones included (not assessment content). */
 export const HELP_LINE = 'Having a hard time? Call or text 988, day or night. It’s free.'
+
+/**
+ * The page title and link preview: the assessment's own title while it's open (so a texted link says what it is),
+ * never the person's name; closed = only "NowTransformed". Never indexed.
+ */
+export async function interestMetadata(kind: InterestKindKey, slugParts?: string[]): Promise<Metadata> {
+  const closed: Metadata = { title: 'NowTransformed', robots: { index: false, follow: false } }
+  try {
+    if ((slugParts?.length ?? 0) > 1 || !INTERESTS_STAGE_1 || !(await interestOpen(kind))) return closed
+    const live = await liveVersion(kind)
+    if (!live?.content.title) return closed
+    const title = `${live.content.title} | NowTRANSFORMED`
+    return { ...closed, title, openGraph: { title, siteName: 'NowTRANSFORMED', type: 'website' }, twitter: { card: 'summary', title } }
+  } catch {
+    return closed
+  }
+}
 
 export function InterestHeader() {
   return (
@@ -46,7 +65,8 @@ export async function InterestStartPage({ kind, slugParts, via }: { kind: Intere
       <InterestHeader />
       <InterestFlow
         kind={kind}
-        content={live.content}
+        // Only what the page uses: no message drafts, no stage 3 form words.
+        content={visitorContent(live.content)}
         versionId={live.id}
         versionNumber={live.number}
         // A link that doesn't show anyone counts and moves on as the team version.
