@@ -1,15 +1,10 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
+import './fonts.css'
 import './globals.css'
+import { FONT_CLASS, FontPreload } from '@/lib/fonts'
 import { Providers } from '@/components/providers'
 import { ServiceWorkerRegistration } from '@/components/pwa/install-prompt'
 import { AppUpdateWatcher } from '@/components/pwa/app-update'
-
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-  weight: ['400', '500', '600', '700'],
-})
 
 export const metadata: Metadata = {
   title: 'NowTRANSFORMED Back Office',
@@ -29,7 +24,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={inter.className}>
+      <body className={FONT_CLASS.inter}>
+        <FontPreload fonts={['inter']} />
         <Providers>{children}</Providers>
         <ServiceWorkerRegistration />
         <AppUpdateWatcher />

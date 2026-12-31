@@ -8,17 +8,15 @@
  */
 /* eslint-disable @next/next/no-img-element -- static screenshots; plain <img> keeps them lazy and simple */
 import Image from 'next/image'
-import { Caveat, Outfit } from 'next/font/google'
+import { FONT_CLASS as FONTS, FontPreload } from '@/lib/fonts'
 import { ArrowRight, Check } from 'lucide-react'
 import { BackToAppBar } from '@/components/back-to-app-bar'
 import { SignupPage, type SignupPageProps } from '@/components/get-involved/signup/signup-page'
 import { DEFAULT_OFFER_THEME, type OfferPage } from '@/lib/get-involved/offer-page'
 import s from './offer-landing.module.css'
 
-const caveat = Caveat({ subsets: ['latin'], weight: '700', display: 'swap' })
 /** Fonts a page can choose (theme.font); headings, text, buttons and the sign-up form all inherit it. */
-const outfit = Outfit({ subsets: ['latin'], display: 'swap' })
-const FONT_CLASS: Record<string, string> = { outfit: outfit.className }
+const FONT_CLASS: Record<string, string> = { outfit: FONTS.outfit }
 
 export interface OfferLandingProps {
   signup: SignupPageProps
@@ -40,7 +38,7 @@ const TILTS = [s.tiltA, s.tiltB, s.tiltC, s.tiltA]
 export function OfferLanding({ signup, page, business, more, preview = false }: OfferLandingProps) {
   const { inviter, program } = signup
   const label = program?.label ?? business
-  const hand = `${caveat.className} ${s.hand}`
+  const hand = `${FONTS.caveat} ${s.hand}`
   const t = page.theme ?? DEFAULT_OFFER_THEME
   // The page's colours, as CSS variables; the embedded sign-up form picks them up too (offer-landing.module.css).
   const Main = preview ? 'div' : 'main'
@@ -57,6 +55,7 @@ export function OfferLanding({ signup, page, business, more, preview = false }: 
 
   return (
     <div className={`${s.root} ${t.font ? FONT_CLASS[t.font] ?? '' : ''} ${t.buttons === 'pill' ? s.pill : ''} ${preview ? '' : 'min-h-screen'} bg-white text-slate-900`} style={themeVars}>
+      <FontPreload fonts={['caveat', 'outfit']} />
       {!preview && <BackToAppBar />}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-4 px-5 py-3">

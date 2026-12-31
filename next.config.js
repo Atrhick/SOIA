@@ -47,6 +47,8 @@ const nextConfig = {
     return [
       // The service worker must never be served from a cache, or phones keep an old one.
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
+      // Font files keep their content hash in the name (public/fonts), so they can be cached for good, as /_next/static was.
+      { source: '/fonts/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       {
         source: '/(.*)',
         headers: [
