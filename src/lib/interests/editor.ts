@@ -1,8 +1,9 @@
 /**
  * Interest assessments, stage 2: the word editor's rules (browser-safe, tested in editor.test.ts).
- * Every text in a version's content is a field (found by walking the content, so nothing can be missed). Fixed in
- * this release: ids, types, strengths, drawings, the number of questions and answers (the four age choices too),
- * limits. The only other change allowed is swapping an answer's low / medium / high setting inside one question.
+ * Every text in a version's content is a field (found by walking the content, so nothing can be missed), except
+ * what `placeKind` says isn't (decided by place, not by key name alone): code values, the four age choices (fixed:
+ * the under-18 rules depend on them) and question 1's text (it is the title, written from the title field). Fixed
+ * in this release: ids, types, strengths, drawings, the number of questions and answers, limits. The only other change allowed is swapping an answer's low / medium / high setting inside one question.
  * Publishing is blocked by: an empty required text, a scored question without one low, one medium and one high
  * answer, a low or medium answer without a next line and step, text over its limit, an unknown {word}.
  */
@@ -22,8 +23,32 @@ export interface TextField {
   words: string[]
 }
 
-/** Never edited in this release (ids, structure, numbers). `points` changes only by swapping. */
-const FIXED = new Set(['schema', 'kind', 'id', 'type', 'strength', 'drawing', 'own', 'points', 'maxLength', 'optional'])
+/** Code values, never words, wherever they are (ids, types, links between parts, numbers). `points` changes only by swapping. */
+const FIXED_KEYS = new Set(['schema', 'kind', 'id', 'type', 'strength', 'drawing', 'points', 'maxLength', 'optional'])
+export const FIXED_WHY = 'Fixed, because the under-18 rules depend on it.'
+
+/**
+ * What the value at `path` is, by its place in the content:
+ * field = editable words; fixed = words shown but not editable (the age choices); follows = written from another
+ * field (question 1's text is the title); code = never shown as words (ids, types, the answer flag `own`...).
+ */
+export type PlaceKind = 'field' | 'fixed' | 'follows' | 'code'
+export function placeKind(c: InterestContent, path: Path): PlaceKind {
+  const key = path[path.length - 1]
+  if (typeof key === 'string' && FIXED_KEYS.has(key)) return 'code'
+  if (path[0] === 'questions') {
+    const q = c.questions[path[1] as number]
+    // The answer flag `own` (a want answer that asks for their own words). The top-level `own` block is words.
+    if (path[2] === 'answers' && path.length === 5 && key === 'own') return 'code'
+    if (q?.type === 'age' && path[2] === 'answers' && key === 'text') return 'fixed'
+    if (q?.type === 'theme' && path.length === 3 && key === 'text') return 'follows'
+  }
+  return 'field'
+}
+const themeIndex = (c: InterestContent) => c.questions.findIndex((q) => q.type === 'theme')
+
+/** Text that counts as empty: only spaces and invisible characters (zero-width space, joiners, soft hyphen...). */
+export const isBlank = (v: string) => !v.replace(/[\s\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF\uFFA0]/g, '')
 /** Empty is allowed: an empty proof, "still" or "started" line simply isn't shown. */
 const OPTIONAL = new Set(['proof', 'line', 'started'])
 /** The longest any text may be, whatever its own limit. */
@@ -70,45 +95,177 @@ const WORDS: Record<string, Set<string>> = (() => {
   return out
 })()
 
-const KEY_LABEL: Record<string, string> = {
-  title: 'Title (the first question)', intro: 'Intro', fine: 'Small print', text: 'Text', hint: 'Hint under the question', label: 'Label',
-  scene: 'Scene on the results page', ask: 'What they’d like to talk about', proof: 'Proof line (“You’ve already started”)',
-  next: 'What’s next', step: 'One thing to try this week', line: '“Still” line', started: 'Opening line (“You’ve already started”)',
-  quote: 'What they said', reply: 'Our answer', name: 'Name', headline: 'Headline', close: 'Closing line', heading: 'Heading', button: 'Button',
-  question: 'Question', notNow: 'Not right now', price: 'Price line', ownProgram: 'Own program line', eyebrow: 'Small line above',
+/** What each {word} is replaced with, shown beside the fields that may use it. */
+export const WORD_MEANING: Record<string, string> = {
+  name: 'the first name of the coach or ambassador on the link',
+  replier: 'who will reply: the coach’s first name, or “Someone on our team”',
+  aReplier: 'who will reply, in the middle of a sentence: the coach’s first name, or “someone on our team”',
+  teamEmail: 'the team’s email address',
+  parent: 'the parent’s or guardian’s name they typed',
+  first: 'the person’s first name',
+  sender: 'the first name of whoever sends the message',
+  ask: 'the line about what they’d like to talk about (from their answer to question 1)',
+  contactKind: '“number” or “email address”, whichever they gave',
+  link: 'the link to book a call',
+  n: 'the number of the question they’re on',
+  total: 'how many questions there are',
+  quote: 'the doubt they picked, in their words',
 }
-const human = (k: string) => KEY_LABEL[k] ?? k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (x) => x.toUpperCase())
+
 const LEVELS = ['', 'Low', 'Medium', 'High']
 export const levelName = (points: number | undefined) => LEVELS[points ?? 0] ?? ''
 
-function placeOf(c: InterestContent, path: Path): { section: string; label: string } {
-  const [top, a, b, cc, ...rest] = path
-  const last = String(path[path.length - 1])
-  if (top === 'title' || top === 'intro' || top === 'fine') return { section: 'First screen', label: human(String(top)) }
+const NOT_YET = ' (not in use yet)'
+/** Plain labels for every place outside the questions and strengths: where it shows, and when. */
+const LABELS: Record<string, [section: string, label: string]> = {
+  title: ['First screen', 'Title: the first question, the big heading on the first screen'],
+  intro: ['First screen', 'Intro under the title'],
+  fine: ['First screen', 'Small print under the intro'],
+  'ui.heroAlt': ['First screen', 'Picture description for people who can’t see it (first screen)'],
+  'own.label': ['In their own words', 'Question asking for their own words (after they choose “Something else, in my own words”)'],
+  'own.hint': ['In their own words', 'Hint under that question'],
+  'own.eyebrow': ['In their own words', 'Small line above their own words on the results page'],
+  'own.close': ['In their own words', 'Closing line under the scene on the results page, when they wrote their own words'],
+  'results.eyebrow': ['Results page', 'Small line above the big headline'],
+  'results.when': ['Results page', 'Line above the scene (the day a year from now)'],
+  'results.startedHeading': ['Results page', 'Heading over what they’ve already done'],
+  'results.nothingYet': ['Results page', 'Shown under that heading when none of their answers gives a line'],
+  'results.levelsHeading': ['Results page', 'Heading over the strengths and their levels'],
+  'results.pickedNote': ['Results page', 'Note beside the strength they picked'],
+  'results.suggestedNote': ['Results page', 'Note beside the strength we suggest, when they wrote their own words'],
+  'results.nextHeading': ['Results page', 'Heading over “how you get there”'],
+  'results.ownNextHeading': ['Results page', 'That same heading, when they wrote their own words'],
+  'results.stepHeading': ['Results page', 'Heading over the one thing to try this week'],
+  'results.footer': ['Results page', 'Line at the bottom of the results page'],
+  'results.help': ['Results page', 'Help line at the bottom of every screen (988)'],
+  'ui.sceneAlt': ['Results page', 'Picture description for people who can’t see it (the scene on the results page)'],
+  'invite.heading': ['Invitation', 'Heading'],
+  'invite.text': ['Invitation', 'Text under the heading'],
+  'invite.question': ['Invitation', 'Question above the choices'],
+  'invite.options.book': ['Invitation', 'Choice: pick a time for a call now'],
+  'invite.options.write': ['Invitation', 'Choice: have the coach or ambassador on the link write to them'],
+  'invite.options.writeTeam': ['Invitation', 'Choice: have someone write to them (link without a person)'],
+  'invite.options.week': ['Invitation', 'Choice: see what a week looks like'],
+  'invite.options.no': ['Invitation', 'Choice: not right now'],
+  'invite.notNow': ['Invitation', 'Shown after they choose “not right now”'],
+  'invite.under16.heading': ['Invitation', 'Under 16: heading (shown instead of the invitation)'],
+  'invite.under16.text': ['Invitation', 'Under 16: text'],
+  'invite.over24.heading': ['Invitation', 'Over 24: heading (shown instead of the invitation)'],
+  'invite.over24.text': ['Invitation', 'Over 24: text'],
+  'invite.over24.button': ['Invitation', 'Over 24: button to the assessment for coaches'],
+  'invite.price': ['Invitation', 'Line about the fee'],
+  'invite.takes.button': ['Invitation', 'Button that shows what it takes'],
+  'invite.ownProgram': ['Invitation', 'Line about offering a paid program of their own'],
+  'contact.teamReplier': ['Asking to talk' + NOT_YET, 'Who replies on a link without a person, at the start of a sentence'],
+  'contact.teamReplierInside': ['Asking to talk' + NOT_YET, 'Who replies on a link without a person, in the middle of a sentence'],
+  'contact.notThisPerson': ['Asking to talk' + NOT_YET, 'Note when someone on our team replies instead of the person on the link'],
+  'contact.nameLabel': ['Asking to talk' + NOT_YET, 'Label over the box for their first name'],
+  'contact.howLabel': ['Asking to talk' + NOT_YET, 'Question: how to reach them'],
+  'contact.phoneLabel': ['Asking to talk' + NOT_YET, 'Label over the phone number box'],
+  'contact.emailLabel': ['Asking to talk' + NOT_YET, 'Label over the email box'],
+  'contact.channels.TEXT': ['Asking to talk' + NOT_YET, 'Choice: text message'],
+  'contact.channels.CALL': ['Asking to talk' + NOT_YET, 'Choice: phone call'],
+  'contact.channels.EMAIL': ['Asking to talk' + NOT_YET, 'Choice: email'],
+  'contact.consent': ['Asking to talk' + NOT_YET, 'What they agree to, above the Send button'],
+  'contact.consentText': ['Asking to talk' + NOT_YET, 'Extra line when they choose text messages'],
+  'contact.button': ['Asking to talk' + NOT_YET, 'Send button'],
+  'contact.sentHeadingWrite': ['Asking to talk' + NOT_YET, 'After sending: heading when someone will write'],
+  'contact.sentHeadingCall': ['Asking to talk' + NOT_YET, 'After sending: heading when someone will call'],
+  'contact.sent': ['Asking to talk' + NOT_YET, 'After sending: text under the heading'],
+  'contact.noReply': ['Asking to talk' + NOT_YET, 'After sending: what to do if nobody replies'],
+  'contact.keep': ['Asking to talk' + NOT_YET, 'After sending: how long we keep their details'],
+  'contact.deleteButton': ['Asking to talk' + NOT_YET, 'Button to delete their details'],
+  'contact.deleted': ['Asking to talk' + NOT_YET, 'Shown after they delete their details'],
+  'contact.bookHost': ['Asking to talk' + NOT_YET, 'Booking a call: who the call is with'],
+  'contact.bookHostNamed': ['Asking to talk' + NOT_YET, 'Booking a call: who the call is with, when the link names a person'],
+  'contact.bookEmails': ['Asking to talk' + NOT_YET, 'Booking a call: the emails they’ll get'],
+  'contact.failed': ['Asking to talk' + NOT_YET, 'Shown when sending doesn’t work'],
+  'contact.adultTick': ['Asking to talk' + NOT_YET, 'Tick box: they’re 18 or older'],
+  'contact.underAge': ['Asking to talk' + NOT_YET, 'Line for anyone under 18, pointing to the assessment for ages 16 to 24'],
+  'contact.teen.button': ['Asking to talk' + NOT_YET, '16 or 17: button to talk with us together with a parent'],
+  'contact.teen.intro': ['Asking to talk' + NOT_YET, '16 or 17: intro'],
+  'contact.teen.parentNameLabel': ['Asking to talk' + NOT_YET, '16 or 17: label over the box for the parent’s name'],
+  'contact.teen.howLabel': ['Asking to talk' + NOT_YET, '16 or 17: question, how to reach the parent'],
+  'contact.teen.consent': ['Asking to talk' + NOT_YET, '16 or 17: what they agree to'],
+  'contact.teen.sentHeading': ['Asking to talk' + NOT_YET, '16 or 17: heading after sending'],
+  'contact.teen.sent': ['Asking to talk' + NOT_YET, '16 or 17: text after sending'],
+  'contact.teen.keep': ['Asking to talk' + NOT_YET, '16 or 17: how long we keep the details'],
+  'messages.firstFromCoach': ['Messages people send' + NOT_YET, 'First message, when a coach writes'],
+  'messages.firstFromTeam': ['Messages people send' + NOT_YET, 'First message, when someone on our team writes'],
+  'messages.toParent': ['Messages people send' + NOT_YET, 'First message to a parent (16 or 17)'],
+  'messages.bookingLink': ['Messages people send' + NOT_YET, 'Message with the link to book a call'],
+  'messages.checkIn': ['Messages people send' + NOT_YET, 'Check-in message about their step'],
+  'ui.back': ['Buttons and small words', 'Back button'],
+  'ui.progress': ['Buttons and small words', 'Progress line above each question (“3 of 11”)'],
+  'ui.seePage': ['Buttons and small words', 'Button on the last question that opens their results page'],
+  'ui.skip': ['Buttons and small words', 'Button to skip the last question'],
+  'ui.ownContinue': ['Buttons and small words', 'Button after they write their own words'],
+  'ui.copy': ['Buttons and small words', 'Button to copy this week’s step'],
+  'ui.copied': ['Buttons and small words', 'Shown after copying'],
+  'ui.copyFailed': ['Buttons and small words', 'Shown when copying doesn’t work'],
+  'ui.startOver': ['Buttons and small words', 'Start over button'],
+  'ui.doubtHeading': ['Buttons and small words', 'Heading over the doubt they picked (results page)'],
+  'ui.coachLabel': ['Buttons and small words', 'Under a coach’s name on their link'],
+  'ui.ambassadorLabel': ['Buttons and small words', 'Under an ambassador’s name on their link'],
+  'ui.notConnected': ['Buttons and small words', 'Shown for parts that aren’t switched on yet'],
+  'ui.photoAlt': ['Buttons and small words', 'Description of the photo of the person on the link, for people who can’t see it'],
+}
+
+/** Labels for an answer's texts, by question type. `who` is "Answer 2 (low)". */
+function answerLabel(type: string, key: string, sub: string | null, who: string): string | null {
+  if (key === 'text') return who
+  if (type === 'theme') return ({
+    scene: `${who}: the scene on the results page when they pick it`,
+    label: `${who}: short form used in the team’s card and messages${NOT_YET}`,
+    ask: `${who}: what the first message asks about (fills {ask})${NOT_YET}`,
+  } as Record<string, string>)[key] ?? null
+  if (type === 'scored') return ({
+    proof: `${who}: line under “You’ve already started” when they pick it (can be empty)`,
+    next: `${who}: “How you get there”, when it’s their lowest answer for this strength`,
+    step: `${who}: “One thing to try this week”, when it’s their lowest answer for this strength`,
+  } as Record<string, string>)[key] ?? null
+  if (type === 'block') {
+    if (key === 'line') return `${who}: added to the closing line on the results page when they pick it (can be empty)`
+    if (key === 'doubt' && sub === 'quote') return `${who}: the doubt in their own words (shown as “You said: …”)`
+    if (key === 'doubt' && sub === 'reply') return `${who}: our answer to that doubt`
+  }
+  if (type === 'about' && key === 'started') return `${who}: first line under “You’ve already started” when they pick it (can be empty)`
+  return null
+}
+
+function placeOf(c: InterestContent, path: Path): { section: string; label: string; auto: boolean } {
+  const [top, a, b, cc] = path
+  const pat = pattern(path)
+  const auto = { section: 'Other', label: path.join(' · '), auto: true }
+  if (LABELS[pat]) return { section: LABELS[pat][0], label: LABELS[pat][1], auto: false }
   if (top === 'questions') {
     const q = c.questions[a as number]
     const section = `Question ${(a as number) + 1}: ${q.text.slice(0, 60)}${q.text.length > 60 ? '…' : ''}`
-    if (b !== 'answers') return { section, label: b === 'text' ? 'Question' : human(String(b)) }
+    if (b === 'text') return { section, label: 'Question', auto: false }
+    if (b === 'hint') return { section, label: 'Hint under the question', auto: false }
+    if (b === 'label') return { section, label: 'Heading over their answer on the results page', auto: false }
+    if (b !== 'answers') return { ...auto, section }
     const ans = q.answers![cc as number]
-    const lvl = q.type === 'scored' ? ` (${levelName(ans.points).toLowerCase()})` : ''
-    const what = rest.length > 1 ? `${rest[0] === 'doubt' ? 'Doubt' : human(String(rest[0]))}: ${human(last)}` : rest[0] === 'text' ? 'Answer' : human(last)
-    return { section, label: `Answer ${(cc as number) + 1}${lvl} · ${what}` }
+    const who = `Answer ${(cc as number) + 1}${q.type === 'scored' ? ` (${levelName(ans.points).toLowerCase()})` : ''}`
+    const l = answerLabel(q.type, String(path[4]), path.length > 5 ? String(path[5]) : null, who)
+    return l ? { section, label: l, auto: false } : { ...auto, section }
   }
-  if (top === 'levels') return { section: 'Strengths and levels', label: `Level ${(a as number) + 1} name` }
+  if (top === 'levels') return { section: 'Strengths and levels', label: `Level ${(a as number) + 1} name (beside each strength on the results page)`, auto: false }
   if (top === 'strengths') {
-    const s = c.strengths[a as number]
-    return { section: 'Strengths and levels', label: `${s.name || s.id} · ${b === 'high' ? (cc === 'next' ? 'What’s next (high)' : 'One thing to try (high)') : human(String(b))}` }
+    const st = c.strengths[a as number]
+    const n = st.name || st.id
+    const l = ({
+      name: `${n}: name (results page, under “Where you are today”)`,
+      headline: `${n}: big headline on the results page when it’s their strength`,
+      close: `${n}: closing line under the scene when it’s their strength`,
+      'high.next': `${n}: “How you get there”, for someone already strong here`,
+      'high.step': `${n}: “One thing to try this week”, for someone already strong here`,
+    } as Record<string, string>)[path.slice(2).join('.')]
+    return l ? { section: 'Strengths and levels', label: l, auto: false } : auto
   }
-  if (top === 'own') return { section: 'In their own words', label: human(last) }
-  if (top === 'results') return { section: 'Results page', label: human(last) }
-  if (top === 'invite') {
-    const lbl = a === 'options' ? `Choice: ${human(String(b))}` : a === 'week' ? `What a week looks like, line ${(b as number) + 1}` : a === 'takes' && b === 'items' ? `What it takes, line ${(cc as number) + 1}` : path.length > 2 ? `${human(String(a))}: ${human(last)}` : human(last)
-    return { section: 'Invitation', label: lbl }
-  }
-  if (top === 'contact') return { section: 'Asking to talk (stage 3)', label: path.length > 2 ? `${human(String(a))}: ${human(last)}` : human(last) }
-  if (top === 'messages') return { section: 'Messages people send (stage 3)', label: human(last) }
-  if (top === 'ui') return { section: 'Buttons and small words', label: human(last) }
-  return { section: 'Other', label: path.join(' · ') }
+  if (top === 'invite' && a === 'week') return { section: 'Invitation', label: `What a week looks like, line ${(b as number) + 1}`, auto: false }
+  if (top === 'invite' && a === 'takes' && b === 'items') return { section: 'Invitation', label: `What it takes, line ${(cc as number) + 1}`, auto: false }
+  return auto
 }
 
 /** Every editable text in this content, in page order. */
@@ -140,8 +297,8 @@ export function textFields(c: InterestContent): TextField[] {
   const out: TextField[] = []
   const walk = (v: unknown, path: Path) => {
     const key = path[path.length - 1]
-    if (typeof key === 'string' && FIXED.has(key)) return
     if (typeof v === 'string') {
+      if (placeKind(c, path) !== 'field') return
       const pat = pattern(path)
       let required = !(typeof key === 'string' && OPTIONAL.has(key))
       // next / step: needed on low and medium answers only (a high answer uses the strength's own lines).
@@ -149,7 +306,8 @@ export function textFields(c: InterestContent): TextField[] {
         const ans = c.questions[path[1] as number].answers![path[3] as number]
         required = (ans.points ?? 3) < 3
       }
-      out.push({ path, id: `f-${path.join('-')}`, ...placeOf(c, path), value: v, max: limitFor(pat), required, words: Array.from(WORDS[pat] ?? []) })
+      const { section, label } = placeOf(c, path)
+      out.push({ path, id: `f-${path.join('-')}`, section, label, value: v, max: limitFor(pat), required, words: Array.from(WORDS[pat] ?? []) })
     } else if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...path, i]))
     else if (v && typeof v === 'object') for (const [k, x] of ordered(c, v, path)) walk(x, [...path, k])
   }
@@ -157,9 +315,21 @@ export function textFields(c: InterestContent): TextField[] {
   return out
 }
 
+/** Fields that have no plain label yet (the code path is shown instead). Must stay empty: see editor.test.ts. */
+export function unlabelledFields(c: InterestContent): string[] {
+  return textFields(c).filter((f) => placeOf(c, f.path).auto).map((f) => f.id)
+}
+
+/** Words that are shown but can't be edited, with why: the age choices. */
+export function fixedTexts(c: InterestContent): { questionIndex: number; label: string; value: string; why: string }[] {
+  const out: { questionIndex: number; label: string; value: string; why: string }[] = []
+  c.questions.forEach((q, qi) => q.answers?.forEach((a, ai) => { if (placeKind(c, ['questions', qi, 'answers', ai, 'text']) === 'fixed') out.push({ questionIndex: qi, label: `Answer ${ai + 1}`, value: a.text, why: FIXED_WHY }) }))
+  return out
+}
+
 /** What's wrong with one field, or null. */
 export function fieldProblem(f: TextField): string | null {
-  if (f.required && !f.value.trim()) return 'This can’t be empty.'
+  if (f.required && isBlank(f.value)) return 'This can’t be empty.'
   if (Array.from(f.value).length > f.max) return `Too long: ${Array.from(f.value).length} of ${f.max} characters.`
   const unknown = Array.from(new Set(Array.from(f.value.matchAll(/\{(\w*)\}/g)).map((m) => m[1]))).filter((w) => !f.words.includes(w))
   if (unknown.length) return `Unknown ${unknown.map((w) => `{${w}}`).join(', ')}. ${f.words.length ? `You can use ${f.words.map((w) => `{${w}}`).join(', ')}.` : 'This text can’t use any {words}.'}`
@@ -185,7 +355,7 @@ export function editProblems(c: InterestContent): EditProblem[] {
 /** Change one text. Returns a new content object; anything not a text field is refused (returns the same object). */
 export function setText(c: InterestContent, path: Path, value: string): InterestContent {
   const key = path[path.length - 1]
-  if (typeof key === 'string' && FIXED.has(key)) return c
+  if (placeKind(c, path) !== 'field') return c
   const copy = structuredClone(c) as unknown as Record<string | number, unknown>
   let at: Record<string | number, unknown> = copy
   for (const p of path.slice(0, -1)) {
@@ -195,7 +365,11 @@ export function setText(c: InterestContent, path: Path, value: string): Interest
   }
   if (typeof at[key] !== 'string') return c
   at[key] = value
-  return copy as unknown as InterestContent
+  // Question 1 is the title: one box writes both.
+  const out = copy as unknown as InterestContent
+  const ti = themeIndex(out)
+  if (path.length === 1 && key === 'title' && ti >= 0) out.questions[ti].text = value
+  return out
 }
 
 /** Give answer `answerIndex` of a scored question the level `points`; the answer that had it takes the old level. */
@@ -218,11 +392,17 @@ export function setLevel(c: InterestContent, questionIndex: number, answerIndex:
  */
 export function editRefusal(base: InterestContent, next: unknown): string | null {
   const bad = 'Only the words and the low / medium / high settings can change. Please reload.'
+  const nextTitle = next && typeof next === 'object' ? (next as { title?: unknown }).title : undefined
   const walk = (a: unknown, b: unknown, path: Path): string | null => {
     const key = path[path.length - 1]
     if (typeof a === 'string') {
       if (typeof b !== 'string') return bad
-      if (typeof key === 'string' && FIXED.has(key) && a !== b) return bad
+      if (a !== b) {
+        const kind = placeKind(base, path)
+        if (kind === 'fixed') return 'The age choices can’t change: the under-18 rules depend on them. Please reload.'
+        if (kind === 'follows' && b !== nextTitle) return bad
+        if (kind === 'code') return bad
+      }
       if (b.length > HARD_MAX) return 'A text is far too long.'
       return null
     }
@@ -246,6 +426,9 @@ export function editRefusal(base: InterestContent, next: unknown): string | null
   }
   const r = walk(base, next, [])
   if (r) return r
+  // Question 1 must stay the same as the title (when it was before).
+  const ti = themeIndex(base)
+  if (ti >= 0 && base.questions[ti].text === base.title && (next as InterestContent).questions[ti].text !== (next as InterestContent).title) return bad
   for (const q of (next as InterestContent).questions) {
     if (q.type === 'scored' && q.answers!.map((a) => a.points).sort().join() !== '1,2,3') return 'Each scored question needs one low, one medium and one high answer.'
     if (q.type !== 'scored' && q.answers?.some((a, i) => a.points !== base.questions.find((x) => x.id === q.id)!.answers![i].points)) return bad

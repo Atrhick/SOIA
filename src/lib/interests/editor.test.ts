@@ -1,33 +1,56 @@
 import { describe, expect, it } from 'vitest'
 import { SEEDS, type InterestContent } from './content'
-import { editProblems, editRefusal, fieldProblem, setLevel, setText, textFields } from './editor'
+import { editProblems, editRefusal, fieldProblem, fixedTexts, isBlank, setLevel, setText, textFields, unlabelledFields, WORD_MEANING } from './editor'
 import { buildResult } from './result'
 import { SAMPLE_PEOPLE, sampleAnswers } from './samples'
 
 const KINDS = ['young', 'coach'] as const
 const clone = (c: InterestContent) => structuredClone(c)
-const FIXED = new Set(['schema', 'kind', 'id', 'type', 'strength', 'drawing', 'own', 'points', 'maxLength', 'optional'])
+/**
+ * Every string in a seed must be a field, or be on this list, which says why it isn't. A new kind of text that
+ * nobody listed fails here (that's how own.label/hint/eyebrow/close were missed once).
+ */
+const NOT_FIELDS: [match: (path: string, c: InterestContent) => boolean, why: string][] = [
+  [(p) => p === 'kind', 'which assessment this is'],
+  [(p) => /^strengths\.\d+\.id$/.test(p), 'strength id'],
+  [(p) => /^questions\.\d+\.(id|type|strength)$/.test(p), 'question id, type and strength'],
+  [(p) => /^questions\.\d+\.answers\.\d+\.(id|strength|drawing)$/.test(p), 'answer id, strength and drawing'],
+  [(p, c) => { const m = /^questions\.(\d+)\.answers\.\d+\.text$/.exec(p); return !!m && c.questions[+m[1]].type === 'age' }, 'the age choices are fixed (under-18 rules)'],
+  [(p, c) => { const m = /^questions\.(\d+)\.text$/.exec(p); return !!m && c.questions[+m[1]].type === 'theme' }, 'question 1 is the title, written from the title field'],
+]
 
 describe('every word is a field', () => {
   for (const kind of KINDS) {
-    it(`${kind}: each text in the content, and nothing fixed`, () => {
+    it(`${kind}: every string is a field or on the NOT_FIELDS list`, () => {
       const c = SEEDS[kind]
-      const leaves: string[] = []
+      const fields = new Set(textFields(c).map((f) => f.path.join('.')))
+      const missing: string[] = []
       const walk = (v: unknown, path: (string | number)[]) => {
-        const key = path[path.length - 1]
-        if (typeof key === 'string' && FIXED.has(key)) return
-        if (typeof v === 'string') leaves.push(path.join('.'))
-        else if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...path, i]))
+        if (typeof v === 'string') {
+          const p = path.join('.')
+          const listed = NOT_FIELDS.some(([m]) => m(p, c))
+          if (fields.has(p) === listed) missing.push(`${p}${listed ? ' (listed AND a field)' : ''}`)
+        } else if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...path, i]))
         else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, [...path, k])
       }
       walk(c, [])
-      const fields = textFields(c)
-      expect(fields.map((f) => f.path.join('.'))).toEqual(leaves)
-      expect(fields.length).toBeGreaterThan(150)
-      // messages, the contact step and every answer's lines are in there
-      for (const must of ['messages.firstFromCoach', 'contact.consent', 'questions.0.answers.0.scene', 'ui.back']) expect(fields.some((f) => f.path.join('.') === must)).toBe(true)
-      expect(new Set(fields.map((f) => f.id)).size).toBe(fields.length)
-      for (const f of fields) expect(f.label.trim().length).toBeGreaterThan(0)
+      expect(missing).toEqual([])
+      expect(fields.size).toBeGreaterThan(150)
+      for (const must of ['own.label', 'own.hint', 'own.eyebrow', 'own.close', 'messages.firstFromCoach', 'contact.consent', 'questions.0.answers.0.scene', 'ui.back']) expect(fields.has(must), must).toBe(true)
+      expect(new Set(textFields(c).map((f) => f.id)).size).toBe(fields.size)
+    })
+    it(`${kind}: every field has a plain label`, () => {
+      expect(unlabelledFields(SEEDS[kind])).toEqual([])
+      for (const f of textFields(SEEDS[kind])) {
+        expect(f.label, f.id).not.toMatch(/[a-z][A-Z]|·|\bstage \d/)
+        expect(f.section, f.id).not.toMatch(/stage \d/)
+      }
+    })
+    it(`${kind}: the age choices are shown as fixed text`, () => {
+      const fixed = fixedTexts(SEEDS[kind])
+      const ageQ = SEEDS[kind].questions.findIndex((q) => q.type === 'age')
+      expect(fixed.map((x) => x.value)).toEqual(ageQ >= 0 ? SEEDS[kind].questions[ageQ].answers!.map((a) => a.text) : [])
+      for (const x of fixed) expect(x.why).toBe('Fixed, because the under-18 rules depend on it.')
     })
     it(`${kind}: the starting content has nothing to fix`, () => {
       expect(editProblems(SEEDS[kind])).toEqual([])
@@ -135,6 +158,30 @@ describe('the server accepts only word changes and swaps', () => {
     expect(editRefusal(c, null)).not.toBeNull()
     expect(editRefusal(c, setText(c, ['intro'], 'x'.repeat(2001)))).toBe('A text is far too long.')
   })
+  it('the age choices can’t change (under-18 rules)', () => {
+    const ageQ = c.questions.findIndex((q) => q.type === 'age')
+    const x = clone(c); x.questions[ageQ].answers![1].text = '14 to 17'
+    expect(editRefusal(c, x)).toMatch(/age choices/)
+    expect(setText(c, ['questions', ageQ, 'answers', 1, 'text'], '14 to 17')).toBe(c)
+    expect(textFields(c).some((f) => f.path[1] === ageQ && f.path[2] === 'answers')).toBe(false)
+  })
+  it('question 1 is written from the title, and can’t drift from it', () => {
+    const x = setText(c, ['title'], 'What keeps coming back to you?')
+    expect(x.questions[0].text).toBe('What keeps coming back to you?')
+    expect(editRefusal(c, x)).toBeNull()
+    const drift = clone(c); drift.questions[0].text = 'Something else'
+    expect(editRefusal(c, drift)).not.toBeNull()
+    const onlyTitle = clone(c); onlyTitle.title = 'New title'
+    expect(editRefusal(c, onlyTitle)).not.toBeNull()
+    expect(setText(c, ['questions', 0, 'text'], 'x')).toBe(c)
+  })
+  it('the own-words block is editable', () => {
+    for (const k of ['label', 'hint', 'eyebrow', 'close']) {
+      const x = setText(c, ['own', k], `New ${k}`)
+      expect((x.own as unknown as Record<string, string>)[k]).toBe(`New ${k}`)
+      expect(editRefusal(c, x)).toBeNull()
+    }
+  })
   it('setText never touches a fixed value', () => {
     expect(setText(c, ['questions', 0, 'answers', 0, 'id'], 'x')).toBe(c)
     expect(setText(c, ['questions', 0, 'type'], 'x')).toBe(c)
@@ -151,5 +198,17 @@ describe('field order', () => {
       expect(textFields(shuffle(seed) as InterestContent).map((f) => f.id)).toEqual(a)
       expect(a[0]).toBe('f-title')
     }
+  })
+})
+
+describe('small rules', () => {
+  it('invisible characters alone count as empty', () => {
+    for (const v of ['', '   ', '\u200B', '\u200B\u200C\u200D', '\uFEFF', ' \u2060 ', '\u00AD']) expect(isBlank(v), JSON.stringify(v)).toBe(true)
+    expect(isBlank('a\u200B')).toBe(false)
+    const x = setText(SEEDS.young, ['title'], '\u200B')
+    expect(editProblems(x).some((p) => p.id === 'f-title')).toBe(true)
+  })
+  it('every {word} the content uses has a meaning', () => {
+    for (const kind of KINDS) for (const f of textFields(SEEDS[kind])) for (const w of f.words) expect(WORD_MEANING[w], w).toBeTruthy()
   })
 })

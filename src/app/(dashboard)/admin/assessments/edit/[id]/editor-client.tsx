@@ -7,12 +7,14 @@
  */
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import type { InterestContent, InterestKindKey } from '@/lib/interests/content'
-import { editProblems, fieldProblem, levelName, setLevel, setText, textFields, type TextField } from '@/lib/interests/editor'
+import { WORD_MEANING, editProblems, fieldProblem, fixedTexts, levelName, setLevel, setText, textFields, type TextField } from '@/lib/interests/editor'
 import { publishInterestDraft, saveInterestDraft } from '@/lib/actions/interests'
 
 const NAMES: Record<InterestKindKey, string> = { young: 'Young adults (16 to 24)', coach: 'Coaches (18 and over)' }
+const SHORT: Record<InterestKindKey, string> = { young: 'Young adults', coach: 'Coaches' }
+const LEAVE = 'You have unsaved changes. Leave this page without saving them?'
 const btn = 'inline-flex min-h-[44px] items-center rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60'
 const primary = `${btn} bg-primary-700 text-white hover:bg-primary-800`
 const plain = `${btn} border border-gray-300 bg-white text-gray-900 hover:bg-gray-50`
@@ -29,6 +31,7 @@ export function InterestEditor(p: { kind: InterestKindKey; id: string; number: n
   const dirty = JSON.stringify(content) !== saved
   const fields = useMemo(() => textFields(content), [content])
   const problems = useMemo(() => editProblems(content), [content])
+  const fixed = useMemo(() => fixedTexts(content), [content])
   const sections = useMemo(() => {
     const out: { name: string; fields: TextField[]; question: number | null }[] = []
     for (const f of fields) {
@@ -41,12 +44,38 @@ export function InterestEditor(p: { kind: InterestKindKey; id: string; number: n
     return out
   }, [fields])
 
-  // Unsaved words: the browser asks before leaving.
+  // Unsaved words: ask before leaving, whichever way. beforeunload covers reload, closing and other sites; a click
+  // on any link in the app is caught before Next handles it; the browser's Back pops a same-page guard entry first.
+  const dirtyRef = useRef(false)
+  dirtyRef.current = dirty
   useEffect(() => {
     if (!dirty) return
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    const click = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!a || a.target === '_blank' || a.hasAttribute('download')) return
+      const to = new URL(a.href, location.href)
+      if (to.origin === location.origin && to.pathname === location.pathname && to.search === location.search && to.hash) return // jumps within the page
+      if (!window.confirm(LEAVE)) { e.preventDefault(); e.stopPropagation() }
+    }
+    // A guard entry for the same page, carrying the router's own state, so Back first lands here.
+    history.pushState({ ...(history.state ?? {}), ntEditorGuard: true }, '', location.href)
+    const pop = () => {
+      if (!dirtyRef.current) return
+      if (window.confirm(LEAVE)) { dirtyRef.current = false; history.back() }
+      else history.pushState({ ...(history.state ?? {}), ntEditorGuard: true }, '', location.href)
+    }
     window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
+    window.addEventListener('click', click, true)
+    window.addEventListener('popstate', pop)
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      window.removeEventListener('click', click, true)
+      window.removeEventListener('popstate', pop)
+      // Saved: drop the guard entry we added, if it's still the current one.
+      if ((history.state as { ntEditorGuard?: boolean } | null)?.ntEditorGuard && dirtyRef.current === false) history.back()
+    }
   }, [dirty])
 
   const save = () => start(async () => {
@@ -56,7 +85,7 @@ export function InterestEditor(p: { kind: InterestKindKey; id: string; number: n
     else setMsg({ ok: false, text: r.error })
   })
   const publish = () => {
-    if (!confirm(`Publish version ${p.number}? It replaces what visitors see. Anyone partway through carries on with the words they started with.`)) return
+    if (!confirm(`Publish draft ${p.number} of ${SHORT[p.kind]}? It replaces what visitors see. Anyone partway through carries on with the words they started with.`)) return
     start(async () => {
       const r = await publishInterestDraft({ kind: p.kind, id: p.id, revision }).catch(() => ({ ok: false as const, error: 'That didn’t work. Please try again.' }))
       if (r.ok) { setSaved(JSON.stringify(content)); router.push('/admin/assessments') } else setMsg({ ok: false, text: r.error })
@@ -66,22 +95,29 @@ export function InterestEditor(p: { kind: InterestKindKey; id: string; number: n
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-16 z-10 -mx-4 border-b border-gray-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <Link href="/admin/assessments" className="text-sm font-medium text-primary-700 underline">Back to Assessments</Link>
-            <h1 className="text-xl font-bold text-gray-900">Edit draft {p.number}: {NAMES[p.kind]}</h1>
-            <p className="text-sm text-gray-700">{dirty ? 'Unsaved changes.' : p.lastSaved.by && !msg ? `Last saved by ${p.lastSaved.by} at ${when(p.lastSaved.at)}.` : 'All changes saved.'}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <Link href="/admin/assessments" className="text-sm font-medium text-primary-700 underline">Back to Assessments</Link>
+          <h1 className="text-xl font-bold text-gray-900">Edit draft {p.number}: {NAMES[p.kind]}</h1>
+        </div>
+        <Link href={`/admin/assessments/preview/${p.kind}?v=${p.id}`} target="_blank" className={plain}>Preview (saved words)</Link>
+      </div>
+
+      {/* Fixed while scrolling: one row on phones (state, Save, Publish), plus any error. */}
+      <div className="sticky top-16 z-10 -mx-4 border-b border-gray-200 bg-white/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="flex items-center justify-between gap-2">
+          <p id="publish-why" className="min-w-0 text-sm text-gray-800">
+            <span className="font-semibold">{dirty ? 'Unsaved changes.' : 'Saved.'}</span>{' '}
+            <span>{problems.length ? `${problems.length} to fix before publishing.` : dirty ? 'Save, then publish.' : 'Ready to publish.'}</span>
+          </p>
+          <div className="flex flex-none gap-2">
             <button type="button" onClick={save} disabled={!dirty || pending} className={dirty ? primary : plain}>Save</button>
-            <Link href={`/admin/assessments/preview/${p.kind}?v=${p.id}`} target="_blank" className={plain}>Preview (saved words)</Link>
             <button type="button" onClick={publish} disabled={dirty || pending || problems.length > 0} className={plain} aria-describedby="publish-why">Publish</button>
           </div>
         </div>
-        <p id="publish-why" className="mt-1 text-sm text-gray-700">{problems.length ? `${problems.length} ${problems.length === 1 ? 'thing' : 'things'} to fix before publishing.` : dirty ? 'Save first, then publish.' : 'Ready to publish.'}</p>
-        {msg && <p role={msg.ok ? 'status' : 'alert'} className={`mt-1 text-sm font-semibold ${msg.ok ? 'text-green-800' : 'text-red-700'}`}>{msg.text}</p>}
+        {msg && !msg.ok && <p role="alert" className="mt-1 text-sm font-semibold text-red-700">{msg.text}</p>}
       </div>
+      <p className="-mt-3 text-sm text-gray-700" role="status">{msg?.ok ? msg.text : !dirty && p.lastSaved.by ? `Last saved by ${p.lastSaved.by} at ${when(p.lastSaved.at)}.` : ''}</p>
 
       {problems.length > 0 && (
         <section aria-labelledby="fix-h" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
@@ -93,7 +129,7 @@ export function InterestEditor(p: { kind: InterestKindKey; id: string; number: n
         </section>
       )}
 
-      <p className="text-sm text-gray-700">Every word visitors, coaches and the team see is here. The number of questions and answers stays the same in this release. Use {'{words}'} only where a field lists them.</p>
+      <p className="text-sm text-gray-700">Every word visitors, coaches and the team see is here; only the age choices are fixed. The number of questions and answers stays the same in this release. A word in curly brackets, like {'{first}'}, is filled in when it’s shown; use one only where a box lists it.</p>
 
       {sections.map((s, si) => {
         const bad = s.fields.filter((f) => fieldProblem(f)).length
@@ -106,6 +142,7 @@ export function InterestEditor(p: { kind: InterestKindKey; id: string; number: n
               {bad > 0 && <span className="text-sm font-semibold text-red-700">{bad} to fix</span>}
             </summary>
             <div className="space-y-4 border-t border-gray-100 px-4 py-4">
+              {q && q.type === 'theme' && <p className="text-sm text-gray-700">The question itself is the title on the first screen. Change it in “First screen”.</p>}
               {q && q.type === 'scored' && (
                 <fieldset className="rounded-lg bg-gray-50 p-3">
                   <legend className="px-1 text-sm font-semibold text-gray-900">Low, medium and high answers</legend>
@@ -123,6 +160,15 @@ export function InterestEditor(p: { kind: InterestKindKey; id: string; number: n
                 </fieldset>
               )}
               {s.fields.map((f) => <Field key={f.id} f={f} onChange={(v) => setContent((c) => setText(c, f.path, v))} />)}
+              {fixed.filter((x) => x.questionIndex === s.question).length > 0 && (
+                <div className="rounded-lg bg-gray-50 p-3 text-sm">
+                  <p className="font-semibold text-gray-900">The answers</p>
+                  <ul className="mt-1 list-disc space-y-0.5 ps-5 text-gray-900">
+                    {fixed.filter((x) => x.questionIndex === s.question).map((x) => <li key={x.label}>{x.value}</li>)}
+                  </ul>
+                  <p className="mt-1 text-gray-700">{fixed[0].why}</p>
+                </div>
+              )}
             </div>
           </details>
         )
@@ -144,7 +190,7 @@ function Field({ f, onChange }: { f: TextField; onChange: (v: string) => void })
   const len = Array.from(f.value).length
   const long = f.max > 100
   const cls = `mt-1 block w-full rounded-lg border px-3 py-2 text-base text-gray-900 ${problem ? 'border-red-600' : 'border-gray-300'}`
-  const describe = `${f.id}-help${problem ? ` ${f.id}-err` : ''}`
+  const describe = `${f.id}-help${f.words.length ? ` ${f.id}-words` : ''}${problem ? ` ${f.id}-err` : ''}`
   return (
     <div>
       <label htmlFor={f.id} className="block text-sm font-semibold text-gray-900">{f.label}{!f.required && <span className="font-normal text-gray-700"> (can be empty)</span>}</label>
@@ -153,9 +199,12 @@ function Field({ f, onChange }: { f: TextField; onChange: (v: string) => void })
       ) : (
         <input id={f.id} type="text" value={f.value} onChange={(e) => onChange(e.target.value)} aria-invalid={!!problem} aria-describedby={describe} className={cls} />
       )}
-      <p id={`${f.id}-help`} className={`mt-1 text-sm ${len > f.max ? 'font-semibold text-red-700' : 'text-gray-700'}`}>
-        {len} of {f.max}{f.words.length ? ` · You can use ${f.words.map((w) => `{${w}}`).join(', ')}` : ''}
-      </p>
+      <p id={`${f.id}-help`} className={`mt-1 text-sm ${len > f.max ? 'font-semibold text-red-700' : 'text-gray-700'}`}>{len} of {f.max} characters</p>
+      {f.words.length > 0 && (
+        <ul id={`${f.id}-words`} className="mt-1 space-y-0.5 text-sm text-gray-700">
+          {f.words.map((w) => <li key={w}><span className="font-mono font-semibold text-gray-900">{`{${w}}`}</span>: {WORD_MEANING[w] ?? 'filled in when it’s shown'}</li>)}
+        </ul>
+      )}
       {problem && <p id={`${f.id}-err`} className="text-sm font-semibold text-red-700">{problem}</p>}
     </div>
   )
